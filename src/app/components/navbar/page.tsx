@@ -19,8 +19,8 @@ export default function NavBar() {
                         <Link href="/" className="text-white text-base font-medium hover:text-yellow-400 transition">
                             Accueil
                         </Link>
-                        <Link href="/admin" className="text-white text-base font-medium hover:text-yellow-400 transition">
-                            Dashboard
+                        <Link href="/admin/charts" className="text-white text-base font-medium hover:text-yellow-400 transition">
+                            Graphiques
                         </Link>
                         <Link href="/booking" className="text-white text-base font-medium hover:text-yellow-400 transition">
                             Réservation

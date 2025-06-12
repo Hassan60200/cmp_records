@@ -11,19 +11,20 @@ export default function Booking() {
         // Ici tu peux ouvrir un modal, envoyer une requête, etc.
     };
     return (
-        <FullCalendar
-            plugins={[timeGridWeek]}
-            initialView="timeGridWeek"
-            locale={frLocale}
-            selectable={true}
-            selectMirror={true}
-            select={handleSelect}
-            headerToolbar={{
-                left: 'prev,next',
-                center: 'title',
-                right: 'timeGridWeek,timeGridDay',
-            }}
-        />
-
+        <div className={"mt-6 bg-dark-800 p-4 rounded-lg shadow-md"}>
+            <FullCalendar
+                plugins={[timeGridWeek]}
+                initialView="timeGridWeek"
+                locale={frLocale}
+                selectable={true}
+                selectMirror={true}
+                select={handleSelect}
+                headerToolbar={{
+                    left: 'prev,next',
+                    center: 'title',
+                    right: 'timeGridWeek,timeGridDay',
+                }}
+            />
+        </div>
     );
 }
