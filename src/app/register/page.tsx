@@ -1,21 +1,115 @@
 'use client';
+import { useState } from 'react';
+import Image from 'next/image';
 
 export default function Register() {
+
+    const [email, setEmail] = useState('');
+    const [firstName, setFirstName] = useState('');
+    const [lastName, setLastName] = useState('');
+    const [cellPhone, setCellPhone] = useState('');
+    const [password, setPassword] = useState('');
+    const [error, setError] = useState('');
+    const [message, setMessage] = useState<string | null>(null);
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+
+        try {
+            const response = await fetch('https://localhost:8000/api/registration', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ email, password }),
+            });
+
+            if (response.status === 201) {
+                setMessage('Inscription réussie 🎉');
+                setEmail('');
+                setPassword('');
+            } else {
+                const data = await response.json();
+                setMessage(`Erreur : ${data.error || 'Inscription échouée'}`);
+            }
+        } catch (err) {
+            setMessage('Erreur de connexion au serveur.');
+        }
+    };
     return (
         <div className="min-h-screen flex flex-col justify-center items-center bg-gray-100 dark:bg-gray-900 px-4">
             <div className="w-full max-w-sm space-y-8">
                 <div className="text-center">
-                    <img
-                        className="mx-auto h-12 w-auto"
+                    <Image
                         src="/cpm_records_logo.jpg"
                         alt="Logo de l'entreprise"
+                        width={48}
+                        height={48}
+                        className="mx-auto h-12 w-auto"
                     />
                     <h2 className="mt-6 text-2xl font-bold text-gray-900 dark:text-white">
                         Créez votre compte
                     </h2>
                 </div>
 
-                <form className="bg-white dark:bg-gray-800 shadow-md rounded-2xl px-6 py-8 space-y-6" action="#" method="POST">
+                <form className="bg-white dark:bg-gray-800 shadow-md rounded-2xl px-6 py-8 space-y-6" action="#" method="POST" onSubmit={handleSubmit}>
+                    <div>
+                        <label
+                            htmlFor="firstName"
+                            className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
+                        >
+                            Prénom
+                        </label>
+                        <input
+                            type="text"
+                            name="firstName"
+                            id="firstName"
+                            required
+                            autoComplete="Prénom"
+                            value={firstName}
+                            onChange={(e) => setFirstName(e.target.value)}
+                            placeholder="Prenom"
+                            className="w-full px-4 py-2 text-sm text-gray-900 bg-gray-50 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white dark:border-gray-600 dark:placeholder-gray-400 dark:focus:ring-indigo-500 dark:focus:border-indigo-500"
+                        />
+                    </div>
+                    <div>
+                        <label
+                            htmlFor="lastName"
+                            className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
+                        >
+                           Nom
+                        </label>
+                        <input
+                            type="text"
+                            name="lastName"
+                            id="lastName"
+                            required
+                            autoComplete="Nom"
+                            value={lastName}
+                            onChange={(e) => setLastName(e.target.value)}
+                            placeholder="Nom"
+                            className="w-full px-4 py-2 text-sm text-gray-900 bg-gray-50 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white dark:border-gray-600 dark:placeholder-gray-400 dark:focus:ring-indigo-500 dark:focus:border-indigo-500"
+                        />
+                    </div>
+                    <div>
+                        <label
+                            htmlFor="cellPhone"
+                            className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
+                        >
+                            N° de téléphone portable
+                        </label>
+                        <input
+                            type="tel"
+                            name="cellPhone"
+                            id="cellPhone"
+                            required
+                            autoComplete="cellPhone"
+                            value={cellPhone}
+                            onChange={(e) => setCellPhone(e.target.value)}
+                            placeholder="06XXXXXXXX"
+                            className="w-full px-4 py-2 text-sm text-gray-900 bg-gray-50 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white dark:border-gray-600 dark:placeholder-gray-400 dark:focus:ring-indigo-500 dark:focus:border-indigo-500"
+                        />
+                    </div>
                     <div>
                         <label
                             htmlFor="email"
@@ -29,6 +123,8 @@ export default function Register() {
                             id="email"
                             required
                             autoComplete="email"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
                             placeholder="votre@email.com"
                             className="w-full px-4 py-2 text-sm text-gray-900 bg-gray-50 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white dark:border-gray-600 dark:placeholder-gray-400 dark:focus:ring-indigo-500 dark:focus:border-indigo-500"
                         />
@@ -47,11 +143,11 @@ export default function Register() {
                             id="password"
                             required
                             autoComplete="new-password"
-                            placeholder="••••••••"
-                            className="w-full px-4 py-2 text-sm text-gray-900 bg-gray-50 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white dark:border-gray-600 dark:placeholder-gray-400 dark:focus:ring-indigo-500 dark:focus:border-indigo-500"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            placeholder="••••••••"                            className="w-full px-4 py-2 text-sm text-gray-900 bg-gray-50 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white dark:border-gray-600 dark:placeholder-gray-400 dark:focus:ring-indigo-500 dark:focus:border-indigo-500"
                         />
                     </div>
-
                     <div>
                         <button
                             type="submit"
@@ -68,6 +164,10 @@ export default function Register() {
                         Se connecter
                     </a>
                 </p>
+
+                {message && (
+                    <p className="text-center text-sm mt-4 text-red-500 dark:text-red-400">{message}</p>
+                )}
             </div>
         </div>
     );

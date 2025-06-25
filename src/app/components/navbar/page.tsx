@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from 'next/image';
 
 export default function NavBar() {
     return (
@@ -7,10 +8,12 @@ export default function NavBar() {
                 <div className="flex items-center justify-between h-16">
                     <div className="flex-shrink-0">
                         <Link href="/" className="flex items-center">
-                            <img
+                            <Image
                                 src="/cpm_records_logo.jpg"
-                                alt="CMP Records Logo"
-                                className="h-10 w-30 object-cover"
+                                alt="Logo de l'entreprise"
+                                width={48}
+                                height={48}
+                                className="mx-auto h-12 w-auto"
                             />
                         </Link>
                     </div>
