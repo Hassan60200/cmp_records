@@ -4,9 +4,11 @@ import React from 'react';
 import FullCalendar from '@fullcalendar/react';
 import timeGridWeek from '@fullcalendar/timegrid';
 import frLocale from '@fullcalendar/core/locales/fr';
+import Image from 'next/image';
 
 export default function Booking() {
     const handleSelect = (info) => {
+        console.log(info)
         alert(`Créneau sélectionné :\nDu ${info.startStr} au ${info.endStr}`);
     };
 

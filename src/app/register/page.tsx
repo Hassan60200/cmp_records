@@ -21,13 +21,17 @@ export default function Register() {
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({ email, password }),
+                body: JSON.stringify({ email, password, firstName, lastName, cellPhone }),
             });
+            console.log(response)
 
             if (response.status === 201) {
                 setMessage('Inscription réussie 🎉');
                 setEmail('');
                 setPassword('');
+                setFirstName('');
+                setLastName('');
+                setCellPhone('');
             } else {
                 const data = await response.json();
                 setMessage(`Erreur : ${data.error || 'Inscription échouée'}`);
