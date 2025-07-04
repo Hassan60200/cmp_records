@@ -1,21 +1,22 @@
-import type {Metadata} from "next";
-import {Geist, Geist_Mono} from "next/font/google";
-import "./globals.css";
+import type React from "react"
+import type { Metadata } from "next"
+import { Inter } from "next/font/google"
+import "./globals.css"
 import NavBar from "@/app/components/navbar/page";
-const geistSans = Geist({
-    variable: "--font-geist-sans",
-    subsets: ["latin"],
-});
+import Footer from "@/app/components/footer/page";
 
-const geistMono = Geist_Mono({
-    variable: "--font-geist-mono",
+const inter = Inter({
     subsets: ["latin"],
-});
+    variable: "--font-inter",
+    display: "swap",
+})
 
 export const metadata: Metadata = {
-    title: "CMP RECORDS",
-    description: "Studio de production musicale",
-};
+    title: "CMP Records - Studio de Rap Professionnel",
+    description:
+        "Studio d'enregistrement professionnel spécialisé dans le rap. Enregistrement, mixage, mastering et production musicale de haute qualité.",
+    keywords: "studio rap, enregistrement, mixage, mastering, production musicale, Paris",
+}
 
 export default function RootLayout({
                                        children,
@@ -31,10 +32,11 @@ export default function RootLayout({
             />
         </head>
         <body
-            className={`${geistSans.variable} ${geistMono.variable} antialiased header`}
+            className={`${inter.variable} ${inter.variable} antialiased header`}
         >
         <NavBar />
         {children}
+        <Footer />
         </body>
         </html>
     );

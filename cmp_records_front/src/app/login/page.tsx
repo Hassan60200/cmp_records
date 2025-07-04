@@ -7,7 +7,7 @@ export default function Login() {
                 <div className="text-center">
                     <img
                         className="mx-auto h-12 w-auto"
-                        src="/cpm_records_logo.jpg"
+                        src="/cmp_records_logo.jpg"
                         alt="Logo de l'entreprise"
                     />
                     <h2 className="mt-6 text-2xl font-bold text-gray-900 dark:text-white">
