@@ -23,6 +23,7 @@
       <change beforePath="$PROJECT_DIR$/cmp_records_back/composer.json" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_back/composer.json" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/cmp_records_back/composer.lock" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_back/composer.lock" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/cmp_records_back/symfony.lock" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_back/symfony.lock" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/booking/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/booking/page.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/components/navbar/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/components/navbar/page.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/contact/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/contact/page.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/login/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/login/page.tsx" afterDir="false" />
@@ -260,7 +261,7 @@
       <workItem from="1751577346583" duration="248000" />
       <workItem from="1751578151007" duration="476000" />
       <workItem from="1751579541285" duration="3117000" />
-      <workItem from="1751622353992" duration="7973000" />
+      <workItem from="1751622353992" duration="8559000" />
     </task>
     <servers />
   </component>
