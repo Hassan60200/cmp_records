@@ -5,6 +5,10 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="911a4233-2755-47e9-81dc-8d6e7d0fa8dc" name="Changes" comment="">
+      <change afterPath="$PROJECT_DIR$/cmp_records_front/src/app/admin/bookings/page.tsx" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/cmp_records_front/src/app/admin/messages/page.tsx" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/cmp_records_front/src/app/admin/payments/page.tsx" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/cmp_records_front/src/app/admin/users/page.tsx" afterDir="false" />
       <change afterPath="$PROJECT_DIR$/cmp_records_front/src/app/components/footer/page.tsx" afterDir="false" />
       <change afterPath="$PROJECT_DIR$/cmp_records_front/tailwind.config.ts" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" />
@@ -12,12 +16,17 @@
       <change beforePath="$PROJECT_DIR$/.idea/cmp_records.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/cmp_records.iml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/php.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/php.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/cmp_records_back/.idea/cmp_records_back.iml" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_back/.idea/cmp_records_back.iml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/cmp_records_back/.idea/php.xml" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_back/.idea/php.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/cmp_records_back/composer.json" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_back/composer.json" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/cmp_records_back/composer.lock" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_back/composer.lock" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/cmp_records_back/symfony.lock" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_back/symfony.lock" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/components/navbar/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/components/navbar/page.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/contact/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/contact/page.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/login/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/login/page.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/register/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/register/page.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/eslint.config.mjs" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/next.config.ts" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/package-lock.json" beforeDir="false" />
@@ -251,7 +260,7 @@
       <workItem from="1751577346583" duration="248000" />
       <workItem from="1751578151007" duration="476000" />
       <workItem from="1751579541285" duration="3117000" />
-      <workItem from="1751622353992" duration="4007000" />
+      <workItem from="1751622353992" duration="7973000" />
     </task>
     <servers />
   </component>
