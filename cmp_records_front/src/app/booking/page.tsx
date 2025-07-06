@@ -153,7 +153,8 @@ export default function BookingPage() {
 
     const calculatePrice = () => {
         if (!selectedService || !formData.duration) return 0
-        return selectedService.price[formData.duration] || 0
+        const price = selectedService.price[formData.duration as keyof typeof selectedService.price]
+        return price ?? 0
     }
 
     const handleSubmit = async (e: React.FormEvent) => {
