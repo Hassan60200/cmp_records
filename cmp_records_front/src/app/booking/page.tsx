@@ -10,8 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
-import { Separator } from "@/components/ui/separator"
-import { Calendar, Clock, User, Music, Mic, Headphones, CheckCircle, Loader2 } from "lucide-react"
+import { Calendar, Music, Mic, Headphones } from "lucide-react"
 import FullCalendar from "@fullcalendar/react"
 import dayGridPlugin from "@fullcalendar/daygrid"
 import timeGridPlugin from "@fullcalendar/timegrid"
@@ -67,9 +66,9 @@ const timeSlots = [
 export default function BookingPage() {
     const [selectedServiceId, setSelectedServiceId] = useState<string>("")
     const [selectedService, setSelectedService] = useState<Service | null>(null)
-    const [isLoading, setIsLoading] = useState(false)
-    const [error, setError] = useState("")
-    const [selectedDate, setSelectedDate] = useState<string>("")
+    // const [isLoading, setIsLoading] = useState(false)
+    // const [error, setError] = useState("")
+    //const [selectedDate, setSelectedDate] = useState<string>("")
 
     const handleServiceChange = (serviceId: string) => {
         const service = services.find((s) => s.id === serviceId) || null
@@ -79,7 +78,7 @@ export default function BookingPage() {
 
     const handleDateSelect = (selectInfo: DateSelectArg) => {
         const dateStr = selectInfo.startStr.split("T")[0]
-        setSelectedDate(dateStr)
+        //setSelectedDate(dateStr)
     }
     return (
         <div className="min-h-screen bg-black text-white">
