@@ -52,7 +52,7 @@ export default function RegisterPage() {
                 body: JSON.stringify({email, password, firstName, lastName, cellPhone}),
             })
 
-            if (response.status === 201) {
+            if (response.status === 200) {
                 setMessage("Inscription réussie 🎉")
                 setEmail("")
                 setPassword("")
@@ -60,7 +60,9 @@ export default function RegisterPage() {
                 setFirstName("")
                 setLastName("")
                 setCellPhone("")
-                redirect("/login")
+                setTimeout(() => {
+                    redirect("/login")
+                }, 2000)
             } else {
                 const data = await response.json()
                 setError(`Erreur : ${data.error || "Inscription échouée"}`)
