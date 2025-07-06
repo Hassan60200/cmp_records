@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -18,7 +17,6 @@ import {
     Calendar,
     Settings,
     Shield,
-    ArrowLeft,
     Edit,
     Save,
     X,
@@ -135,6 +133,7 @@ export default function ProfilePage() {
             setIsEditing(false)
             setMessage({ type: "success", text: "Profil mis à jour avec succès !" })
         } catch (error) {
+            console.error("Erreur lors de la mise à jour du profil:", error)
             setMessage({ type: "error", text: "Erreur lors de la mise à jour du profil." })
         } finally {
             setIsLoading(false)
@@ -156,6 +155,7 @@ export default function ProfilePage() {
             setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" })
             setMessage({ type: "success", text: "Mot de passe modifié avec succès !" })
         } catch (error) {
+            console.error("Erreur lors du changement de mot de passe:", error)
             setMessage({ type: "error", text: "Erreur lors du changement de mot de passe." })
         } finally {
             setIsLoading(false)
@@ -381,7 +381,7 @@ export default function ProfilePage() {
                             <CardHeader>
                                 <CardTitle className="text-white">Mes réservations</CardTitle>
                                 <CardDescription className="text-gray-400">
-                                    Consultez l'historique de vos sessions de studio
+                                    Consultez l&apos;historique de vos sessions de studio
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ArrowLeft, Mail, Loader2, CheckCircle, AlertCircle } from "lucide-react"
+import {Mail, Loader2, CheckCircle, AlertCircle } from "lucide-react"
 
 export default function ForgotPasswordPage() {
     const [email, setEmail] = useState("")
@@ -43,6 +43,7 @@ export default function ForgotPasswordPage() {
             // Simuler une réponse réussie
             setIsSuccess(true)
         } catch (err) {
+            console.error("Erreur lors de l'envoi de l'email:", err)
             setError("Une erreur s'est produite. Veuillez réessayer.")
         } finally {
             setIsLoading(false)
@@ -82,7 +83,7 @@ export default function ForgotPasswordPage() {
                                     variant="outline"
                                     className="w-full border-gray-600 text-gray-300 hover:bg-gray-800 hover:text-white bg-transparent"
                                 >
-                                    Renvoyer l'email
+                                    Renvoyer l&apos;email
                                 </Button>
 
                                 <Link href="/login">

@@ -68,6 +68,7 @@ export default function RegisterPage() {
                 setError(`Erreur : ${data.error || "Inscription échouée"}`)
             }
         } catch (err) {
+            console.log(err)
             setError("Erreur de connexion au serveur.")
         } finally {
             setIsLoading(false)
@@ -78,13 +79,12 @@ export default function RegisterPage() {
         <div className="min-h-screen bg-black text-white flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-gradient-to-br from-black via-gray-900 to-black opacity-90"></div>
 
-            {/* Retour à l'accueil */}
             <Link
                 href="/"
                 className="absolute top-6 left-6 flex items-center text-gray-400 hover:text-yellow-400 transition-colors z-10"
             >
                 <ArrowLeft className="h-4 w-4 mr-2"/>
-                Retour à l'accueil
+                Retour à l&apos;accueil
             </Link>
 
             <div className="relative w-full max-w-md">

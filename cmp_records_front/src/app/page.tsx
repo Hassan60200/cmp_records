@@ -116,7 +116,7 @@ export default function HomePage() {
                             <p className="text-gray-300 text-lg leading-relaxed">
                                 Chez CMP Records, nous accompagnons les artistes les plus prometteurs de la scène rap.
                                 Notre studio
-                                professionnel et notre expertise technique permettent à chaque artiste d'exprimer
+                                professionnel et notre expertise technique permettent à chaque artiste d&apos;exprimer
                                 pleinement son
                                 potentiel créatif.
                             </p>

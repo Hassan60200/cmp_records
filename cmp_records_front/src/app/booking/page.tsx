@@ -18,8 +18,11 @@ import dayGridPlugin from "@fullcalendar/daygrid"
 import timeGridPlugin from "@fullcalendar/timegrid"
 import interactionPlugin from "@fullcalendar/interaction"
 import frLocale from "@fullcalendar/core/locales/fr"
+import type { DateSelectArg } from "@fullcalendar/core"
 
 // Types
+type Service = typeof services[number]
+
 interface BookingFormData {
     name: string
     email: string
@@ -96,7 +99,8 @@ export default function BookingPage() {
         duration: "",
         message: "",
     })
-    const [selectedService, setSelectedService] = useState<any>(null)
+
+    const [selectedService, setSelectedService] = useState<Service | null>(null)
     const [isLoading, setIsLoading] = useState(false)
     const [success, setSuccess] = useState(false)
     const [error, setError] = useState("")
@@ -137,12 +141,12 @@ export default function BookingPage() {
     }, [])
 
     const handleServiceChange = (serviceId: string) => {
-        const service = services.find((s) => s.id === serviceId)
+        const service = services.find((s) => s.id === serviceId) || null
         setSelectedService(service)
         setFormData({ ...formData, service: serviceId, duration: "" })
     }
 
-    const handleDateSelect = (selectInfo: any) => {
+    const handleDateSelect = (selectInfo: DateSelectArg) => {
         const selectedDate = selectInfo.startStr.split("T")[0]
         setFormData({ ...formData, date: selectedDate })
     }
@@ -202,6 +206,7 @@ export default function BookingPage() {
             })
             setSelectedService(null)
         } catch (err) {
+            console.error(err)
             setError("Erreur lors de la réservation. Veuillez réessayer.")
         } finally {
             setIsLoading(false)
@@ -228,7 +233,7 @@ export default function BookingPage() {
                                     variant="outline"
                                     className="w-full border-gray-600 text-gray-300 hover:bg-gray-800 bg-transparent"
                                 >
-                                    Retour à l'accueil
+                                    Retour à l&apos;accueil
                                 </Button>
                             </Link>
                         </div>

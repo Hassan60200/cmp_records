@@ -70,6 +70,7 @@ export default function ContactPage() {
                 setError(`Erreur : ${data.error || "Envoi échoué"}`)
             }
         } catch (err) {
+            console.log(err)
             setError("Erreur de connexion au serveur.")
         } finally {
             setIsLoading(false)
