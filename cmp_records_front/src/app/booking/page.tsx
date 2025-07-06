@@ -16,7 +16,6 @@ import dayGridPlugin from "@fullcalendar/daygrid"
 import timeGridPlugin from "@fullcalendar/timegrid"
 import interactionPlugin from "@fullcalendar/interaction"
 import frLocale from "@fullcalendar/core/locales/fr"
-import type { DateSelectArg } from "@fullcalendar/core"
 
 // Types
 type Service = typeof services[number]
@@ -48,21 +47,6 @@ const services = [
     },
 ]
 
-const timeSlots = [
-    "09:00",
-    "10:00",
-    "11:00",
-    "12:00",
-    "13:00",
-    "14:00",
-    "15:00",
-    "16:00",
-    "17:00",
-    "18:00",
-    "19:00",
-    "20:00",
-]
-
 export default function BookingPage() {
     const [selectedServiceId, setSelectedServiceId] = useState<string>("")
     const [selectedService, setSelectedService] = useState<Service | null>(null)
@@ -76,10 +60,6 @@ export default function BookingPage() {
         setSelectedService(service)
     }
 
-    const handleDateSelect = (selectInfo: DateSelectArg) => {
-        const dateStr = selectInfo.startStr.split("T")[0]
-        //setSelectedDate(dateStr)
-    }
     return (
         <div className="min-h-screen bg-black text-white">
 
@@ -120,7 +100,6 @@ export default function BookingPage() {
                                             right: "dayGridMonth,timeGridWeek",
                                         }}
                                         selectable={true}
-                                        select={handleDateSelect}
                                         selectMirror={true}
                                         height="auto"
                                         allDaySlot={false}
