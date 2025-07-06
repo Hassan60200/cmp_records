@@ -4,6 +4,7 @@ import { Inter } from "next/font/google"
 import "./globals.css"
 import NavBar from "@/app/components/navbar/page";
 import Footer from "@/app/components/footer/page";
+import AlertPage from "@/app/components/alert/page";
 
 const inter = Inter({
     subsets: ["latin"],
@@ -29,6 +30,7 @@ export default function RootLayout({
             className={`${inter.variable} ${inter.variable} antialiased header`}
         >
         <NavBar />
+        <AlertPage />
         {children}
         <Footer />
         </body>
