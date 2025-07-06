@@ -2,8 +2,7 @@
 
 import type React from "react"
 
-import { useState, useEffect } from "react"
-import Link from "next/link"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -23,28 +22,6 @@ import type { DateSelectArg } from "@fullcalendar/core"
 // Types
 type Service = typeof services[number]
 
-interface BookingFormData {
-    name: string
-    email: string
-    phone: string
-    service: string
-    date: string
-    time: string
-    duration: string
-    message: string
-}
-
-interface CalendarEvent {
-    id: string
-    title: string
-    start: string
-    end: string
-    backgroundColor: string
-    borderColor: string
-    textColor: string
-}
-
-// Services disponibles
 const services = [
     {
         id: "recording",
@@ -72,7 +49,6 @@ const services = [
     },
 ]
 
-// Créneaux horaires disponibles
 const timeSlots = [
     "09:00",
     "10:00",
@@ -89,161 +65,22 @@ const timeSlots = [
 ]
 
 export default function BookingPage() {
-    const [formData, setFormData] = useState<BookingFormData>({
-        name: "",
-        email: "",
-        phone: "",
-        service: "",
-        date: "",
-        time: "",
-        duration: "",
-        message: "",
-    })
-
+    const [selectedServiceId, setSelectedServiceId] = useState<string>("")
     const [selectedService, setSelectedService] = useState<Service | null>(null)
     const [isLoading, setIsLoading] = useState(false)
-    const [success, setSuccess] = useState(false)
     const [error, setError] = useState("")
-    const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([])
-
-    // Événements simulés pour le calendrier
-    useEffect(() => {
-        const mockEvents: CalendarEvent[] = [
-            {
-                id: "1",
-                title: "Enregistrement - John D.",
-                start: "2024-01-25T14:00:00",
-                end: "2024-01-25T18:00:00",
-                backgroundColor: "#ef4444",
-                borderColor: "#dc2626",
-                textColor: "#ffffff",
-            },
-            {
-                id: "2",
-                title: "Mixage - Jane S.",
-                start: "2024-01-26T10:00:00",
-                end: "2024-01-26T14:00:00",
-                backgroundColor: "#ef4444",
-                borderColor: "#dc2626",
-                textColor: "#ffffff",
-            },
-            {
-                id: "3",
-                title: "Production - Mike J.",
-                start: "2024-01-27T16:00:00",
-                end: "2024-01-27T20:00:00",
-                backgroundColor: "#ef4444",
-                borderColor: "#dc2626",
-                textColor: "#ffffff",
-            },
-        ]
-        setCalendarEvents(mockEvents)
-    }, [])
+    const [selectedDate, setSelectedDate] = useState<string>("")
 
     const handleServiceChange = (serviceId: string) => {
         const service = services.find((s) => s.id === serviceId) || null
+        setSelectedServiceId(serviceId)
         setSelectedService(service)
-        setFormData({ ...formData, service: serviceId, duration: "" })
     }
 
     const handleDateSelect = (selectInfo: DateSelectArg) => {
-        const selectedDate = selectInfo.startStr.split("T")[0]
-        setFormData({ ...formData, date: selectedDate })
+        const dateStr = selectInfo.startStr.split("T")[0]
+        setSelectedDate(dateStr)
     }
-
-    const calculatePrice = () => {
-        if (!selectedService || !formData.duration) return 0
-        const price = selectedService.price[formData.duration as keyof typeof selectedService.price]
-        return price ?? 0
-    }
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault()
-        setError("")
-        setIsLoading(true)
-
-        // Validation
-        if (
-            !formData.name ||
-            !formData.email ||
-            !formData.service ||
-            !formData.date ||
-            !formData.time ||
-            !formData.duration
-        ) {
-            setError("Tous les champs obligatoires doivent être remplis")
-            setIsLoading(false)
-            return
-        }
-
-        try {
-            // Simuler un appel API
-            await new Promise((resolve) => setTimeout(resolve, 2000))
-
-            // Ajouter l'événement au calendrier
-            const newEvent: CalendarEvent = {
-                id: Date.now().toString(),
-                title: `${selectedService?.name} - ${formData.name}`,
-                start: `${formData.date}T${formData.time}:00`,
-                end: `${formData.date}T${String(Number.parseInt(formData.time.split(":")[0]) + Number.parseInt(formData.duration.replace("h", ""))).padStart(2, "0")}:00:00`,
-                backgroundColor: "#facc15",
-                borderColor: "#eab308",
-                textColor: "#000000",
-            }
-
-            setCalendarEvents([...calendarEvents, newEvent])
-            setSuccess(true)
-
-            // Reset form
-            setFormData({
-                name: "",
-                email: "",
-                phone: "",
-                service: "",
-                date: "",
-                time: "",
-                duration: "",
-                message: "",
-            })
-            setSelectedService(null)
-        } catch (err) {
-            console.error(err)
-            setError("Erreur lors de la réservation. Veuillez réessayer.")
-        } finally {
-            setIsLoading(false)
-        }
-    }
-
-    if (success) {
-        return (
-            <div className="min-h-screen bg-black text-white flex items-center justify-center p-4">
-                <Card className="bg-gray-900/50 border-gray-700 backdrop-blur-sm max-w-md w-full text-center">
-                    <CardContent className="p-8">
-                        <CheckCircle className="h-16 w-16 text-green-400 mx-auto mb-4" />
-                        <h2 className="text-2xl font-bold text-white mb-4">Réservation confirmée !</h2>
-                        <p className="text-gray-400 mb-6">
-                            Votre demande de réservation a été envoyée avec succès. Nous vous contacterons sous peu pour confirmer
-                            votre créneau.
-                        </p>
-                        <div className="space-y-3">
-                            <Button onClick={() => setSuccess(false)} className="w-full bg-yellow-400 text-black hover:bg-yellow-500">
-                                Nouvelle réservation
-                            </Button>
-                            <Link href="/">
-                                <Button
-                                    variant="outline"
-                                    className="w-full border-gray-600 text-gray-300 hover:bg-gray-800 bg-transparent"
-                                >
-                                    Retour à l&apos;accueil
-                                </Button>
-                            </Link>
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
-        )
-    }
-
     return (
         <div className="min-h-screen bg-black text-white">
 
@@ -261,7 +98,6 @@ export default function BookingPage() {
                 </div>
 
                 <div className="grid lg:grid-cols-2 gap-12">
-                    {/* Calendrier */}
                     <div className="space-y-6">
                         <Card className="bg-gray-900/50 border-gray-700">
                             <CardHeader>
@@ -282,13 +118,13 @@ export default function BookingPage() {
                                         headerToolbar={{
                                             left: "prev,next today",
                                             center: "title",
-                                            right: "dayGridMonth,timeGridWeek,timeGridDay",
+                                            right: "dayGridMonth,timeGridWeek",
                                         }}
-                                        events={calendarEvents}
                                         selectable={true}
-                                        selectMirror={true}
                                         select={handleDateSelect}
+                                        selectMirror={true}
                                         height="auto"
+                                        allDaySlot={false}
                                         slotMinTime="09:00:00"
                                         slotMaxTime="22:00:00"
                                         businessHours={{
@@ -325,80 +161,16 @@ export default function BookingPage() {
                         </Card>
                     </div>
 
-                    {/* Formulaire de réservation */}
                     <div className="space-y-6">
                         <Card className="bg-gray-900/50 border-gray-700">
                             <CardHeader>
                                 <CardTitle className="text-white">Détails de la réservation</CardTitle>
                                 <CardDescription className="text-gray-400">
-                                    Remplissez le formulaire pour finaliser votre réservation
+                                    Choisissez votre service et remplissez les informations
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
-                                {error && (
-                                    <div className="bg-red-900/50 border border-red-700 text-red-200 px-4 py-3 rounded-lg mb-6">
-                                        {error}
-                                    </div>
-                                )}
-
-                                <form onSubmit={handleSubmit} className="space-y-6">
-                                    {/* Informations personnelles */}
-                                    <div className="space-y-4">
-                                        <h3 className="text-lg font-semibold text-white flex items-center">
-                                            <User className="mr-2 h-5 w-5" />
-                                            Informations personnelles
-                                        </h3>
-
-                                        <div className="grid md:grid-cols-2 gap-4">
-                                            <div className="space-y-2">
-                                                <Label htmlFor="name" className="text-gray-300">
-                                                    Nom complet *
-                                                </Label>
-                                                <Input
-                                                    id="name"
-                                                    type="text"
-                                                    placeholder="John Doe"
-                                                    value={formData.name}
-                                                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                                    className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400"
-                                                    required
-                                                />
-                                            </div>
-
-                                            <div className="space-y-2">
-                                                <Label htmlFor="email" className="text-gray-300">
-                                                    Email *
-                                                </Label>
-                                                <Input
-                                                    id="email"
-                                                    type="email"
-                                                    placeholder="john@example.com"
-                                                    value={formData.email}
-                                                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                                                    className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400"
-                                                    required
-                                                />
-                                            </div>
-                                        </div>
-
-                                        <div className="space-y-2">
-                                            <Label htmlFor="phone" className="text-gray-300">
-                                                Téléphone
-                                            </Label>
-                                            <Input
-                                                id="phone"
-                                                type="tel"
-                                                placeholder="+33 6 12 34 56 78"
-                                                value={formData.phone}
-                                                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                                                className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <Separator className="bg-gray-700" />
-
-                                    {/* Service */}
+                                <form className="space-y-6">
                                     <div className="space-y-4">
                                         <h3 className="text-lg font-semibold text-white">Service souhaité *</h3>
                                         <div className="grid gap-4">
@@ -408,7 +180,7 @@ export default function BookingPage() {
                                                     <div
                                                         key={service.id}
                                                         className={`p-4 rounded-lg border cursor-pointer transition-all ${
-                                                            formData.service === service.id
+                                                            selectedServiceId === service.id
                                                                 ? "border-yellow-400 bg-yellow-400/10"
                                                                 : "border-gray-700 hover:border-gray-600"
                                                         }`}
@@ -427,119 +199,41 @@ export default function BookingPage() {
                                         </div>
                                     </div>
 
-                                    {/* Durée et prix */}
                                     {selectedService && (
                                         <div className="space-y-4">
-                                            <div className="space-y-2">
-                                                <Label htmlFor="duration" className="text-gray-300">
-                                                    Durée *
-                                                </Label>
-                                                <Select
-                                                    value={formData.duration}
-                                                    onValueChange={(value) => setFormData({ ...formData, duration: value })}
-                                                >
-                                                    <SelectTrigger className="bg-gray-800/50 border-gray-600 text-white focus:border-yellow-400 focus:ring-yellow-400">
-                                                        <SelectValue placeholder="Sélectionnez la durée" />
-                                                    </SelectTrigger>
-                                                    <SelectContent className="bg-gray-800 border-gray-600">
-                                                        {selectedService.duration.map((duration) => (
-                                                            <SelectItem key={duration} value={duration} className="text-white hover:bg-gray-700">
-                                                                {duration} - {selectedService.price[duration]}€
-                                                            </SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
-
-                                            {formData.duration && (
-                                                <div className="p-4 bg-yellow-400/10 border border-yellow-400/30 rounded-lg">
-                                                    <div className="flex justify-between items-center">
-                                                        <span className="text-white font-semibold">Prix total :</span>
-                                                        <span className="text-yellow-400 font-bold text-xl">{calculatePrice()}€</span>
-                                                    </div>
-                                                </div>
-                                            )}
+                                            <Label className="text-gray-300">Durée *</Label>
+                                            <Select>
+                                                <SelectTrigger className="bg-gray-800/50 border-gray-600 text-white focus:border-yellow-400 focus:ring-yellow-400">
+                                                    <SelectValue placeholder="Sélectionnez la durée" />
+                                                </SelectTrigger>
+                                                <SelectContent className="bg-gray-800 border-gray-600">
+                                                    {selectedService.duration.map((duration) => (
+                                                        <SelectItem key={duration} value={duration} className="text-white hover:bg-gray-700">
+                                                            {duration}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
                                         </div>
                                     )}
 
-                                    <Separator className="bg-gray-700" />
-
-                                    {/* Date et heure */}
-                                    <div className="space-y-4">
-                                        <h3 className="text-lg font-semibold text-white flex items-center">
-                                            <Clock className="mr-2 h-5 w-5" />
-                                            Date et heure
-                                        </h3>
-
-                                        <div className="grid md:grid-cols-2 gap-4">
-                                            <div className="space-y-2">
-                                                <Label htmlFor="date" className="text-gray-300">
-                                                    Date *
-                                                </Label>
-                                                <Input
-                                                    id="date"
-                                                    type="date"
-                                                    value={formData.date}
-                                                    onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                                                    className="bg-gray-800/50 border-gray-600 text-white focus:border-yellow-400 focus:ring-yellow-400"
-                                                    required
-                                                />
-                                            </div>
-
-                                            <div className="space-y-2">
-                                                <Label htmlFor="time" className="text-gray-300">
-                                                    Heure de début *
-                                                </Label>
-                                                <Select
-                                                    value={formData.time}
-                                                    onValueChange={(value) => setFormData({ ...formData, time: value })}
-                                                >
-                                                    <SelectTrigger className="bg-gray-800/50 border-gray-600 text-white focus:border-yellow-400 focus:ring-yellow-400">
-                                                        <SelectValue placeholder="Sélectionnez l'heure" />
-                                                    </SelectTrigger>
-                                                    <SelectContent className="bg-gray-800 border-gray-600">
-                                                        {timeSlots.map((time) => (
-                                                            <SelectItem key={time} value={time} className="text-white hover:bg-gray-700">
-                                                                {time}
-                                                            </SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* Message */}
                                     <div className="space-y-2">
-                                        <Label htmlFor="message" className="text-gray-300">
-                                            Message (optionnel)
-                                        </Label>
-                                        <Textarea
-                                            id="message"
-                                            placeholder="Décrivez votre projet, vos besoins spécifiques..."
-                                            value={formData.message}
-                                            onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                                            className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400 min-h-[100px]"
-                                        />
+                                        <Label className="text-gray-300">Nom complet *</Label>
+                                        <Input placeholder="John Doe" />
                                     </div>
 
-                                    {/* Submit */}
-                                    <Button
-                                        type="submit"
-                                        className="w-full bg-yellow-400 text-black hover:bg-yellow-500 font-semibold"
-                                        disabled={isLoading}
-                                    >
-                                        {isLoading ? (
-                                            <>
-                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                Réservation en cours...
-                                            </>
-                                        ) : (
-                                            <>
-                                                <Calendar className="mr-2 h-4 w-4" />
-                                                Confirmer la réservation
-                                            </>
-                                        )}
+                                    <div className="space-y-2">
+                                        <Label className="text-gray-300">Email *</Label>
+                                        <Input type="email" placeholder="john@example.com" />
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <Label className="text-gray-300">Message (optionnel)</Label>
+                                        <Textarea placeholder="Décrivez votre projet..." className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400 min-h-[100px]" />
+                                    </div>
+
+                                    <Button type="button" className="w-full bg-yellow-400 text-black hover:bg-yellow-500 font-semibold">
+                                        Confirmer la réservation
                                     </Button>
                                 </form>
                             </CardContent>
@@ -547,85 +241,6 @@ export default function BookingPage() {
                     </div>
                 </div>
             </div>
-
-            {/* Styles pour FullCalendar */}
-            <style jsx global>{`
-        .fullcalendar-container .fc {
-          background: transparent;
-          color: white;
-        }
-
-        .fullcalendar-container .fc-theme-standard .fc-scrollgrid {
-          border-color: #374151;
-        }
-
-        .fullcalendar-container .fc-theme-standard td,
-        .fullcalendar-container .fc-theme-standard th {
-          border-color: #374151;
-        }
-
-        .fullcalendar-container .fc-col-header-cell {
-          background: #1f2937;
-          color: #d1d5db;
-        }
-
-        .fullcalendar-container .fc-daygrid-day {
-          background: #111827;
-        }
-
-        .fullcalendar-container .fc-daygrid-day:hover {
-          background: #1f2937;
-        }
-
-        .fullcalendar-container .fc-day-today {
-          background: #1f2937 !important;
-        }
-
-        .fullcalendar-container .fc-button {
-          background: #374151;
-          border-color: #4b5563;
-          color: #d1d5db;
-        }
-
-        .fullcalendar-container .fc-button:hover {
-          background: #4b5563;
-          border-color: #6b7280;
-        }
-
-        .fullcalendar-container .fc-button-primary:not(:disabled).fc-button-active {
-          background: #facc15;
-          border-color: #eab308;
-          color: #000;
-        }
-
-        .fullcalendar-container .fc-timegrid-slot {
-          border-color: #374151;
-        }
-
-        .fullcalendar-container .fc-timegrid-axis {
-          color: #9ca3af;
-        }
-
-        .fullcalendar-container .fc-event {
-          border-radius: 4px;
-          font-size: 12px;
-          font-weight: 500;
-        }
-
-        .fullcalendar-container .fc-more-link {
-          color: #facc15;
-        }
-
-        .fullcalendar-container .fc-popover {
-          background: #1f2937;
-          border-color: #374151;
-          color: white;
-        }
-
-        .fullcalendar-container .fc-popover-header {
-          background: #374151;
-        }
-      `}</style>
         </div>
     )
 }

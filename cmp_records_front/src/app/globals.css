@@ -26,3 +26,7 @@
   color: #d4ac11 !important;
   font-family: 'Poppins', sans-serif !important;
 }
+
+.fullcalendar-container .fc-col-header-cell, .fc-timegrid-axis {
+  @apply bg-gray-800 text-gray-300;
+}

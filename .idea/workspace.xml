@@ -7,6 +7,7 @@
     <list default="true" id="911a4233-2755-47e9-81dc-8d6e7d0fa8dc" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/booking/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/booking/page.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/globals.css" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/globals.css" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -219,7 +220,7 @@
       <workItem from="1751578151007" duration="476000" />
       <workItem from="1751579541285" duration="3117000" />
       <workItem from="1751622353992" duration="13398000" />
-      <workItem from="1751799615303" duration="6948000" />
+      <workItem from="1751799615303" duration="9105000" />
     </task>
     <servers />
   </component>
