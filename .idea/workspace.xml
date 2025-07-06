@@ -5,11 +5,8 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="911a4233-2755-47e9-81dc-8d6e7d0fa8dc" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/cmp_records_front/src/app/components/alert/page.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/cmp_records_front/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/package-lock.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/cmp_records_front/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/package.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/layout.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/layout.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/components/alert/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/components/alert/page.tsx" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -229,7 +226,7 @@
       <workItem from="1751578151007" duration="476000" />
       <workItem from="1751579541285" duration="3117000" />
       <workItem from="1751622353992" duration="13398000" />
-      <workItem from="1751799615303" duration="11931000" />
+      <workItem from="1751799615303" duration="13545000" />
     </task>
     <servers />
   </component>
