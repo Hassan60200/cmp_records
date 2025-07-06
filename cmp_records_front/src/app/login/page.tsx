@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Eye, EyeOff, Music, ArrowLeft } from "lucide-react"
+import { Eye, EyeOff, Music } from "lucide-react"
 import { useState } from "react"
 
 export default function LoginPage() {
@@ -14,18 +14,7 @@ export default function LoginPage() {
 
     return (
         <div className="min-h-screen bg-black text-white flex items-center justify-center p-4">
-            {/* Background gradient */}
             <div className="absolute inset-0 bg-gradient-to-br from-black via-gray-900 to-black opacity-90"></div>
-
-            {/* Retour à l'accueil */}
-            <Link
-                href="/"
-                className="absolute top-6 left-6 flex items-center text-gray-400 hover:text-yellow-400 transition-colors z-10"
-            >
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Retour à l'accueil
-            </Link>
-
             <div className="relative w-full max-w-md">
                 <Card className="bg-gray-900/50 border-gray-700 backdrop-blur-sm">
                     <CardHeader className="text-center pb-6">
@@ -71,17 +60,7 @@ export default function LoginPage() {
                                 </div>
                             </div>
 
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center space-x-2">
-                                    <input
-                                        id="remember"
-                                        type="checkbox"
-                                        className="rounded border-gray-600 bg-gray-800 text-yellow-400 focus:ring-yellow-400"
-                                    />
-                                    <Label htmlFor="remember" className="text-sm text-gray-400">
-                                        Se souvenir de moi
-                                    </Label>
-                                </div>
+                            <div className="flex items-center justify-end">
                                 <Link
                                     href="/forgot-password"
                                     className="text-sm text-yellow-400 hover:text-yellow-300 transition-colors"
@@ -102,7 +81,7 @@ export default function LoginPage() {
                                     href="/register"
                                     className="text-yellow-400 hover:text-yellow-300 transition-colors font-semibold"
                                 >
-                                    S'inscrire
+                                    S&apos;inscrire
                                 </Link>
                             </p>
                         </div>

@@ -22,7 +22,6 @@ export default function NavBar() {
         <nav className="border-b border-gray-800 bg-black/95 backdrop-blur-sm sticky top-0 z-50">
             <div className="container mx-auto px-4">
                 <div className="flex items-center justify-between h-16">
-                    {/* Logo */}
                     <div className="text-yellow-400 text-xl font-bold">
                         <Link href="/" className="text-yellow-400 hover:text-yellow-300 transition-colors">
                             CMP Records

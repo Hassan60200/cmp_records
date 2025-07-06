@@ -42,7 +42,7 @@ export default function Footer() {
                             </li>
                             <li>
                                 <Link href="/register" className="hover:text-yellow-400 transition-colors">
-                                    S'inscrire
+                                    S&apos;inscrire
                                 </Link>
                             </li>
                         </ul>

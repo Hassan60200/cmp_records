@@ -2,7 +2,6 @@
 
 import type React from "react"
 
-import Image from "next/image"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -21,7 +20,6 @@ import {
     Mic,
     Headphones,
     Instagram,
-    Twitter,
     Youtube,
     Loader2,
 } from "lucide-react"
@@ -319,19 +317,13 @@ export default function ContactPage() {
                                     <CardContent>
                                         <div className="flex space-x-4">
                                             <a
-                                                href="#"
+                                                href="https://www.instagram.com/studiocmprecords/"
                                                 className="w-12 h-12 bg-yellow-400/20 rounded-lg flex items-center justify-center hover:bg-yellow-400/30 transition-colors"
                                             >
                                                 <Instagram className="h-6 w-6 text-yellow-400" />
                                             </a>
                                             <a
-                                                href="#"
-                                                className="w-12 h-12 bg-yellow-400/20 rounded-lg flex items-center justify-center hover:bg-yellow-400/30 transition-colors"
-                                            >
-                                                <Twitter className="h-6 w-6 text-yellow-400" />
-                                            </a>
-                                            <a
-                                                href="#"
+                                                href="https://www.youtube.com/@studiocmprecords"
                                                 className="w-12 h-12 bg-yellow-400/20 rounded-lg flex items-center justify-center hover:bg-yellow-400/30 transition-colors"
                                             >
                                                 <Youtube className="h-6 w-6 text-yellow-400" />
