@@ -77,16 +77,6 @@ export default function RegisterPage() {
 
     return (
         <div className="min-h-screen bg-black text-white flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-gradient-to-br from-black via-gray-900 to-black opacity-90"></div>
-
-            <Link
-                href="/"
-                className="absolute top-6 left-6 flex items-center text-gray-400 hover:text-yellow-400 transition-colors z-10"
-            >
-                <ArrowLeft className="h-4 w-4 mr-2"/>
-                Retour à l&apos;accueil
-            </Link>
-
             <div className="relative w-full max-w-md">
                 <Card className="bg-gray-900/50 border-gray-700 backdrop-blur-sm">
                     <CardHeader className="text-center pb-6">

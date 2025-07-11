@@ -79,10 +79,7 @@ export default function ContactPage() {
 
     return (
         <div className="min-h-screen bg-black text-white">
-            {/* Background gradient */}
-            <div className="absolute inset-0 bg-gradient-to-br from-black via-gray-900 to-black opacity-90"></div>
             <div className="relative">
-                {/* Hero Section */}
                 <section className="py-20 px-4 text-center">
                     <div className="container mx-auto">
                         <Badge className="mb-6 bg-yellow-400/20 text-yellow-400 border-yellow-400/30">Contact</Badge>

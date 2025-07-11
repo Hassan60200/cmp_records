@@ -5,7 +5,21 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="911a4233-2755-47e9-81dc-8d6e7d0fa8dc" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/components/alert/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/components/alert/page.tsx" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/cmp_records_front/src/hooks/useAuth.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/1a2c7c6d-39f2-4178-9c1f-1a37e7e4ada2.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/1a2c7c6d-39f2-4178-9c1f-1a37e7e4ada2/storage_v2/_src_/schema/cmp_records_dev.Hwcfbw.meta" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/1a2c7c6d-39f2-4178-9c1f-1a37e7e4ada2/storage_v2/_src_/schema/information_schema.FNRwLQ.meta" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/1a2c7c6d-39f2-4178-9c1f-1a37e7e4ada2/storage_v2/_src_/schema/mysql.osA4Bg.meta" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/1a2c7c6d-39f2-4178-9c1f-1a37e7e4ada2/storage_v2/_src_/schema/performance_schema.kIw0nw.meta" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/241befc9-7ccc-4c7b-a113-daef2b1bff9e.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/dataSources/241befc9-7ccc-4c7b-a113-daef2b1bff9e.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/241befc9-7ccc-4c7b-a113-daef2b1bff9e/storage_v2/_src_/schema/cmp_records.SaC9Qg.meta" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/dataSources/241befc9-7ccc-4c7b-a113-daef2b1bff9e/storage_v2/_src_/schema/cmp_records.SaC9Qg.meta" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_front/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/package-lock.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_front/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/package.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/components/navbar/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/components/navbar/page.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/contact/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/contact/page.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/login/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/login/page.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/register/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/register/page.tsx" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -190,27 +204,27 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "RunOnceActivity.OpenProjectViewOnStart": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "WebServerToolWindowFactoryState": "false",
-    "git-widget-placeholder": "master",
-    "last_opened_file_path": "C:/Users/hassa/Projet/cmp",
-    "node.js.detected.package.eslint": "true",
-    "node.js.detected.package.tslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm",
-    "ts.external.directory.path": "C:\\Users\\hassa\\Projet\\Cmp_records\\cmp_records\\cmp_records_front\\node_modules\\typescript\\lib",
-    "vue.rearranger.settings.migration": "true"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;RunOnceActivity.OpenProjectViewOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;WebServerToolWindowFactoryState&quot;: &quot;false&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
+    &quot;last_opened_file_path&quot;: &quot;C:/Users/hassa/Projet/cmp&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;ts.external.directory.path&quot;: &quot;C:\\Users\\hassa\\Projet\\Cmp_records\\cmp_records\\cmp_records_front\\node_modules\\typescript\\lib&quot;,
+    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
   },
-  "keyToStringList": {
-    "DatabaseDriversLRU": [
-      "mysql"
+  &quot;keyToStringList&quot;: {
+    &quot;DatabaseDriversLRU&quot;: [
+      &quot;mysql&quot;
     ]
   }
-}]]></component>
+}</component>
   <component name="SpellCheckerSettings" RuntimeDictionaries="0" Folders="0" CustomDictionaries="0" DefaultDictionary="application-level" UseSingleDictionary="true" transferred="true" />
   <component name="TaskManager">
     <task active="true" id="Default" summary="Default task">
@@ -225,7 +239,9 @@
       <workItem from="1751578151007" duration="476000" />
       <workItem from="1751579541285" duration="3117000" />
       <workItem from="1751622353992" duration="13398000" />
-      <workItem from="1751799615303" duration="14169000" />
+      <workItem from="1751799615303" duration="17565000" />
+      <workItem from="1752059931885" duration="1140000" />
+      <workItem from="1752225553640" duration="7123000" />
     </task>
     <servers />
   </component>
