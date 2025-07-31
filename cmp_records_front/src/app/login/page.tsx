@@ -1,134 +1,162 @@
 "use client"
 
-import type React from "react"
 import {useState} from "react"
-import Image from "next/image"
-import Link from "next/link"
 import {useRouter} from "next/navigation"
+import Link from "next/link"
 import {Button} from "@/components/ui/button"
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card"
 import {Input} from "@/components/ui/input"
 import {Label} from "@/components/ui/label"
-import {Separator} from "@/components/ui/separator"
-import {Eye, EyeOff, Music, ArrowLeft, Loader2} from "lucide-react"
-import {jwtDecode} from "jwt-decode"
+import {Alert, AlertDescription} from "@/components/ui/alert"
+import {Eye, EyeOff, Loader2, Mail, Lock, AlertCircle, CheckCircle} from 'lucide-react'
 import {useAuth} from "@/hooks/useAuth"
 
-interface JwtPayload {
-    username: string
-    exp: number
-
-    [key: string]: any
-}
-
 export default function LoginPage() {
-    const [email, setEmail] = useState("")
-    const [password, setPassword] = useState("")
+    const router = useRouter()
+    const {login} = useAuth()
+    const [formData, setFormData] = useState({
+        email: "",
+        password: "",
+    })
     const [showPassword, setShowPassword] = useState(false)
     const [isLoading, setIsLoading] = useState(false)
     const [error, setError] = useState("")
-
-    const router = useRouter()
-    const {login} = useAuth()
+    const [success, setSuccess] = useState("")
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        setError("")
         setIsLoading(true)
+        setError("")
+        setSuccess("")
 
         try {
-            const response = await fetch("https://127.0.0.1:8000/api/login", {
+            const response = await fetch("https://localhost:8000/api/login", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
                 },
-                body: JSON.stringify({email, password}),
+                body: JSON.stringify({
+                    email: formData.email,
+                    password: formData.password,
+                }),
             })
 
             const data = await response.json()
 
-            if (response.ok) {
-                const token = data.token
-                const decoded = jwtDecode<JwtPayload>(token)
+            if (response.ok && data.token && data.user) {
+                setSuccess("Connexion réussie ! Redirection en cours...")
 
-                // Utiliser le hook d'authentification
-                login(token, decoded.username)
-
-                // Redirection après un court délai
-                setTimeout(() => {
-                    window.location.href = "/"
-                }, 1000)
+                // Utiliser la fonction login du hook useAuth
+                await login(data.token, formData.email, data.user.id)
+                router.push("/profile")
+                router.refresh()
             } else {
-                setError(data.message || "Erreur de connexion")
+                setError(data.message || "Email ou mot de passe incorrect")
             }
-        } catch (err) {
-            setError("Erreur de connexion au serveur")
+        } catch (error) {
+            console.error("Erreur de connexion:", error)
+            setError("Erreur de connexion. Veuillez réessayer.")
         } finally {
             setIsLoading(false)
         }
     }
 
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const {name, value} = e.target
+        setFormData((prev) => ({
+            ...prev,
+            [name]: value,
+        }))
+        // Effacer les messages d'erreur quand l'utilisateur tape
+        if (error) setError("")
+        if (success) setSuccess("")
+    }
+
     return (
         <div className="min-h-screen bg-black text-white flex items-center justify-center p-4">
-            <div className="relative w-full max-w-md">
-                <Card className="bg-gray-900/50 border-gray-700 backdrop-blur-sm">
-                    <CardHeader className="text-center pb-6">
-                        <div className="flex justify-center mb-4">
-                            <Image src="/cmp_records_logo.jpg" alt="CMP Records" width={120} height={40}
-                                   className="h-12 w-auto"/>
-                        </div>
-                        <CardTitle className="text-2xl font-bold text-white">Connexion</CardTitle>
-                        <CardDescription className="text-gray-400">Connectez-vous à votre compte CMP
-                            Records</CardDescription>
+            <div className="w-full max-w-md">
+                <div className="text-center mb-8">
+                    <h1 className="text-gray-400 mt-2">Accédez à votre espace CMP Records</h1>
+                </div>
+
+                <Card className="bg-gray-900/50 border-gray-700">
+                    <CardHeader className="space-y-1">
+                        <CardTitle className="text-2xl text-center text-white">Se connecter</CardTitle>
+                        <CardDescription className="text-center text-gray-400">
+                            Entrez vos identifiants pour accéder à votre compte
+                        </CardDescription>
                     </CardHeader>
-
-                    <CardContent className="space-y-6">
-                        {error && (
-                            <div
-                                className="bg-red-900/50 border border-red-700 text-red-200 px-4 py-3 rounded-lg">{error}</div>
-                        )}
-
+                    <CardContent>
                         <form onSubmit={handleSubmit} className="space-y-4">
+                            {/* Messages d'erreur et de succès */}
+                            {error && (
+                                <Alert className="border-red-700 bg-red-900/50">
+                                    <AlertCircle className="h-4 w-4 text-red-400"/>
+                                    <AlertDescription className="text-red-200">{error}</AlertDescription>
+                                </Alert>
+                            )}
+
+                            {success && (
+                                <Alert className="border-green-700 bg-green-900/50">
+                                    <CheckCircle className="h-4 w-4 text-green-400"/>
+                                    <AlertDescription className="text-green-200">{success}</AlertDescription>
+                                </Alert>
+                            )}
+
+                            {/* Email */}
                             <div className="space-y-2">
                                 <Label htmlFor="email" className="text-gray-300">
                                     Email
                                 </Label>
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    placeholder="votre@email.com"
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400"
-                                    required
-                                />
+                                <div className="relative">
+                                    <Mail
+                                        className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400"/>
+                                    <Input
+                                        id="email"
+                                        name="email"
+                                        type="email"
+                                        value={formData.email}
+                                        onChange={handleInputChange}
+                                        required
+                                        className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400 pl-10"
+                                        placeholder="votre@email.com"
+                                        disabled={isLoading}
+                                    />
+                                </div>
                             </div>
 
+                            {/* Mot de passe */}
                             <div className="space-y-2">
                                 <Label htmlFor="password" className="text-gray-300">
                                     Mot de passe
                                 </Label>
                                 <div className="relative">
+                                    <Lock
+                                        className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400"/>
                                     <Input
                                         id="password"
+                                        name="password"
                                         type={showPassword ? "text" : "password"}
-                                        placeholder="••••••••"
-                                        value={password}
-                                        onChange={(e) => setPassword(e.target.value)}
-                                        className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400 pr-10"
+                                        value={formData.password}
+                                        onChange={handleInputChange}
                                         required
+                                        className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400 pl-10 pr-10"
+                                        placeholder="Votre mot de passe"
+                                        disabled={isLoading}
                                     />
                                     <button
                                         type="button"
                                         onClick={() => setShowPassword(!showPassword)}
                                         className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-yellow-400 transition-colors"
+                                        disabled={isLoading}
                                     >
                                         {showPassword ? <EyeOff className="h-4 w-4"/> : <Eye className="h-4 w-4"/>}
                                     </button>
                                 </div>
                             </div>
 
-                            <div className="flex items-center justify-end">
+                            {/* Lien mot de passe oublié */}
+                            <div className="text-right">
                                 <Link
                                     href="/forgot-password"
                                     className="text-sm text-yellow-400 hover:text-yellow-300 transition-colors"
@@ -137,6 +165,7 @@ export default function LoginPage() {
                                 </Link>
                             </div>
 
+                            {/* Bouton de connexion */}
                             <Button
                                 type="submit"
                                 className="w-full bg-yellow-400 text-black hover:bg-yellow-500 font-semibold"
@@ -145,16 +174,25 @@ export default function LoginPage() {
                                 {isLoading ? (
                                     <>
                                         <Loader2 className="mr-2 h-4 w-4 animate-spin"/>
-                                        Connexion...
+                                        Connexion en cours...
                                     </>
                                 ) : (
-                                    <>
-                                        <Music className="mr-2 h-4 w-4"/>
-                                        Se connecter
-                                    </>
+                                    "Se connecter"
                                 )}
                             </Button>
                         </form>
+
+                        {/* Lien d'inscription */}
+                        <div className="mt-6 text-center">
+                            <p className="text-gray-400">
+                                Pas encore de compte ?{" "}
+                                <Link href="/register"
+                                      className="text-yellow-400 hover:text-yellow-300 transition-colors font-medium">
+                                    S'inscrire
+                                </Link>
+                            </p>
+                        </div>
+
                     </CardContent>
                 </Card>
             </div>

@@ -2,7 +2,7 @@ import type React from "react"
 import type { Metadata } from "next"
 import { Inter } from "next/font/google"
 import "./globals.css"
-import NavBar from "@/app/components/navbar/page";
+import {DynamicNavbar} from "@/app/components/navbar/page";
 import Footer from "@/app/components/footer/page";
 import AlertPage from "@/app/components/alert/page";
 
@@ -27,9 +27,9 @@ export default function RootLayout({
     return (
         <html lang="fr">
         <body
-            className={`${inter.variable} ${inter.variable} antialiased header`}
+            className={` antialiased header`}
         >
-        <NavBar />
+        <DynamicNavbar />
         <AlertPage />
         {children}
         <Footer />
