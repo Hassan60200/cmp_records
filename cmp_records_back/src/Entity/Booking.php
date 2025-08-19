@@ -28,7 +28,10 @@ use App\Enum\ServiceType;
             controller: 'App\Controller\BookingController::getServices',
             normalizationContext: ['groups' => ['booking:read']],
         ),
-        new Post(),
+        new Post(
+            uriTemplate: '/bookings',
+            controller: 'App\Controller\BookingController::create',
+        ),
         new Delete(),
         new Patch(),
     ]
@@ -42,7 +45,7 @@ class Booking
     private ?int $id = null;
 
     #[ORM\Column]
-    private ?\DateTimeImmutable $starAt = null;
+    private ?\DateTimeImmutable $startAt = null;
 
     #[ORM\Column]
     private ?\DateTimeImmutable $endAt = null;
@@ -68,14 +71,14 @@ class Booking
         return $this->id;
     }
 
-    public function getStarAt(): ?\DateTimeImmutable
+    public function getStartAt(): ?\DateTimeImmutable
     {
-        return $this->starAt;
+        return $this->startAt;
     }
 
-    public function setStarAt(\DateTimeImmutable $starAt): static
+    public function setStartAt(\DateTimeImmutable $startAt): static
     {
-        $this->starAt = $starAt;
+        $this->startAt = $startAt;
 
         return $this;
     }
@@ -99,8 +102,8 @@ class Booking
 
     public function setTotalTime(string $totalTime): static
     {
-        if ($this->starAt && $this->endAt) {
-            $interval = $this->starAt->diff($this->endAt);
+        if ($this->startAt && $this->endAt) {
+            $interval = $this->startAt->diff($this->endAt);
             $totalTime = $interval->format('%H:%I:%S');
         } else {
             throw new \InvalidArgumentException('Both start and end times must be set to calculate total time.');

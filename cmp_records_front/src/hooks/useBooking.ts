@@ -1,8 +1,6 @@
 "use client"
 
-import type React from "react"
-
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { useAuth } from "@/hooks/useAuth"
 
 // Types
@@ -20,7 +18,6 @@ export interface BookingFormData {
     startAt: string
     endAt: string
     totalTime: string
-    message: string
 }
 
 export interface CalendarEvent {
@@ -33,6 +30,46 @@ export interface CalendarEvent {
     textColor: string
 }
 
+type HHmm = string // "HH:mm"
+
+// -- Helpers temps
+const toMinutes = (hhmm: string): number => {
+    const [h, m] = hhmm.split(":").map(Number)
+    return h * 60 + m
+}
+const fromMinutes = (min: number): HHmm => {
+    const h = Math.floor(min / 60)
+    const m = min % 60
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`
+}
+// accepte "90", "01:30", "1h30", "60m", "2h"
+const durationToMinutes = (raw: string): number => {
+    if (!raw) return 0
+    const s = raw.toLowerCase()
+    if (/^\d+$/.test(s)) return parseInt(s, 10)
+    if (/^\d{1,2}:\d{2}$/.test(s)) return toMinutes(s)
+    const h = /(\d+)\s*h/.exec(s)?.[1]
+    const m = /(\d+)\s*m/.exec(s)?.[1]
+    return (h ? parseInt(h, 10) * 60 : 0) + (m ? parseInt(m, 10) : 0)
+}
+const isOverlap = (aStart: Date, aEnd: Date, bStart: Date, bEnd: Date) =>
+    aStart < bEnd && bStart < aEnd
+
+// fabrique des créneaux HH:mm
+const buildTimeSlots = (start: HHmm, end: HHmm, stepMin = 30): HHmm[] => {
+    const slots: HHmm[] = []
+    for (let m = toMinutes(start); m <= toMinutes(end); m += stepMin) {
+        slots.push(fromMinutes(m))
+    }
+    return slots
+}
+
+// -- NO-ISO helpers
+const makeLocalDate = (dateISO: string, time: HHmm) =>
+    new Date(`${dateISO}T${time}:00`) // Date locale pour comparaisons
+const formatForApi = (dateISO: string, time: HHmm) =>
+    `${dateISO}T${time}:00` // string envoyée à l’API (sans Z, sans offset)
+
 export function useBooking() {
     const { user, token } = useAuth()
 
@@ -41,9 +78,9 @@ export function useBooking() {
     const [selectedServiceId, setSelectedServiceId] = useState<string>("")
     const [selectedService, setSelectedService] = useState<Service | null>(null)
     const [selectedDuration, setSelectedDuration] = useState<string>("")
-    const [selectedDate, setSelectedDate] = useState<string>("")
-    const [selectedTime, setSelectedTime] = useState<string>("")
-    const [message, setMessage] = useState<string>("")
+    const [selectedDate, setSelectedDate] = useState("")
+    const [selectedStartTime, setSelectedStartTime] = useState<HHmm>("")
+    const [selectedEndTime, setSelectedEndTime] = useState<HHmm>("")
     const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([])
 
     // États de chargement et erreurs
@@ -52,22 +89,8 @@ export function useBooking() {
     const [error, setError] = useState<string>("")
     const [success, setSuccess] = useState<string>("")
 
-    // Créneaux horaires disponibles
-    const timeSlots = [
-        "09:00",
-        "10:00",
-        "11:00",
-        "12:00",
-        "13:00",
-        "14:00",
-        "15:00",
-        "16:00",
-        "17:00",
-        "18:00",
-        "19:00",
-        "20:00",
-        "21:00",
-    ]
+    // slots configurables
+    const timeSlots = useMemo(() => buildTimeSlots("08:00", "20:00", 30), [])
 
     // Récupérer les services
     const getServices = async () => {
@@ -75,19 +98,13 @@ export function useBooking() {
             setIsLoadingServices(true)
             const response = await fetch("https://localhost:8000/api/booking/services", {
                 method: "GET",
-                headers: {
-                    "Content-Type": "application/json",
-                },
+                headers: { "Content-Type": "application/json" },
             })
-
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`)
-            }
-
+            if (!response.ok) throw new Error(`HTTP ${response.status}`)
             const data = await response.json()
             setServices(data)
-        } catch (error) {
-            console.error("Erreur lors de la récupération des services :", error)
+        } catch (err) {
+            console.error("Erreur services:", err)
             setError("Impossible de charger les services")
         } finally {
             setIsLoadingServices(false)
@@ -104,134 +121,168 @@ export function useBooking() {
                     ...(token && { Authorization: `Bearer ${token}` }),
                 },
             })
-
-            if (response.ok) {
-                const data = await response.json()
-                const events =
-                    data["hydra:member"]?.map((booking: any) => ({
-                        id: booking.id,
-                        title: `${booking.service} - ${booking.user?.firstName || "Client"}`,
-                        start: booking.startAt,
-                        end: booking.endAt,
-                        backgroundColor: "#ef4444",
-                        borderColor: "#dc2626",
-                        textColor: "#ffffff",
-                    })) || []
-
-                setCalendarEvents(events)
-            }
-        } catch (error) {
-            console.error("Erreur lors de la récupération des réservations :", error)
+            if (!response.ok) return
+            const data = await response.json()
+            const events: CalendarEvent[] =
+                data["hydra:member"]?.map((booking: any) => ({
+                    id: booking.id,
+                    title: `${booking.service} - ${booking.user?.firstName || "Client"}`,
+                    start: booking.startAt, // peu importe ISO ou pas, on parse en Date côté client
+                    end: booking.endAt,
+                    backgroundColor: "#ef4444",
+                    borderColor: "#dc2626",
+                    textColor: "#ffffff",
+                })) || []
+            setCalendarEvents(events)
+        } catch (err) {
+            console.error("Erreur bookings:", err)
         }
     }
 
-    // Gérer le changement de service
+    // Changement de service
     const handleServiceChange = (serviceId: string) => {
         setSelectedServiceId(serviceId)
-        const service = services.find((s) => s.id === serviceId)
-        setSelectedService(service || null)
-        setSelectedDuration("") // Reset duration when service changes
-        clearMessages()
+        const service = services.find((s) => s.id === serviceId) || null
+        setSelectedService(service)
+        setSelectedDuration("")
+        setSelectedStartTime("")
+        setSelectedEndTime("")
     }
 
-    // Gérer la sélection de durée
-    const handleDurationChange = (duration: string) => {
-        setSelectedDuration(duration)
-        clearMessages()
+    // Durée
+    const handleDurationChange = (d: string) => {
+        setSelectedDuration(d)
+        if (selectedStartTime) {
+            const end = calculateEndTime(selectedStartTime, d)
+            setSelectedEndTime(end || "")
+        }
     }
 
-    // Gérer la sélection de date dans le calendrier
+    // Date (via calendrier ou input)
     const handleDateSelect = (selectInfo: any) => {
-        const selectedDate = selectInfo.startStr.split("T")[0]
-        setSelectedDate(selectedDate)
-        clearMessages()
+        const date = selectInfo.startStr.split("T")[0]
+        setSelectedDate(date)
     }
-
-    // Gérer la sélection de date manuelle
     const handleDateChange = (date: string) => {
         setSelectedDate(date)
-        clearMessages()
     }
 
-    // Gérer la sélection d'heure
-    const handleTimeChange = (time: string) => {
-        setSelectedTime(time)
-        clearMessages()
+    // Heures (début/fin)
+    const handleStartTimeChange = (t: HHmm) => {
+        setSelectedStartTime(t)
+        if (selectedDuration) {
+            const end = calculateEndTime(t, selectedDuration)
+            setSelectedEndTime(end || "")
+        } else {
+            setSelectedEndTime("")
+        }
+    }
+    const handleEndTimeChange = (t: HHmm) => {
+        setSelectedEndTime(t)
     }
 
-    // Gérer le changement de message
-    const handleMessageChange = (msg: string) => {
-        setMessage(msg)
-    }
-
-    // Calculer la date de fin basée sur la durée
-    const calculateEndTime = (startTime: string, duration: string): string => {
+    // Calcul fin basé sur durée
+    const calculateEndTime = (startTime: HHmm, duration: string): HHmm => {
         if (!startTime || !duration) return ""
-
-        const durationHours = Number.parseInt(duration.replace("h", ""))
-        const [hours, minutes] = startTime.split(":").map(Number)
-        const endHours = hours + durationHours
-
-        return `${endHours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`
+        const startMin = toMinutes(startTime)
+        const durMin = durationToMinutes(duration)
+        return fromMinutes(startMin + durMin)
     }
 
-    // Calculer le prix
+    // Prix
     const calculatePrice = (): number => {
         if (!selectedService || !selectedDuration) return 0
-        return selectedService.price[selectedDuration] || 0
+        const raw = selectedService.price[selectedDuration]
+        if (typeof raw === "number") return raw
+        const durMin = durationToMinutes(selectedDuration)
+        const mmKey = `${durMin}`
+        const hhmmKey = fromMinutes(durMin)
+        return selectedService.price[mmKey] ?? selectedService.price[hhmmKey] ?? 0
     }
 
-    // Vérifier si le formulaire est valide
+    // Validation formulaire (tout en local, sans ISO)
     const isFormValid = (): boolean => {
-        return !!(selectedServiceId && selectedDate && selectedTime && selectedDuration && user)
+        if (!(selectedServiceId && selectedDate && selectedStartTime)) return false
+        const hasDurationOrEnd = !!(selectedDuration || selectedEndTime)
+        if (!hasDurationOrEnd) return false
+        if (selectedEndTime && toMinutes(selectedEndTime) <= toMinutes(selectedStartTime)) return false
+
+        if (selectedService?.duration?.length) {
+            const allowed = selectedService.duration.map(durationToMinutes)
+            if (selectedDuration && !allowed.includes(durationToMinutes(selectedDuration))) return false
+        }
+
+        const endHH = selectedEndTime || calculateEndTime(selectedStartTime, selectedDuration)
+        if (!endHH) return false
+
+        // comparaisons locales (même jour)
+        const s = makeLocalDate(selectedDate, selectedStartTime)
+        const e = makeLocalDate(selectedDate, endHH)
+        if (e <= s) return false
+
+        const overlap = calendarEvents.some((ev) => {
+            const evS = new Date(ev.start)
+            const evE = new Date(ev.end)
+            return isOverlap(s, e, evS, evE)
+        })
+        if (overlap) return false
+
+        return !!user
     }
 
-    // Effacer les messages
-    const clearMessages = () => {
-        setError("")
-        setSuccess("")
-    }
-
-    // Reset du formulaire
+    // Reset
     const resetForm = () => {
         setSelectedServiceId("")
         setSelectedService(null)
         setSelectedDuration("")
         setSelectedDate("")
-        setSelectedTime("")
-        setMessage("")
-        clearMessages()
+        setSelectedStartTime("")
+        setSelectedEndTime("")
     }
 
-    // Créer une réservation
+    // Création (sans ISO)
     const createBooking = async (e?: React.FormEvent) => {
         if (e) e.preventDefault()
 
-        clearMessages()
-
-        // Validation
         if (!isFormValid()) {
-            setError("Veuillez remplir tous les champs obligatoires")
+            if (!selectedServiceId) setError("Veuillez choisir un service")
+            else if (!selectedDate) setError("Veuillez choisir une date")
+            else if (!selectedStartTime) setError("Veuillez choisir une heure de début")
+            else if (!(selectedDuration || selectedEndTime)) setError("Veuillez choisir une durée ou une heure de fin")
+            else setError("Créneau invalide ou déjà réservé")
             return false
         }
 
         setIsLoading(true)
-
         try {
-            const startDateTime = `${selectedDate}T${selectedTime}:00.000Z`
-            const endTime = calculateEndTime(selectedTime, selectedDuration)
-            const endDateTime = `${selectedDate}T${endTime}:00.000Z`
+            const minutesToHoursLabel = (m: number) => {
+                const h = Math.floor(m / 60)
+                const mn = m % 60
+                return mn ? `${h}h${String(mn).padStart(2, "0")}` : `${h}h`
+            }
 
+
+            const endHH = selectedEndTime || calculateEndTime(selectedStartTime, selectedDuration)
+
+            const diffMin = toMinutes(endHH) - toMinutes(selectedStartTime)
+
+            const totalHours =
+                selectedDuration
+                    ? minutesToHoursLabel(durationToMinutes(selectedDuration)) // durée choisie
+                    : minutesToHoursLabel(diffMin)                             // calcul début/fin
+
+            const startAt = formatForApi(selectedDate, selectedStartTime) // "YYYY-MM-DDTHH:mm:00"
+            const endAt = formatForApi(selectedDate, endHH)
             const bookingData = {
-                startAt: startDateTime,
-                endAt: endDateTime,
-                totalTime: selectedDuration,
+                startAt,
+                endAt,
+                totalTime: String(totalHours), // <-- en HEURES (décimal)
+                // totalTime: minutesToHoursLabel(selectedDuration ? durationToMinutes(selectedDuration) : diffMin), // <-- si tu préfères "1h30"
                 createdAt: new Date().toISOString().replace("T", " ").substring(0, 19),
                 user: `/api/users/${user!.id}`,
                 service: selectedServiceId,
-                message: message || null,
             }
-
+            console.log(bookingData)
             const response = await fetch("https://localhost:8000/api/bookings", {
                 method: "POST",
                 headers: {
@@ -245,28 +296,28 @@ export function useBooking() {
                 const newBooking = await response.json()
                 setSuccess("Réservation créée avec succès !")
 
-                // Ajouter la nouvelle réservation au calendrier
-                const newEvent: CalendarEvent = {
-                    id: newBooking.id,
-                    title: `${selectedService?.name} - ${user!.firstName || "Vous"}`,
-                    start: startDateTime,
-                    end: endDateTime,
-                    backgroundColor: "#facc15",
-                    borderColor: "#eab308",
-                    textColor: "#000000",
-                }
-                setCalendarEvents([...calendarEvents, newEvent])
+                setCalendarEvents((prev) => [
+                    ...prev,
+                    {
+                        id: newBooking.id,
+                        title: `${selectedService?.name} - ${user!.firstName || "Vous"}`,
+                        start: startAt,
+                        end: endAt,
+                        backgroundColor: "#facc15",
+                        borderColor: "#eab308",
+                        textColor: "#000000",
+                    },
+                ])
 
-                // Reset form après succès
                 resetForm()
                 return true
             } else {
-                const errorData = await response.json()
+                const errorData = await response.json().catch(() => ({}))
                 setError(errorData.message || "Erreur lors de la création de la réservation")
                 return false
             }
-        } catch (error) {
-            console.error("Erreur lors de la création de la réservation :", error)
+        } catch (err) {
+            console.error("Erreur création:", err)
             setError("Erreur de connexion au serveur")
             return false
         } finally {
@@ -280,6 +331,14 @@ export function useBooking() {
         getBookings()
     }, [])
 
+    // désactiver les créneaux passés pour la date du jour
+    const isPastForSelectedDate = (time: HHmm) => {
+        if (!selectedDate) return false
+        const now = new Date()
+        const slot = makeLocalDate(selectedDate, time)
+        return slot < now
+    }
+
     return {
         // États
         services,
@@ -287,8 +346,8 @@ export function useBooking() {
         selectedService,
         selectedDuration,
         selectedDate,
-        selectedTime,
-        message,
+        selectedStartTime,
+        selectedEndTime,
         calendarEvents,
         isLoading,
         isLoadingServices,
@@ -301,11 +360,10 @@ export function useBooking() {
         handleDurationChange,
         handleDateSelect,
         handleDateChange,
-        handleTimeChange,
-        handleMessageChange,
+        handleStartTimeChange,
+        handleEndTimeChange,
         createBooking,
         resetForm,
-        clearMessages,
 
         // Utilitaires
         calculateEndTime,
@@ -313,5 +371,6 @@ export function useBooking() {
         isFormValid,
         getServices,
         getBookings,
+        isPastForSelectedDate,
     }
 }

@@ -16,8 +16,6 @@ interface BookingFormProps {
 }
 
 export function BookingForm({ isAuthenticated, user, booking }: BookingFormProps) {
-
-  console.log(booking)
   if (!isAuthenticated || !user) {
     return (
       <div className="space-y-6">
@@ -32,7 +30,6 @@ export function BookingForm({ isAuthenticated, user, booking }: BookingFormProps
       </div>
     )
   }
-
   return (
     <div className="space-y-6">
       <Card className="bg-gray-900/50 border-gray-700">
@@ -46,6 +43,7 @@ export function BookingForm({ isAuthenticated, user, booking }: BookingFormProps
           <form onSubmit={booking.createBooking} className="space-y-6">
             <UserInfo user={user} />
 
+
             <ServiceSelection
               services={booking.services}
               selectedServiceId={booking.selectedServiceId}
@@ -58,16 +56,22 @@ export function BookingForm({ isAuthenticated, user, booking }: BookingFormProps
             />
 
             <DateTimeSelection
-              selectedDate={booking.selectedDate}
-              selectedTime={booking.selectedTime}
-              selectedDuration={booking.selectedDuration}
-              timeSlots={booking.timeSlots}
-              onDateChange={booking.handleDateChange}
-              onTimeChange={booking.handleTimeChange}
-              calculateEndTime={booking.calculateEndTime}
+                selectedDate={booking.selectedDate}
+                selectedStartTime={booking.selectedStartTime}
+                selectedEndTime={booking.selectedEndTime}
+                selectedDuration={booking.selectedDuration}
+                timeSlots={booking.timeSlots}
+                onDateChange={booking.handleDateChange}
+                onTimeChange={() => {}} // fallback non utilisé ici
+                onStartTimeChange={booking.handleStartTimeChange}
+                onEndTimeChange={booking.handleEndTimeChange}
+                calculateEndTime={booking.calculateEndTime}
+                requireEndAfterStart
+                minGapMinutes={0}
+                disablePastTimes={(dateISO, time) =>
+                    dateISO === booking.selectedDate ? booking.isPastForSelectedDate(time) : false
+                }
             />
-
-            <MessageInput message={booking.message} onMessageChange={booking.handleMessageChange} />
 
             <SubmitButton isLoading={booking.isLoading} isFormValid={booking.isFormValid()} />
           </form>

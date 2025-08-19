@@ -2,7 +2,9 @@
 
 namespace App\Controller;
 
+use App\Dto\CreateBookingDto;
 use App\Repository\UserRepository;
+use App\Service\BookingService;
 use App\Service\ServiceCatalog;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -11,21 +13,29 @@ use Symfony\Component\Routing\Annotation\Route;
 
 class BookingController extends AbstractController
 {
-    #[Route('/api/bookings', name: 'api_booking_create', methods: ['POST'])]
-    public function create(Request $request): JsonResponse
+
+    public function __construct(
+        private readonly BookingService $bookingService,
+    )
     {
-        $data = json_decode($request->getContent(), true);
-        dd($data);
-
-        // Simuler une réponse valide pour faire passer le test
-        if (!isset($data['email'], $data['start'], $data['end'])) {
-            return new JsonResponse(['error' => 'Invalid input'], 400);
-        }
-
-        return new JsonResponse(['message' => 'Booking created'], 201);
     }
 
-    #[Route('/api/bookings/user/{userId}', name: 'api_booking_get', methods: ['GET'])]
+    #[Route('/bookings', name: 'api_booking_create', methods: ['POST'])]
+    public function create(Request $request): JsonResponse
+    {
+        $data = json_decode($request->getContent(), true) ?? [];
+        $dto = CreateBookingDto::fromArray($data);
+
+        $booking = $this->bookingService->create($dto);
+
+        return new JsonResponse([
+            'message' => 'Booking created',
+            'id' => $booking->getId(),
+        ], 201);
+
+    }
+
+    #[Route('/bookings/user/{userId}', name: 'api_booking_get', methods: ['GET'])]
     public function getBookingsByUserId(int $userId, UserRepository $userRepository): JsonResponse
     {
         $user = $userRepository->find($userId);
