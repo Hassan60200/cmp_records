@@ -43,9 +43,6 @@ export default function BookingsPage() {
             }
 
             const data = await res.json();
-            data.map((booking: any) => {
-                console.log(booking)
-            })
             const formattedBookings = data.map((booking: any) => ({
                 id: booking.id,
                 clientName: booking.user.firstName && booking.user.lastName,
@@ -81,15 +78,11 @@ export default function BookingsPage() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-center mt-5">
                 <div>
                     <h1 className="text-3xl font-bold text-white">Gestion des réservations</h1>
                     <p className="text-gray-400 mt-2">Planifiez et gérez toutes les sessions de studio</p>
                 </div>
-                <Button className="bg-yellow-400 text-black hover:bg-yellow-500">
-                    <Calendar className="mr-2 h-4 w-4"/>
-                    Nouvelle réservation
-                </Button>
             </div>
 
             {/* Stats Cards */}

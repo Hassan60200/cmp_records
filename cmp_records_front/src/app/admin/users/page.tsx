@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import {useEffect, useState} from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -8,41 +8,48 @@ import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Search, Plus, Edit, Trash2, Mail, Phone } from "lucide-react"
 
-const users = [
-    {
-        id: 1,
-        firstName: "John",
-        lastName: "Doe",
-        email: "john.doe@email.com",
-        phone: "+33 6 12 34 56 78",
-        role: "Artiste",
-        status: "Actif",
-        createdAt: "2024-01-15",
-    },
-    {
-        id: 2,
-        firstName: "Jane",
-        lastName: "Smith",
-        email: "jane.smith@email.com",
-        phone: "+33 6 98 76 54 32",
-        role: "Producteur",
-        status: "Actif",
-        createdAt: "2024-01-10",
-    },
-    {
-        id: 3,
-        firstName: "Mike",
-        lastName: "Johnson",
-        email: "mike.johnson@email.com",
-        phone: "+33 6 11 22 33 44",
-        role: "Artiste",
-        status: "Inactif",
-        createdAt: "2024-01-05",
-    },
-]
 
+const API_URL = "https://localhost:8000/admin/users";
+interface User {
+    id: number
+    firstName: string
+    lastName: string
+    email: string
+    cellPhone: string
+    roles: string[]
+}
 export default function UsersPage() {
     const [searchTerm, setSearchTerm] = useState("")
+    const [users, setUsers] = useState<User[]>([])
+
+    const getAllUsers = async () => {
+        try {
+            const response = await fetch(API_URL);
+            if (!response.ok) {
+                throw new Error("Erreur lors de la récupération des utilisateurs");
+            }
+            const data = await response.json();
+            setUsers(data);
+        } catch (error) {
+            console.error("Erreur:", error);
+        }
+    }
+    const getRoleInfo = (roles: string[]) => {
+        if (roles.includes("ROLE_ADMIN")) {
+            return {
+                label: "Administrateur",
+                className: "bg-purple-900/50 text-purple-300 border-purple-700",
+            };
+        }
+        return {
+            label: "Artiste",
+            className: "bg-blue-900/50 text-blue-300 border-blue-700",
+        };
+    };
+
+    useEffect(() => {
+        getAllUsers();
+    }, []);
 
     const filteredUsers = users.filter(
         (user) =>
@@ -54,15 +61,11 @@ export default function UsersPage() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-center mt-5">
                 <div>
                     <h1 className="text-3xl font-bold text-white">Gestion des utilisateurs</h1>
                     <p className="text-gray-400 mt-2">Gérez les comptes utilisateurs de votre plateforme</p>
                 </div>
-                <Button className="bg-yellow-400 text-black hover:bg-yellow-500">
-                    <Plus className="mr-2 h-4 w-4" />
-                    Nouvel utilisateur
-                </Button>
             </div>
 
             {/* Stats Cards */}
@@ -72,8 +75,7 @@ export default function UsersPage() {
                         <CardTitle className="text-sm font-medium text-gray-400">Total utilisateurs</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold text-white">156</div>
-                        <p className="text-xs text-green-400">+12% ce mois</p>
+                        <div className="text-2xl font-bold text-white">{users.length}</div>
                     </CardContent>
                 </Card>
 
@@ -137,8 +139,6 @@ export default function UsersPage() {
                                     <TableHead className="text-gray-300">Utilisateur</TableHead>
                                     <TableHead className="text-gray-300">Contact</TableHead>
                                     <TableHead className="text-gray-300">Rôle</TableHead>
-                                    <TableHead className="text-gray-300">Statut</TableHead>
-                                    <TableHead className="text-gray-300">Inscription</TableHead>
                                     <TableHead className="text-gray-300">Actions</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -161,33 +161,16 @@ export default function UsersPage() {
                                                 </div>
                                                 <div className="flex items-center text-gray-300">
                                                     <Phone className="mr-2 h-3 w-3" />
-                                                    <span className="text-sm">{user.phone}</span>
+                                                    <span className="text-sm">{user.cellPhone}</span>
                                                 </div>
                                             </div>
                                         </TableCell>
                                         <TableCell>
-                                            <Badge
-                                                className={
-                                                    user.role === "Artiste"
-                                                        ? "bg-blue-900/50 text-blue-300 border-blue-700"
-                                                        : "bg-purple-900/50 text-purple-300 border-purple-700"
-                                                }
-                                            >
-                                                {user.role}
-                                            </Badge>
+                                            {(() => {
+                                                const { label, className } = getRoleInfo(user.roles ?? []);
+                                                return <Badge className={className}>{label}</Badge>;
+                                            })()}
                                         </TableCell>
-                                        <TableCell>
-                                            <Badge
-                                                className={
-                                                    user.status === "Actif"
-                                                        ? "bg-green-900/50 text-green-300 border-green-700"
-                                                        : "bg-red-900/50 text-red-300 border-red-700"
-                                                }
-                                            >
-                                                {user.status}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell className="text-gray-300">{user.createdAt}</TableCell>
                                         <TableCell>
                                             <div className="flex items-center space-x-2">
                                                 <Button
