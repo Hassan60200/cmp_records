@@ -68,4 +68,5 @@ class BookingController extends AbstractController
     {
         return new JsonResponse($catalog->getAll());
     }
+
 }
