@@ -302,7 +302,7 @@ export default function ProfilePage() {
                                         disabled
                                         className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400 disabled:opacity-50"
                                     />
-                                    <p className="text-xs text-gray-500">L'email ne peut pas être modifié</p>
+                                    <p className="text-xs text-gray-500">L&apos;email ne peut pas être modifié</p>
                                 </div>
 
                                 <div className="space-y-2">
@@ -347,7 +347,7 @@ export default function ProfilePage() {
                             <CardHeader>
                                 <CardTitle className="text-white">Mes réservations</CardTitle>
                                 <CardDescription className="text-gray-400">
-                                    Consultez l'historique de vos sessions de studio
+                                    Consultez l&apos;historique de vos sessions de studio
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>

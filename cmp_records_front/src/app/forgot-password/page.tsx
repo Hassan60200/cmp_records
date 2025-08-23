@@ -2,14 +2,14 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import {useState} from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import {Mail, Loader2, CheckCircle, AlertCircle } from "lucide-react"
+import {Button} from "@/components/ui/button"
+import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card"
+import {Input} from "@/components/ui/input"
+import {Label} from "@/components/ui/label"
+import {Mail, Loader2, CheckCircle, AlertCircle} from "lucide-react"
 
 export default function ForgotPasswordPage() {
     const [email, setEmail] = useState("")
@@ -36,12 +36,12 @@ export default function ForgotPasswordPage() {
         }
 
         try {
-            const response = await fetch("https://localhost:8000/forgot/password", {
+            await fetch("https://localhost:8000/forgot/password", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
                 },
-                body: JSON.stringify({ email }),
+                body: JSON.stringify({email}),
             })
 
             setIsSuccess(true)
@@ -59,14 +59,16 @@ export default function ForgotPasswordPage() {
                 <div className="relative w-full max-w-md">
                     <Card className="bg-gray-900/50 border-gray-700 backdrop-blur-sm text-center">
                         <CardContent className="p-8">
-                            <div className="w-16 h-16 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-6">
-                                <CheckCircle className="h-8 w-8 text-green-400" />
+                            <div
+                                className="w-16 h-16 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-6">
+                                <CheckCircle className="h-8 w-8 text-green-400"/>
                             </div>
 
                             <h2 className="text-2xl font-bold text-white mb-4">Email envoyé !</h2>
 
                             <p className="text-gray-400 mb-6">
-                                Nous avons envoyé un lien de réinitialisation à <strong className="text-white">{email}</strong>
+                                Nous avons envoyé un lien de réinitialisation à <strong
+                                className="text-white">{email}</strong>
                             </p>
 
                             <div className="space-y-4 text-sm text-gray-400">
@@ -88,7 +90,8 @@ export default function ForgotPasswordPage() {
                                 </Button>
 
                                 <Link href="/login">
-                                    <Button className="w-full bg-yellow-400 text-black hover:bg-yellow-500">Retour à la connexion</Button>
+                                    <Button className="w-full bg-yellow-400 text-black hover:bg-yellow-500">Retour à la
+                                        connexion</Button>
                                 </Link>
                             </div>
                         </CardContent>
@@ -104,7 +107,8 @@ export default function ForgotPasswordPage() {
                 <Card className="bg-gray-900/50 border-gray-700 backdrop-blur-sm">
                     <CardHeader className="text-center pb-6">
                         <div className="flex justify-center mb-4">
-                            <Image src="/cmp_records_logo.jpg" alt="CMP Records" width={120} height={40} className="h-12 w-auto" />
+                            <Image src="/cmp_records_logo.jpg" alt="CMP Records" width={120} height={40}
+                                   className="h-12 w-auto"/>
                         </div>
                         <CardTitle className="text-2xl font-bold text-white">Mot de passe oublié</CardTitle>
                         <CardDescription className="text-gray-400">
@@ -115,8 +119,9 @@ export default function ForgotPasswordPage() {
                     <CardContent className="space-y-6">
                         {/* Message d'erreur */}
                         {error && (
-                            <div className="bg-red-900/50 border border-red-700 text-red-200 px-4 py-3 rounded-lg flex items-center">
-                                <AlertCircle className="h-5 w-5 mr-2 flex-shrink-0" />
+                            <div
+                                className="bg-red-900/50 border border-red-700 text-red-200 px-4 py-3 rounded-lg flex items-center">
+                                <AlertCircle className="h-5 w-5 mr-2 flex-shrink-0"/>
                                 {error}
                             </div>
                         )}
@@ -147,12 +152,12 @@ export default function ForgotPasswordPage() {
                             >
                                 {isLoading ? (
                                     <>
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin"/>
                                         Envoi en cours...
                                     </>
                                 ) : (
                                     <>
-                                        <Mail className="mr-2 h-4 w-4" />
+                                        <Mail className="mr-2 h-4 w-4"/>
                                         Envoyer le lien
                                     </>
                                 )}
@@ -171,7 +176,8 @@ export default function ForgotPasswordPage() {
 
                             <div className="space-y-2">
                                 <p className="text-gray-400 text-sm">Vous vous souvenez de votre mot de passe ?</p>
-                                <Link href="/login" className="text-yellow-400 hover:text-yellow-300 transition-colors font-semibold">
+                                <Link href="/login"
+                                      className="text-yellow-400 hover:text-yellow-300 transition-colors font-semibold">
                                     Se connecter
                                 </Link>
                             </div>

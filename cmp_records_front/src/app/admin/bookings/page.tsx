@@ -75,6 +75,40 @@ export default function BookingsPage() {
             booking.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
             booking.service.toLowerCase().includes(searchTerm.toLowerCase()),
     )
+
+    if (error){
+        return (
+            <div className="min-h-screen bg-black text-white flex items-center justify-center p-4">
+                <Card className="bg-gray-900/50 border-gray-700 backdrop-blur-sm">
+                    <CardContent className="p-8 text-center">
+                        <AlertCircle className="h-12 w-12 text-red-500 mb-4"/>
+                        <h2 className="text-lg font-semibold">Erreur de chargement</h2>
+                        <p className="text-sm text-gray-400 mt-2">{error}</p>
+                        <Button
+                            variant="outline"
+                            className="mt-6 border-gray-600 text-gray-300 hover:bg-gray-800 hover:text-yellow-400"
+                            onClick={getAllBookings}
+                        >
+                            Réessayer
+                        </Button>
+                    </CardContent>
+                </Card>
+            </div>
+        )
+    }
+
+    if(loading){
+        return (
+            <div className="min-h-screen bg-black text-white flex items-center justify-center p-4">
+                <Card className="bg-gray-900/50 border-gray-700 backdrop-blur-sm">
+                    <CardContent className="p-8 text-center">
+                        <div className="animate-spin h-12 w-12 border-4 border-yellow-400 border-t-transparent rounded-full mx-auto mb-4"></div>
+                        <h2 className="text-lg font-semibold">Chargement des réservations...</h2>
+                    </CardContent>
+                </Card>
+            </div>
+        )
+    }
     return (
         <div className="space-y-6">
             {/* Header */}

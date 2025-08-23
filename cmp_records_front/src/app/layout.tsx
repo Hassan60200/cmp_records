@@ -6,12 +6,6 @@ import {DynamicNavbar} from "@/app/components/navbar/page";
 import Footer from "@/app/components/footer/page";
 import AlertPage from "@/app/components/alert/page";
 
-const inter = Inter({
-    subsets: ["latin"],
-    variable: "--font-inter",
-    display: "swap",
-})
-
 export const metadata: Metadata = {
     title: "CMP Records - Studio de Rap Professionnel",
     description:

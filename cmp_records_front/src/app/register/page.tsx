@@ -8,7 +8,7 @@ import {Button} from "@/components/ui/button"
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card"
 import {Input} from "@/components/ui/input"
 import {Label} from "@/components/ui/label"
-import {Eye, EyeOff, ArrowLeft, User, Loader2} from "lucide-react"
+import {Eye, EyeOff, User, Loader2} from "lucide-react"
 import {useState} from "react"
 import {redirect} from "next/navigation";
 

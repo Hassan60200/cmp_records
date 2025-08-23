@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Search, Plus, Edit, Trash2, Mail, Phone } from "lucide-react"
+import { Search, Edit, Trash2, Mail, Phone } from "lucide-react"
 
 
 const API_URL = "https://localhost:8000/admin/users";

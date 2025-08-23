@@ -79,7 +79,7 @@ export default function ResetPasswordConfirmPage() {
             className="inline-flex items-center text-yellow-400 hover:text-yellow-300 transition-colors mb-6"
           >
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Retour à l'accueil
+            Retour à l&apos;accueil
           </Link>
           <h1 className="text-3xl font-bold mb-2 bg-gradient-to-r from-white via-yellow-400 to-white bg-clip-text text-transparent">
             CMP RECORDS
@@ -202,7 +202,7 @@ export default function ResetPasswordConfirmPage() {
 
         {/* Footer */}
         <div className="text-center mt-8 text-gray-500 text-sm">
-          <p>© 2024 CMP Records - Studio d'enregistrement professionnel</p>
+          <p>© 2024 CMP Records - Studio d&apos;enregistrement professionnel</p>
         </div>
       </div>
     </div>

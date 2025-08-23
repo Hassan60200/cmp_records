@@ -188,7 +188,7 @@ export default function LoginPage() {
                                 Pas encore de compte ?{" "}
                                 <Link href="/register"
                                       className="text-yellow-400 hover:text-yellow-300 transition-colors font-medium">
-                                    S'inscrire
+                                    S&apos;inscrire
                                 </Link>
                             </p>
                         </div>

@@ -197,7 +197,7 @@ export function DynamicNavbar() {
                                     <Link href="/login">Connexion</Link>
                                 </Button>
                                 <Button asChild className="bg-yellow-400 text-black hover:bg-yellow-500">
-                                    <Link href="/register">S'inscrire</Link>
+                                    <Link href="/register">S&apos;inscrire</Link>
                                 </Button>
                             </div>
                         )}
@@ -329,7 +329,7 @@ export function DynamicNavbar() {
                                                     className="w-full bg-yellow-400 text-black hover:bg-yellow-500"
                                                     onClick={closeMobileMenu}
                                                 >
-                                                    <Link href="/register">S'inscrire</Link>
+                                                    <Link href="/register">S&apos;inscrire</Link>
                                                 </Button>
                                             </div>
                                         )}
