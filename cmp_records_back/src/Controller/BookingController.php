@@ -39,7 +39,6 @@ class BookingController extends AbstractController
     public function getBookingsByUserId(int $userId, UserRepository $userRepository): JsonResponse
     {
         $user = $userRepository->find($userId);
-        dd($user);
 
         if (!$user) {
             return new JsonResponse(['error' => 'User not found'], 404);
@@ -48,14 +47,13 @@ class BookingController extends AbstractController
         $bookings = $user->getBookings()->map(function ($booking) {
             return [
                 'id' => $booking->getId(),
-                'startAt' => $booking->getStarAt()->format('Y-m-d H:i:s'),
+                'startAt' => $booking->getStartAt()->format('Y-m-d H:i:s'),
                 'endAt' => $booking->getEndAt()->format('Y-m-d H:i:s'),
                 'totalTime' => $booking->getTotalTime(),
                 'createdAt' => $booking->getCreatedAt()->format('Y-m-d H:i:s'),
                 'updatedAt' => $booking->getUpdatedAt() ? $booking->getUpdatedAt()->format('Y-m-d H:i:s') : null,
                 'service' => [
-                    'id' => $booking->getService()->getId(),
-                    'name' => $booking->getService()->getName(),
+                    'name' => $booking->getService()->name,
                 ],
             ];
         })->toArray();

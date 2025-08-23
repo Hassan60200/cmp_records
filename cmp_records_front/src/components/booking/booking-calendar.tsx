@@ -11,7 +11,7 @@ import type { CalendarEvent } from "@/hooks/useBooking"
 
 interface BookingCalendarProps {
   events: CalendarEvent[]
-  onDateSelect: (selectInfo: any) => void
+  onDateSelect: (selectInfo) => void
 }
 
 export function BookingCalendar({ events, onDateSelect }: BookingCalendarProps) {

@@ -14,7 +14,6 @@ import {Switch} from "@/components/ui/switch"
 import {
     User,
     Calendar,
-    Settings,
     Shield,
     Edit,
     Save,
@@ -50,7 +49,6 @@ export default function ProfilePage() {
         isLoading: authLoading,
         getDisplayName,
         getRoleDisplayName,
-        getBookingsCount,
     } = useAuth()
     const [bookings, setBookings] = useState<Booking[]>([])
     const [isEditing, setIsEditing] = useState(false)
@@ -140,7 +138,6 @@ export default function ProfilePage() {
     return (
         <div className="min-h-screen bg-black text-white">
             <div className="container mx-auto px-4 py-8">
-                {/* Header */}
                 <div className="flex items-center justify-between mb-8">
                     <div className="flex items-center space-x-4">
                         <div className="w-16 h-16 bg-yellow-400/20 rounded-full flex items-center justify-center">
@@ -179,7 +176,7 @@ export default function ProfilePage() {
 
                 {/* Tabs */}
                 <Tabs defaultValue="profile" className="space-y-6">
-                    <TabsList className="grid w-full grid-cols-4 bg-gray-900/50 border border-gray-700">
+                    <TabsList className="grid w-full grid-cols-2 bg-gray-900/50 border border-gray-700">
                         <TabsTrigger
                             value="profile"
                             className="data-[state=active]:bg-yellow-400 data-[state=active]:text-black text-gray-300"
@@ -193,20 +190,6 @@ export default function ProfilePage() {
                         >
                             <Calendar className="mr-2 h-4 w-4"/>
                             Réservations
-                        </TabsTrigger>
-                        <TabsTrigger
-                            value="security"
-                            className="data-[state=active]:bg-yellow-400 data-[state=active]:text-black text-gray-300"
-                        >
-                            <Shield className="mr-2 h-4 w-4"/>
-                            Sécurité
-                        </TabsTrigger>
-                        <TabsTrigger
-                            value="preferences"
-                            className="data-[state=active]:bg-yellow-400 data-[state=active]:text-black text-gray-300"
-                        >
-                            <Settings className="mr-2 h-4 w-4"/>
-                            Préférences
                         </TabsTrigger>
                     </TabsList>
 
@@ -328,7 +311,7 @@ export default function ProfilePage() {
                                 {/* Statistiques */}
                                 <div className="flex justify-around gap-4 pt-4 border-t border-gray-700">
                                     <div className="text-center">
-                                        <div className="text-2xl font-bold text-yellow-400">{getBookingsCount()}</div>
+                                        <div className="text-2xl font-bold text-yellow-400">{bookings.length}</div>
                                         <div className="text-sm text-gray-400">Réservations</div>
                                     </div>
                                     <div className="text-center">
