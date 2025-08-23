@@ -20,7 +20,8 @@ final class BookingService
         private readonly IriConverterInterface  $iriConverter,
         private readonly ServiceCatalog         $serviceCatalog,
         private readonly ValidatorInterface     $validator,
-        private readonly BookingRepository      $bookingRepository
+        private readonly BookingRepository      $bookingRepository,
+        private readonly EmailNotificationManager $emailNotificationManager
     )
     {
     }
@@ -30,13 +31,11 @@ final class BookingService
      */
     public function create(CreateBookingDto $dto): Booking
     {
-        // 1) Validation simple du DTO
         $violations = $this->validator->validate($dto);
         if (\count($violations) > 0) {
             throw new \InvalidArgumentException((string)$violations);
         }
 
-        // 2) Conversion service -> enum (accepte id 1/2/3 ou 'recording'|'mixing'|'production')
         $serviceEnum = $this->serviceCatalog->fromValueOrId($dto->service);
         if (!$serviceEnum instanceof ServiceType) {
             $allowed = array_map(
@@ -48,7 +47,6 @@ final class BookingService
             );
         }
 
-        // 3) Conversion dates
         try {
             $start = new \DateTimeImmutable($dto->startAt);
             $end = new \DateTimeImmutable($dto->endAt);
@@ -59,11 +57,9 @@ final class BookingService
             throw new \InvalidArgumentException('"endAt" must be after "startAt".');
         }
 
-        // 4) Récupération de l’utilisateur via IRI API Platform
         /** @var User $user */
         $user = $this->iriConverter->getResourceFromIri($dto->userIri);
 
-        // 5) Construction + persistence
         $booking = (new Booking())
             ->setStartAt($start)
             ->setEndAt($end)
@@ -74,6 +70,14 @@ final class BookingService
 
         $this->em->persist($booking);
         $this->em->flush();
+
+
+        try {
+            $this->emailNotificationManager->successBooking($booking);
+        } catch (\Exception $e) {
+            // Log the error but don't fail the booking creation
+            error_log('Failed to send booking confirmation email: ' . $e->getMessage());
+        }
 
         return $booking;
     }

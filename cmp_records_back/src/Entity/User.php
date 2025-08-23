@@ -57,6 +57,12 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[Groups(['user:read'])]
     private array $roles = [];
 
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $resetToken = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $resetTokenExpireAt = null;
+
     public function __construct()
     {
         $this->bookings = new ArrayCollection();
@@ -188,5 +194,29 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function eraseCredentials(): void
     {
         // TODO: Implement eraseCredentials() method.
+    }
+
+    public function getResetToken(): ?string
+    {
+        return $this->resetToken;
+    }
+
+    public function setResetToken(?string $resetToken): static
+    {
+        $this->resetToken = $resetToken;
+
+        return $this;
+    }
+
+    public function getResetTokenExpireAt(): ?\DateTimeImmutable
+    {
+        return $this->resetTokenExpireAt;
+    }
+
+        public function setResetTokenExpireAt(?\DateTimeImmutable $resetTokenExpireAt): static
+    {
+        $this->resetTokenExpireAt = $resetTokenExpireAt;
+
+        return $this;
     }
 }

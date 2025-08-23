@@ -22,7 +22,6 @@ export default function ForgotPasswordPage() {
         setError("")
         setIsLoading(true)
 
-        // Validation côté client
         if (!email) {
             setError("L'adresse email est obligatoire")
             setIsLoading(false)
@@ -37,10 +36,14 @@ export default function ForgotPasswordPage() {
         }
 
         try {
-            // Simuler un appel API
-            await new Promise((resolve) => setTimeout(resolve, 2000))
+            const response = await fetch("https://localhost:8000/forgot/password", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ email }),
+            })
 
-            // Simuler une réponse réussie
             setIsSuccess(true)
         } catch (err) {
             console.error("Erreur lors de l'envoi de l'email:", err)
@@ -53,8 +56,6 @@ export default function ForgotPasswordPage() {
     if (isSuccess) {
         return (
             <div className="min-h-screen bg-black text-white flex items-center justify-center p-4">
-                {/* Background gradient */}
-                <div className="absolute inset-0 bg-gradient-to-br from-black via-gray-900 to-black opacity-90"></div>
                 <div className="relative w-full max-w-md">
                     <Card className="bg-gray-900/50 border-gray-700 backdrop-blur-sm text-center">
                         <CardContent className="p-8">
@@ -99,8 +100,6 @@ export default function ForgotPasswordPage() {
 
     return (
         <div className="min-h-screen bg-black text-white flex items-center justify-center p-4">
-            {/* Background gradient */}
-            <div className="absolute inset-0 bg-gradient-to-br from-black via-gray-900 to-black opacity-90"></div>
             <div className="relative w-full max-w-md">
                 <Card className="bg-gray-900/50 border-gray-700 backdrop-blur-sm">
                     <CardHeader className="text-center pb-6">

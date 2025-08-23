@@ -60,4 +60,39 @@ class AuthController extends AbstractController
         }
     }
 
+    #[Route('/forgot/password', name: 'api_forgot_password', methods: ['POST'])]
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $data = json_decode($request->getContent());
+
+        $this->authManager->forgotPassword($data->email);
+
+        return new JsonResponse(['message' => 'Password reset link sent to your email.'], Response::HTTP_OK);
+    }
+
+    #[Route('/reset/password', name: 'password_reset_confirm', methods: ['POST'])]
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $data = json_decode($request->getContent(), true);
+
+        $success = $this->authManager->resetPassword(
+            $data['token'],
+            $data['password']
+        );
+
+        if (!$success) {
+            return $this->json(['error' => 'Token invalide ou expiré'], 400);
+        }
+
+        return $this->json(['message' => 'Mot de passe réinitialisé avec succès']);
+    }
+
+    #[Route('/verify/{token}', name: 'password_reset_verify', methods: ['GET'])]
+    public function verifyToken(string $token): JsonResponse
+    {
+        $isValid = $this->authManager->isTokenValid($token);
+
+        return $this->json(['valid' => $isValid]);
+    }
+
 }
