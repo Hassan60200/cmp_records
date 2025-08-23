@@ -1,7 +1,6 @@
 "use client"
 
 import {useState, useEffect} from "react"
-import Image from "next/image"
 import Link from "next/link"
 import {Button} from "@/components/ui/button"
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card"
@@ -17,7 +16,6 @@ import {
     Calendar,
     Settings,
     Shield,
-    ArrowLeft,
     Edit,
     Save,
     X,
@@ -84,6 +82,7 @@ export default function ProfilePage() {
 
     useEffect(() => {
         const fetchBookings = async () => {
+            setIsLoading(true)
             try {
                 const res = await fetch(`https://localhost:8000/api/bookings/user/${user.id}`)
                 const data = await res.json()

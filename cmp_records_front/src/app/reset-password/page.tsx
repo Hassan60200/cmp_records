@@ -65,6 +65,7 @@ export default function ResetPasswordConfirmPage() {
       }
     } catch (err) {
       setError("Erreur de connexion au serveur")
+      console.log("Erreur de connexion:", err)
     } finally {
       setIsLoading(false)
     }

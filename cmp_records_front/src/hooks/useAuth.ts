@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation"
 interface JwtPayload {
     username: string
     exp: number
-    [key: string]: any
+    [key: string]
 }
 
 // Interface qui correspond exactement à l'entité User Symfony avec les groupes user:read
@@ -18,7 +18,7 @@ interface User {
     email: string
     cellPhone: string | null
     roles: string[]
-    bookings?: any[]
+    bookings?: []
 }
 
 interface AuthState {
@@ -35,8 +35,6 @@ export function useAuth() {
         isLoading: true,
         token: null,
     })
-    const router = useRouter()
-
 
     useEffect(() => {
         checkAuthStatus()
@@ -176,7 +174,7 @@ export function useAuth() {
             localStorage.setItem("userId", userId.toString())
         }
 
-        let user: any = {
+        let user  = {
             id: userId || 0,
             email: email,
             roles: ["ROLE_USER"],

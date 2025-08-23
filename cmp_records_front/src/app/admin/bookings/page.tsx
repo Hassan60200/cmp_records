@@ -6,7 +6,7 @@ import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/compo
 import {Input} from "@/components/ui/input"
 import {Badge} from "@/components/ui/badge"
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table"
-import {Search, Calendar, Clock, User, Edit, CheckCircle, XCircle} from "lucide-react"
+import {Search, Calendar, Clock, User, Edit, CheckCircle, XCircle, AlertCircle} from "lucide-react"
 
 
 const API_URL = "https://localhost:8000/admin/bookings";
@@ -43,7 +43,7 @@ export default function BookingsPage() {
             }
 
             const data = await res.json();
-            const formattedBookings = data.map((booking: any) => ({
+            const formattedBookings = data.map((booking) => ({
                 id: booking.id,
                 clientName: booking.user.firstName && booking.user.lastName,
                 email: booking.user.email,

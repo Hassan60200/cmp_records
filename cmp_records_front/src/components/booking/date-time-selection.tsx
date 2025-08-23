@@ -24,7 +24,6 @@ export function DateTimeSelection({
                                       selectedDate,
                                       selectedStartTime,
                                       selectedEndTime,
-                                      selectedDuration,
                                       timeSlots,
                                       onDateChange,
                                       onStartTimeChange,
@@ -51,15 +50,6 @@ export function DateTimeSelection({
         const fn = onEndTimeChange ?? onTimeEndChange ?? onTimeChange
         if (fn) fn(time)
     }
-
-const calculateTotalDuration= () => {
-        if (!selectedStartTime || !selectedEndTime) {
-            console.warn("Start time or end time is not selected.")
-            return
-        }
-    console.log(`Calculating total duration for start time: ${selectedStartTime}, end time: ${selectedEndTime}`);
-}
-
 
     return (
         <div className="space-y-4">

@@ -4,7 +4,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { UserInfo } from "./user-info"
 import { ServiceSelection } from "./service-selection"
 import { DateTimeSelection } from "./date-time-selection"
-import { MessageInput } from "./message-input"
 import { SubmitButton } from "./submit-button"
 import type { User } from "@/hooks/useAuth"
 import type { useBooking } from "@/hooks/useBooking"

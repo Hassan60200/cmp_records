@@ -124,7 +124,7 @@ export function useBooking() {
             if (!response.ok) return
             const data = await response.json()
             const events: CalendarEvent[] =
-                data["hydra:member"]?.map((booking: any) => ({
+                data["hydra:member"]?.map((booking) => ({
                     id: booking.id,
                     title: `${booking.service} - ${booking.user?.firstName || "Client"}`,
                     start: booking.startAt, // peu importe ISO ou pas, on parse en Date côté client
@@ -159,7 +159,7 @@ export function useBooking() {
     }
 
     // Date (via calendrier ou input)
-    const handleDateSelect = (selectInfo: any) => {
+    const handleDateSelect = (selectInfo) => {
         const date = selectInfo.startStr.split("T")[0]
         setSelectedDate(date)
     }
