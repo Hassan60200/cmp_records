@@ -5,10 +5,25 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="911a4233-2755-47e9-81dc-8d6e7d0fa8dc" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/cmp_records_back/src/Controller/BookingController.php" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_back/src/Controller/BookingController.php" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/cmp_records_back/src/Repository/BookingRepository.php" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_back/src/Repository/BookingRepository.php" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/cmp_records_back/src/Booking/Domain/Entity/Booking.php" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/cmp_records_back/src/Booking/Domain/Exception/InvalidBookingException.php" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/cmp_records_back/src/Booking/Domain/Exception/SlotAlreadyTakenException.php" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/cmp_records_back/src/Booking/Domain/Repository/BookingRepositoryInterface.php" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/cmp_records_back/src/Booking/Domain/ValueObject/TimeSlot.php" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/cmp_records_back/src/Service/UserManager.php" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/cmp_records_back/templates/emails/reset_password_success.html.twig" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/8727dbfc-cba4-4665-90f1-9eb382d8fbc4.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/dataSources/8727dbfc-cba4-4665-90f1-9eb382d8fbc4.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/8727dbfc-cba4-4665-90f1-9eb382d8fbc4/storage_v2/_src_/schema/cmp_records.SaC9Qg.meta" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/dataSources/8727dbfc-cba4-4665-90f1-9eb382d8fbc4/storage_v2/_src_/schema/cmp_records.SaC9Qg.meta" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_back/src/Controller/UserController.php" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_back/src/Controller/UserController.php" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_back/src/Entity/Booking.php" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_back/src/Entity/Booking.php" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_back/src/Entity/User.php" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_back/src/Entity/User.php" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_back/src/Enum/ServiceType.php" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_back/src/Booking/Domain/Enum/ServiceType.php" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_back/src/Service/AuthManager.php" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_back/src/Service/AuthManager.php" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/cmp_records_back/src/Service/BookingService.php" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_back/src/Service/BookingService.php" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/admin/bookings/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/admin/bookings/page.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_back/src/Service/EmailNotificationManager.php" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_back/src/Service/EmailNotificationManager.php" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_back/src/Service/ServiceCatalog.php" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_back/src/Service/ServiceCatalog.php" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cmp_records_front/src/app/profile/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/cmp_records_front/src/app/profile/page.tsx" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -194,29 +209,30 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "RunOnceActivity.OpenProjectViewOnStart": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "WebServerToolWindowFactoryState": "false",
-    "git-widget-placeholder": "master",
-    "last_opened_file_path": "C:/Users/hassa/Projet/Cmp_records/cmp_records",
-    "node.js.detected.package.eslint": "true",
-    "node.js.detected.package.tslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm",
-    "ts.external.directory.path": "C:\\Users\\hassa\\Projet\\Cmp_records\\cmp_records\\cmp_records_front\\node_modules\\typescript\\lib",
-    "vue.rearranger.settings.migration": "true"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;RunOnceActivity.OpenProjectViewOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;WebServerToolWindowFactoryState&quot;: &quot;false&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
+    &quot;last_opened_file_path&quot;: &quot;C:/Users/hassa/Projet/JUNGLE BIKE&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;ts.external.directory.path&quot;: &quot;C:\\Users\\hassa\\Projet\\Cmp_records\\cmp_records\\cmp_records_front\\node_modules\\typescript\\lib&quot;,
+    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
   },
-  "keyToStringList": {
-    "DatabaseDriversLRU": [
-      "mysql"
+  &quot;keyToStringList&quot;: {
+    &quot;DatabaseDriversLRU&quot;: [
+      &quot;mysql&quot;
     ]
   }
-}]]></component>
+}</component>
   <component name="RecentsManager">
     <key name="MoveFile.RECENT_KEYS">
+      <recent name="C:\Users\hassa\Projet\Cmp_records\cmp_records\cmp_records_front\src\app\reset-password" />
       <recent name="C:\Users\hassa\Projet\Cmp_records\cmp_records\cmp_records_front\src\components\booking" />
     </key>
   </component>
@@ -249,7 +265,13 @@
       <workItem from="1755034039459" duration="2853000" />
       <workItem from="1755340623435" duration="6184000" />
       <workItem from="1755598387830" duration="13160000" />
-      <workItem from="1755771174134" duration="8576000" />
+      <workItem from="1755771174134" duration="15291000" />
+      <workItem from="1755954789343" duration="4946000" />
+      <workItem from="1755968584835" duration="13067000" />
+      <workItem from="1756062284556" duration="3690000" />
+      <workItem from="1756280977265" duration="1253000" />
+      <workItem from="1779098051623" duration="5276000" />
+      <workItem from="1779114729887" duration="5229000" />
     </task>
     <servers />
   </component>

@@ -114,6 +114,7 @@ class AuthManager
         $this->manager->persist($user);
         $this->manager->flush();
 
+        $this->emailNotificationManager->successResetPassword($user);
         return true;
     }
 

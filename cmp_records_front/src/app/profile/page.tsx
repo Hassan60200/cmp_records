@@ -1,25 +1,20 @@
 "use client"
 
-import {useState, useEffect} from "react"
+import {useState, useEffect, useMemo} from "react"
 import Link from "next/link"
 import {Button} from "@/components/ui/button"
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card"
 import {Input} from "@/components/ui/input"
 import {Label} from "@/components/ui/label"
 import {Badge} from "@/components/ui/badge"
-import {Separator} from "@/components/ui/separator"
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table"
 import {Tabs, TabsContent, TabsList, TabsTrigger} from "@/components/ui/tabs"
-import {Switch} from "@/components/ui/switch"
 import {
     User,
     Calendar,
-    Shield,
     Edit,
     Save,
     X,
-    Eye,
-    EyeOff,
     Music,
     Mic,
     Headphones,
@@ -53,51 +48,26 @@ export default function ProfilePage() {
     const [bookings, setBookings] = useState<Booking[]>([])
     const [isEditing, setIsEditing] = useState(false)
     const [isLoading, setIsLoading] = useState(false)
-    const [showPassword, setShowPassword] = useState(false)
-    const [showNewPassword, setShowNewPassword] = useState(false)
-    const [showConfirmPassword, setShowConfirmPassword] = useState(false)
     const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
 
-    // États pour les formulaires - basés sur les champs exacts de l'entité Symfony
-    const [editForm, setEditForm] = useState({
-        firstName: "",
-        lastName: "",
-        cellPhone: "",
-    })
+    const fetchBookings = async () => {
+        setIsLoading(true)
+        try {
+            const res = await fetch(`https://localhost:8000/api/bookings/user/${user.id}`)
+            const data = await res.json()
+            setBookings(data)
+        } catch (error) {
+            console.error("Erreur de chargement des réservations :", error)
+        }
+    }
 
-    const [passwordForm, setPasswordForm] = useState({
-        currentPassword: "",
-        newPassword: "",
-        confirmPassword: "",
-    })
-
-    const [preferences, setPreferences] = useState({
-        emailNotifications: true,
-        smsNotifications: false,
-        marketingEmails: true,
-        bookingReminders: true,
-    })
+    const clickEditProfile = () => {
+        setIsEditing(true)
+    }
 
     useEffect(() => {
-        const fetchBookings = async () => {
-            setIsLoading(true)
-            try {
-                const res = await fetch(`https://localhost:8000/api/bookings/user/${user.id}`)
-                const data = await res.json()
-                setBookings(data)
-            } catch (error) {
-                console.error("Erreur de chargement des réservations :", error)
-            }
-        }
-
         if (user) {
             fetchBookings()
-
-            setEditForm({
-                firstName: user.firstName || "",
-                lastName: user.lastName || "",
-                cellPhone: user.cellPhone || "",
-            })
         }
     }, [user])
 
@@ -128,8 +98,12 @@ export default function ProfilePage() {
         return (
             <div className="min-h-screen bg-black text-white flex items-center justify-center">
                 <div className="flex items-center space-x-2">
-                    <Loader2 className="h-6 w-6 animate-spin text-yellow-400"/>
-                    <span>Chargement du profil...</span>
+                    <span>Vous devez être connecté pour accéder à votre profil.</span>
+                    <Link href="/login">
+                        <Button className="bg-yellow-400 text-black hover:bg-yellow-500">
+                            Se connecter
+                        </Button>
+                    </Link>
                 </div>
             </div>
         )
@@ -204,7 +178,7 @@ export default function ProfilePage() {
                                             profil</CardDescription>
                                     </div>
                                     {!isEditing ? (
-                                        <Button onClick={() => setIsEditing(true)}
+                                        <Button onClick={clickEditProfile}
                                                 className="bg-yellow-400 text-black hover:bg-yellow-500">
                                             <Edit className="mr-2 h-4 w-4"/>
                                             Modifier
@@ -212,7 +186,7 @@ export default function ProfilePage() {
                                     ) : (
                                         <div className="flex space-x-2">
                                             <Button
-                                               // onClick={handleSaveProfile}
+                                                // onClick={handleSaveProfile}
                                                 disabled={isLoading}
                                                 className="bg-green-600 text-white hover:bg-green-700"
                                             >
@@ -226,11 +200,6 @@ export default function ProfilePage() {
                                             <Button
                                                 onClick={() => {
                                                     setIsEditing(false)
-                                                    setEditForm({
-                                                        firstName: user.firstName || "",
-                                                        lastName: user.lastName || "",
-                                                        cellPhone: user.cellPhone || "",
-                                                    })
                                                 }}
                                                 variant="outline"
                                                 className="border-gray-600 text-gray-300 hover:bg-gray-800 bg-transparent"
@@ -357,31 +326,37 @@ export default function ProfilePage() {
                                                     const [date, time] = booking.startAt.split(" ")
 
                                                     return (
-                                                        <TableRow key={booking.id} className="border-gray-700 hover:bg-gray-800/50">
+                                                        <TableRow key={booking.id}
+                                                                  className="border-gray-700 hover:bg-gray-800/50">
                                                             <TableCell>
                                                                 <div className="flex items-center space-x-2">
                                                                     {getServiceIcon(booking.service)}
-                                                                    <span className="text-white font-medium">{booking.service}</span>
+                                                                    <span
+                                                                        className="text-white font-medium">{booking.service}</span>
                                                                 </div>
                                                             </TableCell>
                                                             <TableCell>
                                                                 <div className="space-y-1">
                                                                     <div className="flex items-center text-gray-300">
-                                                                        <Calendar className="mr-2 h-3 w-3" />
+                                                                        <Calendar className="mr-2 h-3 w-3"/>
                                                                         <span className="text-sm">{date}</span>
                                                                     </div>
                                                                     <div className="flex items-center text-gray-300">
-                                                                        <Clock className="mr-2 h-3 w-3" />
+                                                                        <Clock className="mr-2 h-3 w-3"/>
                                                                         <span className="text-sm">{time}</span>
                                                                     </div>
                                                                 </div>
                                                             </TableCell>
-                                                            <TableCell className="text-gray-300">{booking.totalTime}</TableCell>
-                                                            <TableCell className="text-yellow-400 font-semibold">{booking.price} €</TableCell>
+                                                            <TableCell
+                                                                className="text-gray-300">{booking.totalTime}</TableCell>
+                                                            <TableCell
+                                                                className="text-yellow-400 font-semibold">{booking.price} €</TableCell>
                                                             <TableCell>
-                                                                <Badge className={getStatusBadge(booking.status)}>{booking.status}</Badge>
+                                                                <Badge
+                                                                    className={getStatusBadge(booking.status)}>{booking.status}</Badge>
                                                             </TableCell>
-                                                            <TableCell className="text-gray-300">{booking.createdAt}</TableCell>
+                                                            <TableCell
+                                                                className="text-gray-300">{booking.createdAt}</TableCell>
                                                         </TableRow>
                                                     )
                                                 })
@@ -398,205 +373,6 @@ export default function ProfilePage() {
                                         </Button>
                                     </Link>
                                 </div>
-                            </CardContent>
-                        </Card>
-                    </TabsContent>
-
-                    {/* Sécurité Tab */}
-                    <TabsContent value="security">
-                        <Card className="bg-gray-900/50 border-gray-700">
-                            <CardHeader>
-                                <CardTitle className="text-white">Sécurité du compte</CardTitle>
-                                <CardDescription className="text-gray-400">
-                                    Modifiez votre mot de passe et gérez la sécurité de votre compte
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-6">
-                                <div className="space-y-4">
-                                    <div className="space-y-2">
-                                        <Label htmlFor="currentPassword" className="text-gray-300">
-                                            Mot de passe actuel
-                                        </Label>
-                                        <div className="relative">
-                                            <Input
-                                                id="currentPassword"
-                                                type={showPassword ? "text" : "password"}
-                                                value={passwordForm.currentPassword}
-                                                onChange={(e) => setPasswordForm({
-                                                    ...passwordForm,
-                                                    currentPassword: e.target.value
-                                                })}
-                                                className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400 pr-10"
-                                                placeholder="Entrez votre mot de passe actuel"
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowPassword(!showPassword)}
-                                                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-yellow-400 transition-colors"
-                                            >
-                                                {showPassword ? <EyeOff className="h-4 w-4"/> :
-                                                    <Eye className="h-4 w-4"/>}
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <Label htmlFor="newPassword" className="text-gray-300">
-                                            Nouveau mot de passe
-                                        </Label>
-                                        <div className="relative">
-                                            <Input
-                                                id="newPassword"
-                                                type={showNewPassword ? "text" : "password"}
-                                                value={passwordForm.newPassword}
-                                                onChange={(e) => setPasswordForm({
-                                                    ...passwordForm,
-                                                    newPassword: e.target.value
-                                                })}
-                                                className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400 pr-10"
-                                                placeholder="Entrez votre nouveau mot de passe"
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowNewPassword(!showNewPassword)}
-                                                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-yellow-400 transition-colors"
-                                            >
-                                                {showNewPassword ? <EyeOff className="h-4 w-4"/> :
-                                                    <Eye className="h-4 w-4"/>}
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <Label htmlFor="confirmPassword" className="text-gray-300">
-                                            Confirmer le nouveau mot de passe
-                                        </Label>
-                                        <div className="relative">
-                                            <Input
-                                                id="confirmPassword"
-                                                type={showConfirmPassword ? "text" : "password"}
-                                                value={passwordForm.confirmPassword}
-                                                onChange={(e) => setPasswordForm({
-                                                    ...passwordForm,
-                                                    confirmPassword: e.target.value
-                                                })}
-                                                className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400 pr-10"
-                                                placeholder="Confirmez votre nouveau mot de passe"
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-yellow-400 transition-colors"
-                                            >
-                                                {showConfirmPassword ? <EyeOff className="h-4 w-4"/> :
-                                                    <Eye className="h-4 w-4"/>}
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    <Button
-                                        //onClick={handleChangePassword}
-                                        disabled={isLoading || !passwordForm.currentPassword || !passwordForm.newPassword}
-                                        className="bg-yellow-400 text-black hover:bg-yellow-500"
-                                    >
-                                        {isLoading ? (
-                                            <Loader2 className="mr-2 h-4 w-4 animate-spin"/>
-                                        ) : (
-                                            <Shield className="mr-2 h-4 w-4"/>
-                                        )}
-                                        Changer le mot de passe
-                                    </Button>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </TabsContent>
-
-                    {/* Préférences Tab */}
-                    <TabsContent value="preferences">
-                        <Card className="bg-gray-900/50 border-gray-700">
-                            <CardHeader>
-                                <CardTitle className="text-white">Préférences</CardTitle>
-                                <CardDescription className="text-gray-400">
-                                    Gérez vos préférences de notifications et de communication
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-6">
-                                <div className="space-y-4">
-                                    <div className="flex items-center justify-between">
-                                        <div className="space-y-0.5">
-                                            <Label className="text-white">Notifications par email</Label>
-                                            <p className="text-sm text-gray-400">Recevoir les notifications importantes
-                                                par email</p>
-                                        </div>
-                                        <Switch
-                                            checked={preferences.emailNotifications}
-                                            onCheckedChange={(checked) => setPreferences({
-                                                ...preferences,
-                                                emailNotifications: checked
-                                            })}
-                                            className="data-[state=checked]:bg-yellow-400"
-                                        />
-                                    </div>
-
-                                    <Separator className="bg-gray-700"/>
-
-                                    <div className="flex items-center justify-between">
-                                        <div className="space-y-0.5">
-                                            <Label className="text-white">Notifications SMS</Label>
-                                            <p className="text-sm text-gray-400">Recevoir les rappels de réservation par
-                                                SMS</p>
-                                        </div>
-                                        <Switch
-                                            checked={preferences.smsNotifications}
-                                            onCheckedChange={(checked) => setPreferences({
-                                                ...preferences,
-                                                smsNotifications: checked
-                                            })}
-                                            className="data-[state=checked]:bg-yellow-400"
-                                        />
-                                    </div>
-
-                                    <Separator className="bg-gray-700"/>
-
-                                    <div className="flex items-center justify-between">
-                                        <div className="space-y-0.5">
-                                            <Label className="text-white">Emails marketing</Label>
-                                            <p className="text-sm text-gray-400">Recevoir les offres spéciales et
-                                                actualités</p>
-                                        </div>
-                                        <Switch
-                                            checked={preferences.marketingEmails}
-                                            onCheckedChange={(checked) => setPreferences({
-                                                ...preferences,
-                                                marketingEmails: checked
-                                            })}
-                                            className="data-[state=checked]:bg-yellow-400"
-                                        />
-                                    </div>
-
-                                    <Separator className="bg-gray-700"/>
-
-                                    <div className="flex items-center justify-between">
-                                        <div className="space-y-0.5">
-                                            <Label className="text-white">Rappels de réservation</Label>
-                                            <p className="text-sm text-gray-400">Recevoir des rappels avant vos
-                                                sessions</p>
-                                        </div>
-                                        <Switch
-                                            checked={preferences.bookingReminders}
-                                            onCheckedChange={(checked) => setPreferences({
-                                                ...preferences,
-                                                bookingReminders: checked
-                                            })}
-                                            className="data-[state=checked]:bg-yellow-400"
-                                        />
-                                    </div>
-                                </div>
-
-                                <Button className="bg-yellow-400 text-black hover:bg-yellow-500">
-                                    <Save className="mr-2 h-4 w-4"/>
-                                    Sauvegarder les préférences
-                                </Button>
                             </CardContent>
                         </Card>
                     </TabsContent>

@@ -3,12 +3,11 @@
 namespace App\Service;
 
 use ApiPlatform\Metadata\IriConverterInterface;
+use App\Booking\Domain\Enum\ServiceType;
 use App\Dto\CreateBookingDto;
 use App\Entity\Booking;
 use App\Entity\User;
-use App\Enum\ServiceType;
 use App\Repository\BookingRepository;
-use App\Service\ServiceCatalog;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Validator\Validator\ValidatorInterface;

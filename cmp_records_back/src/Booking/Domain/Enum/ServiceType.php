@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Enum;
+namespace App\Booking\Domain\Enum;
 
 enum ServiceType: string
 {

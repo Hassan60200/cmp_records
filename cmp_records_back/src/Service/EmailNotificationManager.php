@@ -53,4 +53,20 @@ class EmailNotificationManager
 
         $this->mailer->send($email);
     }
+
+
+    public function successResetPassword(User $user): void
+    {
+        $htmlContent = $this->twig->render('emails/reset_password_success.html.twig', [
+            'user' => $user,
+        ]);
+
+        $email = (new Email())
+            ->from($this->parameterBag->get('app.email_from'))
+            ->to($user->getEmail())
+            ->subject('Votre mot de passe a été réinitialisé avec succès')
+            ->html($htmlContent);
+
+        $this->mailer->send($email);
+    }
 }

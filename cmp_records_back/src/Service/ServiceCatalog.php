@@ -1,7 +1,7 @@
 <?php
 namespace App\Service;
 
-use App\Enum\ServiceType;
+use App\Booking\Domain\Enum\ServiceType;
 
 final class ServiceCatalog
 {
