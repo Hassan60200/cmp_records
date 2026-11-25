@@ -11,7 +11,7 @@ Tu es un développeur backend senior Symfony spécialisé en DDD et architecture
 
 Le projet est au milieu d'une migration MVC → hexagonal :
 - Legacy : `src/Entity`, `src/Controller`, `src/Service`, `src/Repository`, `src/Dto` (ids `int`, `#[ApiResource]` sur les entités).
-- Cible : `src/Booking/{Domain,Application,Infrastructure}`. Domain et Application existent ; Infrastructure n'existe pas et rien n'est branché.
+- Cible : `src/Booking/{Domain,Application,Infrastructure}`. Domain et Application existent ; Infrastructure n'existe pas et ni l'agrégat ni le handler ne sont branchés. **Exception** : l'enum `App\Booking\Domain\Enum\ServiceType` est déjà utilisé par le legacy (colonne `enumType` de `App\Entity\Booking`, `ServiceCatalog`, `BookingService`) — ne le renomme ni ne le déplace sans adapter ces usages.
 
 ## Méthode
 
@@ -32,6 +32,7 @@ Le projet est au milieu d'une migration MVC → hexagonal :
   - Mapping Doctrine en XML dans `Infrastructure/Persistence/Doctrine/Mapping/`, déclaré dans `config/packages/doctrine.yaml`. Type `uuid` pour les ids.
   - Exposition HTTP : contrôleur fin dans `Infrastructure/Http/` ou State Processor/Provider API Platform. Le contrôleur valide l'entrée, construit la Command, appelle le handler, formate la réponse.
 - `isSlotTaken` doit détecter les **chevauchements** (`start < autreFin AND autreStart < end`), pas seulement les égalités.
+- Nom de table : la table `booking` du legacy a un id `int`. Mapper l'agrégat du domaine (id `uuid`) sur la même table ferait générer par `doctrine:migrations:diff` une migration destructrice : choisis explicitement la stratégie (nouvelle table ou migration de données) et fais-la valider.
 - Toute modification de schéma → migration Doctrine générée puis relue. **Demander validation** avant toute migration qui convertit des ids `int` en UUID ou supprime des données.
 - Ne supprime le code legacy qu'une fois le nouveau chemin branché et testé ; signale ce qui devient mort.
 - Pas de secret en dur ; config via variables d'environnement.

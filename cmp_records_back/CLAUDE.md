@@ -9,7 +9,7 @@ php bin/console doctrine:database:create
 php bin/console doctrine:migrations:migrate -n
 symfony serve                                       # https://localhost:8000 (URL attendue par le front)
 php bin/phpunit                                     # tests
-vendor/bin/phpstan analyse src                      # analyse statique
+vendor/bin/phpstan analyse src                      # analyse statique (pas de phpstan.neon : niveau par défaut, sans l'extension Symfony)
 php bin/console debug:router                        # routes
 ```
 
@@ -42,7 +42,7 @@ Existant dans `src/Booking/` :
 - `Domain/Repository/BookingRepositoryInterface` — `save`, `findById`, `delete`, `findByUser`, `isSlotTaken`.
 - `Application/Command/CreateBooking/{CreateBookingCommand, CreateBookingHandler}`.
 
-**Manque** : `Booking/Infrastructure` (repository Doctrine, mapping), le branchement du handler (Messenger `command.bus` ou appel direct), le contexte `User`, les Queries.
+**Manque** : `Booking/Infrastructure` (repository Doctrine, mapping), le branchement du handler (appel direct, ou bus Messenger dédié à créer : seul `messenger.bus.default` existe), le contexte `User`, les Queries.
 
 ## Règles DDD du projet
 
@@ -57,6 +57,6 @@ Existant dans `src/Booking/` :
 
 ## Tests
 
-- `tests/Functionnal/` (orthographe existante, garder) : `AuthTest`, `BookingApiTest` (`WebTestCase`).
+- `tests/Functionnal/` (orthographe existante, garder) : `AuthTest`, `BookingApiTest` (`WebTestCase`). Les deux sont cassés (mauvaises routes/payloads, namespace `tests\Functionnal` hors PSR-4 `App\Tests\`).
 - Nouveaux tests unitaires du domaine dans `tests/Unit/<Context>/…` — sans kernel, sans base.
 - CI : `cmp_records_back/.github/workflows/ci.yml` (PHP 8.2, MySQL 8, `php bin/phpunit`). Attention : GitHub ne lit que `.github/workflows/` **à la racine du dépôt**, et le workflow vise la branche `main` alors que la branche par défaut est `master` → en l'état, la CI ne tourne jamais.
