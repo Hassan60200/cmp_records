@@ -3,6 +3,7 @@
 import { apiFetch, apiUrl } from "@/lib/api"
 import { useState, useEffect, useMemo } from "react"
 import { useAuth } from "@/hooks/useAuth"
+import type { DateSelectArg } from "@fullcalendar/core"
 
 // Types
 export interface Service {
@@ -154,7 +155,7 @@ export function useBooking() {
     }
 
     // Date (via calendrier ou input)
-    const handleDateSelect = (selectInfo) => {
+    const handleDateSelect = (selectInfo: DateSelectArg) => {
         const date = selectInfo.startStr.split("T")[0]
         setSelectedDate(date)
     }

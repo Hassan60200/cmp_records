@@ -64,12 +64,6 @@ export function BookingForm({ isAuthenticated, user, booking }: BookingFormProps
                 onTimeChange={() => {}} // fallback non utilisé ici
                 onStartTimeChange={booking.handleStartTimeChange}
                 onEndTimeChange={booking.handleEndTimeChange}
-                calculateEndTime={booking.calculateEndTime}
-                requireEndAfterStart
-                minGapMinutes={0}
-                disablePastTimes={(dateISO, time) =>
-                    dateISO === booking.selectedDate ? booking.isPastForSelectedDate(time) : false
-                }
             />
 
             <SubmitButton isLoading={booking.isLoading} isFormValid={booking.isFormValid()} />

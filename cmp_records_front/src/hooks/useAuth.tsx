@@ -177,7 +177,7 @@ function useAuthState() {
             localStorage.setItem("userId", userId.toString())
         }
 
-        let user  = {
+        let user: User = {
             id: userId || 0,
             email: email,
             roles: ["ROLE_USER"],

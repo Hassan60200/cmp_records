@@ -7,11 +7,12 @@ import dayGridPlugin from "@fullcalendar/daygrid"
 import timeGridPlugin from "@fullcalendar/timegrid"
 import interactionPlugin from "@fullcalendar/interaction"
 import frLocale from "@fullcalendar/core/locales/fr"
+import type { DateSelectArg } from "@fullcalendar/core"
 import type { CalendarEvent } from "@/hooks/useBooking"
 
 interface BookingCalendarProps {
   events: CalendarEvent[]
-  onDateSelect: (selectInfo) => void
+  onDateSelect: (selectInfo: DateSelectArg) => void
 }
 
 export function BookingCalendar({ events, onDateSelect }: BookingCalendarProps) {

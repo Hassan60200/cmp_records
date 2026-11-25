@@ -23,6 +23,28 @@ interface Booking {
     createdAt: string
 }
 
+// Réponse de GET /admin/bookings (BookingService::getAdminBookings, dates "Y-m-d H:i:s")
+interface AdminBookingResponse {
+    id: number
+    startAt: string
+    endAt: string
+    totalTime: string | null
+    createdAt: string
+    user: {
+        id: number
+        firstName: string | null
+        lastName: string | null
+        email: string
+    }
+    service: {
+        id: string
+        name: string
+    }
+    // Pas encore renvoyés par le back : valeurs par défaut affichées
+    status?: string
+    totalPrice?: string | number
+}
+
 export default function BookingsPage() {
     const [searchTerm, setSearchTerm] = useState("")
     const [bookings, setBookings] = useState<Booking[]>([])
@@ -39,10 +61,12 @@ export default function BookingsPage() {
                 throw new Error(`HTTP ${res.status} ${res.statusText} – ${text}`);
             }
 
-            const data = await res.json();
+            const data: AdminBookingResponse[] = await res.json();
             const formattedBookings = data.map((booking) => ({
                 id: booking.id,
-                clientName: booking.user.firstName && booking.user.lastName,
+                clientName:
+                    [booking.user.firstName, booking.user.lastName].filter(Boolean).join(" ") ||
+                    booking.user.email,
                 email: booking.user.email,
                 service: booking.service.name,
                 date: booking.startAt,

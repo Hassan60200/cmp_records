@@ -1,7 +1,7 @@
 "use client"
 
 import { apiFetch } from "@/lib/api"
-import {useState, useEffect, useMemo} from "react"
+import {useState, useEffect} from "react"
 import Link from "next/link"
 import {Button} from "@/components/ui/button"
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card"
@@ -39,6 +39,12 @@ interface Booking {
     createdAt: string;
 }
 
+interface EditForm {
+    firstName: string;
+    lastName: string;
+    cellPhone: string;
+}
+
 export default function ProfilePage() {
     const {
         user,
@@ -50,8 +56,10 @@ export default function ProfilePage() {
     const [isEditing, setIsEditing] = useState(false)
     const [isLoading, setIsLoading] = useState(false)
     const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
+    const [editForm, setEditForm] = useState<EditForm>({firstName: "", lastName: "", cellPhone: ""})
 
     const fetchBookings = async () => {
+        if (!user) return
         setIsLoading(true)
         try {
             const res = await apiFetch(`/api/bookings/user/${user.id}`)
@@ -63,7 +71,13 @@ export default function ProfilePage() {
         }
     }
 
+    // Le formulaire part des valeurs actuelles du profil à chaque ouverture
     const clickEditProfile = () => {
+        setEditForm({
+            firstName: user?.firstName ?? "",
+            lastName: user?.lastName ?? "",
+            cellPhone: user?.cellPhone ?? "",
+        })
         setIsEditing(true)
     }
 
