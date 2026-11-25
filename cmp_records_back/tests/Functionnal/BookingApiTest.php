@@ -101,6 +101,7 @@ final class BookingApiTest extends ApiTestCase
         yield 'date relative' => [['service' => 1, 'startAt' => '+10 years', 'endAt' => '+10 years 1 hour']];
         yield 'fin avant début' => [['service' => 1, 'startAt' => self::futureSlot('15:00'), 'endAt' => self::futureSlot('14:00')]];
         yield 'date passée' => [['service' => 1, 'startAt' => self::futureSlot('10:00', '-2 days'), 'endAt' => self::futureSlot('11:00', '-2 days')]];
+        yield 'service en tableau' => [['service' => [1], 'startAt' => self::futureSlot('10:00'), 'endAt' => self::futureSlot('11:00')]];
         yield 'service inconnu' => [['service' => 99, 'startAt' => self::futureSlot('10:00'), 'endAt' => self::futureSlot('11:00')]];
     }
 
@@ -120,10 +121,10 @@ final class BookingApiTest extends ApiTestCase
         );
     }
 
-    public function testBusySlotsRequireAuthentication(): void
+    public function testBusySlotsArePublic(): void
     {
         $this->api('GET', '/api/booking/slots');
 
-        $this->assertResponseStatusCodeSame(401);
+        $this->assertResponseIsSuccessful();
     }
 }

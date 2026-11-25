@@ -115,7 +115,8 @@ export function useBooking() {
     // Récupérer les créneaux déjà pris (aucune donnée client : seulement début et fin)
     const getBookings = async () => {
         try {
-            const response = await apiFetch("/api/booking/slots")
+            // Route publique : pas de token (un token expiré ferait répondre 401 même ici)
+            const response = await apiFetch("/api/booking/slots", { auth: false })
             if (!response.ok) return
             const slots: { startAt: string; endAt: string }[] = await response.json()
             const events: CalendarEvent[] = slots.map((slot) => ({

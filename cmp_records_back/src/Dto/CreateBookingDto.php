@@ -15,6 +15,15 @@ final class CreateBookingDto
      * c'est toujours l'utilisateur authentifié par le JWT.
      */
     public static function fromArray(array $data): self {
+        foreach (['startAt', 'endAt', 'totalTime'] as $field) {
+            if (isset($data[$field]) && !\is_string($data[$field]) && !\is_int($data[$field]) && !\is_float($data[$field])) {
+                throw new \InvalidArgumentException(sprintf('"%s" must be a string.', $field));
+            }
+        }
+        if (isset($data['service']) && !\is_string($data['service']) && !\is_int($data['service'])) {
+            throw new \InvalidArgumentException('"service" must be a string or an integer.');
+        }
+
         $d = new self();
         $d->startAt   = (string)($data['startAt'] ?? '');
         $d->endAt     = (string)($data['endAt'] ?? '');

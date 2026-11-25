@@ -87,7 +87,7 @@ class BookingController extends AbstractController
     }
 
     /**
-     * Créneaux déjà pris, pour griser le calendrier. Aucune donnée client n'est renvoyée.
+     * Créneaux déjà pris, pour griser le calendrier. Public : aucune donnée client n'est renvoyée.
      * Paramètres optionnels : ?from=YYYY-MM-DD&to=YYYY-MM-DD (par défaut : aujourd'hui → +3 mois).
      */
     #[Route('/booking/slots', name: 'api_booking_slots', methods: ['GET'])]

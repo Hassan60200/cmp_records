@@ -38,8 +38,6 @@ final class UserController extends AbstractController
         } catch (\InvalidArgumentException $e) {
             // Messages issus des contraintes de validation : sûrs à renvoyer
             return $this->json(['message' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
-        } catch (\Throwable) {
-            return $this->json(['message' => 'Unable to update user.'], Response::HTTP_BAD_REQUEST);
         }
 
         return $this->json(['message' => 'User updated successfully'], Response::HTTP_OK);

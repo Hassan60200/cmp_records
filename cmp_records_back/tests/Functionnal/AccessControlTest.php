@@ -129,13 +129,16 @@ final class AccessControlTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(403);
     }
 
-    public function testOwnerCanDeleteOwnBooking(): void
+    public function testOnlyAdminCanDeleteABooking(): void
     {
         $customer = $this->createUser('client@test.com');
+        $admin = $this->createAdmin();
         $booking = $this->createBooking($customer, '+3 days 10:00', '+3 days 11:00');
 
         $this->api('DELETE', '/api/bookings/'.$booking->getId(), $customer);
+        $this->assertResponseStatusCodeSame(403);
 
+        $this->api('DELETE', '/api/bookings/'.$booking->getId(), $admin);
         $this->assertResponseStatusCodeSame(204);
     }
 

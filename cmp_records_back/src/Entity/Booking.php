@@ -15,7 +15,7 @@ use Doctrine\ORM\Mapping as ORM;
     operations: [
         new Get(security: "is_granted('ROLE_ADMIN') or object.getUser().getId() == user.getId()"),
         new GetCollection(security: "is_granted('ROLE_ADMIN')"),
-        new Delete(security: "is_granted('ROLE_ADMIN') or object.getUser().getId() == user.getId()"),
+        new Delete(security: "is_granted('ROLE_ADMIN')"), // pas d'annulation client tant qu'aucune règle n'est définie
         // Création : POST /api/bookings (BookingController::create).
         // Liste par client : GET /api/bookings/user/{userId} (BookingController).
         // Créneaux occupés pour le calendrier : GET /api/booking/slots (BookingController).

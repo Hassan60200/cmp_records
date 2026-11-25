@@ -20,11 +20,11 @@ Config locale dans `.env.local` (jamais commité) : `DATABASE_URL`, `APP_SECRET`
 ### Legacy MVC (en production, à migrer)
 
 - `src/Entity/` : `User` (table `users`), `Booking` — ids `int` auto-incrémentés, attributs `#[ApiResource]` directement sur les entités.
-- `src/Controller/` : `AuthController` (`/api/login`, `/api/registration`, `/forgot/password`, `/reset/password`, `/verify/{token}`), `BookingController` (sous `/api` : `POST /bookings`, `GET /bookings/user/{userId}`, `GET /booking/services`, `GET /booking/slots`), `AdminController` (`/admin/bookings`, `/admin/users`), `UserController` (`PATCH api/user/{id}`).
+- `src/Controller/` : `AuthController` (`/api/login`, `/api/registration`, `/forgot/password`, `/reset/password`, `/verify/{token}`), `BookingController` (sous `/api` : `POST /bookings`, `GET /bookings/user/{userId}`, `GET /booking/services`, `GET /booking/slots`), `AdminController` (`/admin/bookings`, `/admin/users`), `UserController` (`PATCH /api/user/{id}`).
 - `src/Service/` : `BookingService`, `AuthManager`, `UserManager`, `EmailNotificationManager`, `ServiceCatalog`.
 - `src/Dto/CreateBookingDto.php`, `src/Repository/`.
 
-Défauts connus : `BookingService` renvoie des `JsonResponse` (rôle du contrôleur) ; `Booking::setTotalTime()` ignore son argument .
+Défauts connus : `BookingService` renvoie des `JsonResponse` (rôle du contrôleur) ; `Booking::setTotalTime()` ignore son argument. `BookingService::create` duplique `isPast`/`isSlotTaken` du domaine (TODO à retirer au branchement du handler).
 
 ### Cible Hexagonal / DDD (commencée)
 

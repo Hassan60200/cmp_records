@@ -15,6 +15,8 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 final class BookingService
 {
     private const API_DATE_FORMAT = 'Y-m-d\TH:i:s';
+    // Le front envoie l'heure locale du studio, sans fuseau
+    private const STUDIO_TIMEZONE = 'Europe/Paris';
 
     public function __construct(
         private readonly EntityManagerInterface $em,
@@ -49,17 +51,21 @@ final class BookingService
         }
 
         // Format strict attendu du front : "YYYY-MM-DDTHH:mm:00" (pas de "+10 years" ni "now")
-        $start = \DateTimeImmutable::createFromFormat('!'.self::API_DATE_FORMAT, $dto->startAt);
-        $end = \DateTimeImmutable::createFromFormat('!'.self::API_DATE_FORMAT, $dto->endAt);
+        $timezone = new \DateTimeZone(self::STUDIO_TIMEZONE);
+        $start = \DateTimeImmutable::createFromFormat('!'.self::API_DATE_FORMAT, $dto->startAt, $timezone);
+        $end = \DateTimeImmutable::createFromFormat('!'.self::API_DATE_FORMAT, $dto->endAt, $timezone);
         if (!$start || !$end) {
             throw new \InvalidArgumentException('Invalid "startAt" or "endAt" datetime (expected YYYY-MM-DDTHH:mm:ss).');
         }
         if ($end <= $start) {
             throw new \InvalidArgumentException('"endAt" must be after "startAt".');
         }
-        if ($start < new \DateTimeImmutable()) {
+        if ($start < new \DateTimeImmutable('now', $timezone)) {
             throw new \InvalidArgumentException('Cannot book a slot in the past.');
         }
+        // TODO(DDD) : contrôles en doublon de Booking::create (isPast) et CreateBookingHandler (isSlotTaken),
+        // à supprimer quand le handler sera branché. Limite connue : deux requêtes simultanées sur le même
+        // créneau peuvent toutes deux passer ce contrôle (pas de verrou) ; à traiter avec un verrou en base.
         if ($this->bookingRepository->hasOverlap($start, $end)) {
             throw new SlotAlreadyTakenException();
         }

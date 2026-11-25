@@ -27,7 +27,7 @@ L'URL de l'API vient de `NEXT_PUBLIC_API_URL` (copier `.env.example` en `.env.lo
 
 ## Points connus
 
-- L'API exige un JWT sur `/api/*` (sauf login, inscription, `GET /api/booking/services`) et `ROLE_ADMIN` sur `/admin/*`.
+- L'API exige un JWT sur `/api/*` (sauf login, inscription, `GET /api/booking/services` et `GET /api/booking/slots`) et `ROLE_ADMIN` sur `/admin/*`.
 - Le calendrier charge `GET /api/booking/slots` (créneaux pris, sans donnée client). Le back refuse un créneau qui chevauche (409) et prend toujours le client dans le JWT.
 - `admin/payments`, `admin/messages`, `admin/charts` : données simulées en dur.
 - `contact` appelle `/api/contact`, qui n'existe pas côté back.
