@@ -1,6 +1,6 @@
 "use client"
 
-import { apiUrl } from "@/lib/api"
+import { apiFetch } from "@/lib/api"
 import {useState, useEffect, useMemo} from "react"
 import Link from "next/link"
 import {Button} from "@/components/ui/button"
@@ -54,7 +54,8 @@ export default function ProfilePage() {
     const fetchBookings = async () => {
         setIsLoading(true)
         try {
-            const res = await fetch(apiUrl(`/api/bookings/user/${user.id}`))
+            const res = await apiFetch(`/api/bookings/user/${user.id}`)
+            if (!res.ok) throw new Error(`HTTP ${res.status}`)
             const data = await res.json()
             setBookings(data)
         } catch (error) {

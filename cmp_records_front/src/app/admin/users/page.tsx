@@ -1,6 +1,6 @@
 "use client"
 
-import { apiUrl } from "@/lib/api"
+import { apiFetch } from "@/lib/api"
 import {useEffect, useState} from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -10,7 +10,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Search, Edit, Trash2, Mail, Phone } from "lucide-react"
 
 
-const API_URL = apiUrl("/admin/users");
 interface User {
     id: number
     firstName: string
@@ -25,7 +24,7 @@ export default function UsersPage() {
 
     const getAllUsers = async () => {
         try {
-            const response = await fetch(API_URL);
+            const response = await apiFetch("/admin/users");
             if (!response.ok) {
                 throw new Error("Erreur lors de la récupération des utilisateurs");
             }

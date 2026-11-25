@@ -1,6 +1,6 @@
 "use client"
 
-import { apiUrl } from "@/lib/api"
+import { apiFetch } from "@/lib/api"
 import {useEffect, useState} from "react"
 import {Button} from "@/components/ui/button"
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card"
@@ -10,7 +10,6 @@ import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/c
 import {Search, Calendar, Clock, User, Edit, CheckCircle, XCircle, AlertCircle} from "lucide-react"
 
 
-const API_URL = apiUrl("/admin/bookings");
 interface Booking {
     id: number
     clientName: string
@@ -33,10 +32,7 @@ export default function BookingsPage() {
         setLoading(true)
         setError(null)
         try {
-            const res = await fetch(API_URL, {
-                method: "GET",
-                headers: {Accept: "application/json"},
-            });
+            const res = await apiFetch("/admin/bookings");
 
             if (!res.ok) {
                 const text = await res.text().catch(() => "");

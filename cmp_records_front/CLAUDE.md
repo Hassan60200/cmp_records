@@ -10,7 +10,7 @@ npm run lint
 npx shadcn@latest add <composant>   # ajoute un composant dans src/components/ui
 ```
 
-L'API est attendue sur `https://localhost:8000` (back Symfony).
+L'URL de l'API vient de `NEXT_PUBLIC_API_URL` (copier `.env.example` en `.env.local`) ; par défaut `https://localhost:8000`.
 
 ## Structure
 
@@ -20,14 +20,15 @@ L'API est attendue sur `https://localhost:8000` (back Symfony).
 - `src/components/booking/` — étapes du formulaire de réservation (service, date/heure, calendrier FullCalendar, message, envoi).
 - `src/hooks/useAuth.ts` — état d'auth : token, e-mail et `userId` stockés dans `localStorage` ; `jwt-decode` sert seulement à vérifier l'expiration (`exp`) ; puis `GET /api/users/{id}`.
 - `src/hooks/useBooking.ts` — toute la logique de réservation : services, créneaux de 30 min, détection de chevauchement côté client, dates envoyées **sans fuseau** (`YYYY-MM-DDTHH:mm:00`).
+- `src/lib/api.ts` — `apiUrl()` et `apiFetch()` : client unique vers l'API, ajoute le JWT stocké (`Authorization: Bearer`). Tout nouvel appel passe par `apiFetch`.
+- `src/app/admin/layout.tsx` — redirige si l'utilisateur n'est pas admin (ergonomie ; la vraie protection est côté API).
 - `src/lib/utils.ts` — `cn()`.
 - Alias : `@/components`, `@/hooks`, `@/lib`.
 
 ## Points connus
 
-- URL de l'API en dur dans ~10 fichiers → à centraliser (`NEXT_PUBLIC_API_URL` + un client `src/lib/api.ts`).
-- Les pages admin `bookings` et `users`, et `profile`, appellent l'API **sans** header `Authorization`.
-- Le calendrier de réservation charge `GET /api/bookings` (toutes les réservations) pour afficher les créneaux pris.
+- L'API exige un JWT sur `/api/*` (sauf login, inscription, `GET /api/booking/services`) et `ROLE_ADMIN` sur `/admin/*`.
+- Le calendrier charge `GET /api/booking/slots` (créneaux pris, sans donnée client). Le back refuse un créneau qui chevauche (409) et prend toujours le client dans le JWT.
 - `admin/payments`, `admin/messages`, `admin/charts` : données simulées en dur.
 - `contact` appelle `/api/contact`, qui n'existe pas côté back.
 - Presque tout est en composants client (`"use client"`).
