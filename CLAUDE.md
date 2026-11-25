@@ -12,6 +12,22 @@ Monorepo :
 
 Chaque sous-projet a son propre `CLAUDE.md` avec les détails. Lis-le avant de travailler dedans.
 
+## Lancer le projet avec Docker
+
+Prérequis : Docker Desktop et `make`. Tout tourne dans des conteneurs (`docker-compose.yml`) : `php` (PHP 8.3 + Composer), `database` (MySQL 8), `front` (Node 22).
+
+```bash
+make start        # 1re fois : conteneurs, composer install, clés JWT, base, migrations
+make up / down    # démarrer / arrêter
+make test         # PHPUnit (crée la base de test si besoin)
+make lint-front   # lint du front ; make typecheck-front pour les types
+make help         # toutes les commandes
+```
+
+- Back : http://localhost:8000 (HTTP, serveur PHP intégré). Front : http://localhost:3000 (`NEXT_PUBLIC_API_URL` = http://localhost:8000).
+- MySQL : `localhost:3307` depuis Windows (root / `root`, valeur factice). Dans les conteneurs, `DATABASE_URL` est fourni par `docker-compose.yml` et passe avant les fichiers `.env`.
+- Commande Symfony : `docker compose exec php php bin/console <commande>`.
+
 ## Fonctionnel
 
 - Client : inscription, login JWT, mot de passe oublié/reset par e-mail, réservation d'un créneau (calendrier, pas de 30 min), profil avec ses réservations, formulaire de contact.
