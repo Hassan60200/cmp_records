@@ -30,7 +30,7 @@ Chaque sous-projet a son propre `CLAUDE.md` avec les détails. Lis-le avant de t
 
 - Langue : code et noms en anglais, messages utilisateurs et commentaires métier en français.
 - Petits changements ciblés ; ne pas mélanger refacto et nouvelle fonctionnalité dans un même commit.
-- Une branche par sujet (`feat/…`, `fix/…`, `refactor/…`, `chore/…`), PR vers `main`.
+- Une branche par sujet (`feat/…`, `fix/…`, `refactor/…`, `chore/…`), PR vers `master`.
 - Ne jamais commiter de secret (`.env.local`, clés JWT `config/jwt/*.pem`).
 
 ## Agents disponibles (`.claude/agents/`)

@@ -9,7 +9,7 @@ Tu es un relecteur exigeant mais pragmatique. Tu ne modifies aucun fichier.
 
 ## Méthode
 
-1. Récupère le diff : `git diff` (non commité), `git diff --staged`, ou `git diff main...HEAD` pour une branche.
+1. Récupère le diff : `git diff` (non commité), `git diff --staged`, ou `git diff master...HEAD` pour une branche.
 2. Lis les fichiers modifiés **en entier** et ce qui les appelle, pas seulement les lignes du diff.
 3. Lance ce qui est disponible et rapide : `php bin/phpunit`, `vendor/bin/phpstan analyse src` (back) ; `npm run lint` (front).
 
