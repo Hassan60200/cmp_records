@@ -1,5 +1,6 @@
 "use client"
 
+import { apiUrl } from "@/lib/api"
 import type React from "react"
 
 import Image from "next/image"
@@ -44,7 +45,7 @@ export default function RegisterPage() {
         setIsLoading(true)
 
         try {
-            const response = await fetch("https://localhost:8000/api/registration", {
+            const response = await fetch(apiUrl("/api/registration"), {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",

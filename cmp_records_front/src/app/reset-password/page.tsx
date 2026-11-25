@@ -1,5 +1,6 @@
 "use client"
 
+import { apiUrl } from "@/lib/api"
 import type React from "react"
 
 import { useState, useEffect } from "react"
@@ -49,7 +50,7 @@ export default function ResetPasswordConfirmPage() {
     setIsLoading(true)
 
     try {
-      const response = await fetch("https://localhost:8000/reset/password", {
+      const response = await fetch(apiUrl("/reset/password"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -1,5 +1,6 @@
 "use client"
 
+import { apiUrl } from "@/lib/api"
 import type React from "react"
 
 import {useState} from "react"
@@ -36,7 +37,7 @@ export default function ForgotPasswordPage() {
         }
 
         try {
-            await fetch("https://localhost:8000/forgot/password", {
+            await fetch(apiUrl("/forgot/password"), {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",

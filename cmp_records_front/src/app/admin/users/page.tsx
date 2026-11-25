@@ -1,5 +1,6 @@
 "use client"
 
+import { apiUrl } from "@/lib/api"
 import {useEffect, useState} from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -9,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Search, Edit, Trash2, Mail, Phone } from "lucide-react"
 
 
-const API_URL = "https://localhost:8000/admin/users";
+const API_URL = apiUrl("/admin/users");
 interface User {
     id: number
     firstName: string

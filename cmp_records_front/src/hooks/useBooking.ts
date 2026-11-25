@@ -1,5 +1,6 @@
 "use client"
 
+import { apiUrl } from "@/lib/api"
 import { useState, useEffect, useMemo } from "react"
 import { useAuth } from "@/hooks/useAuth"
 
@@ -96,7 +97,7 @@ export function useBooking() {
     const getServices = async () => {
         try {
             setIsLoadingServices(true)
-            const response = await fetch("https://localhost:8000/api/booking/services", {
+            const response = await fetch(apiUrl("/api/booking/services"), {
                 method: "GET",
                 headers: { "Content-Type": "application/json" },
             })
@@ -114,7 +115,7 @@ export function useBooking() {
     // Récupérer les réservations existantes
     const getBookings = async () => {
         try {
-            const response = await fetch("https://localhost:8000/api/bookings", {
+            const response = await fetch(apiUrl("/api/bookings"), {
                 method: "GET",
                 headers: {
                     "Content-Type": "application/json",
@@ -283,7 +284,7 @@ export function useBooking() {
                 service: selectedServiceId,
             }
             console.log(bookingData)
-            const response = await fetch("https://localhost:8000/api/bookings", {
+            const response = await fetch(apiUrl("/api/bookings"), {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",

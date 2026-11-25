@@ -1,5 +1,6 @@
 "use client"
 
+import { apiUrl } from "@/lib/api"
 import { useState, useEffect } from "react"
 import { jwtDecode } from "jwt-decode"
 
@@ -41,7 +42,7 @@ export function useAuth() {
 
     const fetchUserInfo = async (token: string, userId: number): Promise<User | null> => {
         try {
-            const response = await fetch(`https://localhost:8000/api/users/${userId}`, {
+            const response = await fetch(apiUrl(`/api/users/${userId}`), {
                 method: "GET",
                 headers: {
                     Authorization: `Bearer ${token}`,
