@@ -28,6 +28,7 @@ make help         # toutes les commandes
 - MySQL : `localhost:3307` depuis Windows (root / `root`, valeur factice). Dans les conteneurs, `DATABASE_URL` est fourni par `docker-compose.yml` et passe avant les fichiers `.env`.
 - E-mails : capturés par Mailpit, visibles sur http://localhost:8025 (aucun e-mail ne sort réellement).
 - Commande Symfony : `docker compose exec php php bin/console <commande>`.
+- `cmp_records_back/var/` (cache, logs) est dans un volume Docker : les logs se lisent avec `docker compose exec php tail -f var/log/dev.log`. Pour un environnement nettement plus rapide sous Windows, cloner le dépôt dans WSL2 plutôt que sous `C:\`.
 
 ## Fonctionnel
 

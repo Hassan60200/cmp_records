@@ -27,6 +27,8 @@ services:
     working_dir: /app
     command: php -S 0.0.0.0:8000 -t public
     environment:
+      # Plusieurs requêtes traitées en parallèle par le serveur intégré (sinon une seule à la fois)
+      PHP_CLI_SERVER_WORKERS: 4
       # Les vraies variables d'environnement passent avant les fichiers .env (dev et test)
       DATABASE_URL: "mysql://root:root@database:3306/cmp_records_dev?serverVersion=8.0"
       APP_FRONTEND_URL: "http://localhost:3000"
@@ -37,6 +39,8 @@ services:
       - "8000:8000"
     volumes:
       - ./cmp_records_back:/app
+      # Cache et logs Symfony hors du disque Windows (le partage Windows <-> Docker est très lent)
+      - back_var:/app/var
     depends_on:
       database:
         condition: service_healthy
@@ -69,4 +73,5 @@ services:
 
 volumes:
   db_data:
+  back_var:
   front_node_modules:
