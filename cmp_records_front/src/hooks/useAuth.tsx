@@ -1,6 +1,6 @@
 "use client"
 
-import { apiUrl } from "@/lib/api"
+import { apiFetch, apiUrl } from "@/lib/api"
 import { createContext, useContext, useState, useEffect } from "react"
 import type { ReactNode } from "react"
 import { jwtDecode } from "jwt-decode"
@@ -21,6 +21,18 @@ export interface User {
     roles: string[]
     bookings?: []
 }
+
+// Champs modifiables du profil (PATCH /api/user/{id})
+export interface ProfileUpdate {
+    firstName: string
+    lastName: string
+    cellPhone: string
+}
+
+// errors : un message par champ, renvoyé par le back en cas de 400 (clés = noms des champs de l'API)
+export type UpdateProfileResult =
+    | { ok: true }
+    | { ok: false; message: string; errors: Partial<Record<keyof ProfileUpdate, string>> }
 
 interface AuthState {
     isAuthenticated: boolean
@@ -216,6 +228,48 @@ function useAuthState() {
         }
     }
 
+    const updateProfile = async (data: ProfileUpdate): Promise<UpdateProfileResult> => {
+        const currentUser = authState.user
+        if (!currentUser || currentUser.id <= 0) {
+            return { ok: false, message: "Vous devez être connecté pour modifier votre profil.", errors: {} }
+        }
+
+        try {
+            const response = await apiFetch(`/api/user/${currentUser.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({
+                    firstName: data.firstName.trim(),
+                    lastName: data.lastName.trim(),
+                    cellPhone: data.cellPhone.trim(),
+                }),
+            })
+
+            if (response.ok) {
+                // Recharge le profil depuis l'API : le back normalise le téléphone et trime les noms
+                await updateUserInfo()
+                return { ok: true }
+            }
+
+            const body: { message?: string; errors?: Partial<Record<keyof ProfileUpdate, string>> } =
+                await response.json().catch(() => ({}))
+
+            if (response.status === 401) {
+                return { ok: false, message: "Votre session a expiré, veuillez vous reconnecter.", errors: {} }
+            }
+            if (response.status === 403) {
+                return { ok: false, message: "Vous ne pouvez modifier que votre propre profil.", errors: {} }
+            }
+            return {
+                ok: false,
+                message: body.message || "La mise à jour du profil a échoué.",
+                errors: body.errors ?? {},
+            }
+        } catch (error) {
+            console.error("Erreur réseau:", error)
+            return { ok: false, message: "Erreur de connexion au serveur.", errors: {} }
+        }
+    }
+
     const hasRole = (role: string): boolean => {
         return authState.user?.roles.includes(role) || false
     }
@@ -265,6 +319,7 @@ function useAuthState() {
         login,
         checkAuthStatus,
         updateUserInfo,
+        updateProfile,
         hasRole,
         isAdmin,
         isModerator,

@@ -26,6 +26,7 @@ import {
     Phone,
 } from "lucide-react"
 import {useAuth} from "@/hooks/useAuth"
+import type {ProfileUpdate} from "@/hooks/useAuth"
 
 // Types
 interface Booking {
@@ -39,10 +40,13 @@ interface Booking {
     createdAt: string;
 }
 
-interface EditForm {
-    firstName: string;
-    lastName: string;
-    cellPhone: string;
+type EditForm = ProfileUpdate
+type FieldErrors = Partial<Record<keyof EditForm, string>>
+
+// Message d'erreur affiché sous un champ
+function FieldError({message}: { message?: string }) {
+    if (!message) return null
+    return <p className="text-xs text-red-400">{message}</p>
 }
 
 export default function ProfilePage() {
@@ -51,16 +55,17 @@ export default function ProfilePage() {
         isLoading: authLoading,
         getDisplayName,
         getRoleDisplayName,
+        updateProfile,
     } = useAuth()
     const [bookings, setBookings] = useState<Booking[]>([])
     const [isEditing, setIsEditing] = useState(false)
-    const [isLoading, setIsLoading] = useState(false)
+    const [isSaving, setIsSaving] = useState(false)
     const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
     const [editForm, setEditForm] = useState<EditForm>({firstName: "", lastName: "", cellPhone: ""})
+    const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
 
     const fetchBookings = async () => {
         if (!user) return
-        setIsLoading(true)
         try {
             const res = await apiFetch(`/api/bookings/user/${user.id}`)
             if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -78,7 +83,31 @@ export default function ProfilePage() {
             lastName: user?.lastName ?? "",
             cellPhone: user?.cellPhone ?? "",
         })
+        setFieldErrors({})
+        setMessage(null)
         setIsEditing(true)
+    }
+
+    const cancelEditProfile = () => {
+        setFieldErrors({})
+        setIsEditing(false)
+    }
+
+    const handleSaveProfile = async () => {
+        setIsSaving(true)
+        setMessage(null)
+        setFieldErrors({})
+
+        const result = await updateProfile(editForm)
+
+        if (result.ok) {
+            setIsEditing(false)
+            setMessage({type: "success", text: "Profil mis à jour."})
+        } else {
+            setFieldErrors(result.errors)
+            setMessage({type: "error", text: result.message})
+        }
+        setIsSaving(false)
     }
 
     useEffect(() => {
@@ -202,11 +231,11 @@ export default function ProfilePage() {
                                     ) : (
                                         <div className="flex space-x-2">
                                             <Button
-                                                // onClick={handleSaveProfile}
-                                                disabled={isLoading}
+                                                onClick={handleSaveProfile}
+                                                disabled={isSaving}
                                                 className="bg-green-600 text-white hover:bg-green-700"
                                             >
-                                                {isLoading ? (
+                                                {isSaving ? (
                                                     <Loader2 className="mr-2 h-4 w-4 animate-spin"/>
                                                 ) : (
                                                     <Save className="mr-2 h-4 w-4"/>
@@ -214,9 +243,8 @@ export default function ProfilePage() {
                                                 Sauvegarder
                                             </Button>
                                             <Button
-                                                onClick={() => {
-                                                    setIsEditing(false)
-                                                }}
+                                                onClick={cancelEditProfile}
+                                                disabled={isSaving}
                                                 variant="outline"
                                                 className="border-gray-600 text-gray-300 hover:bg-gray-800 bg-transparent"
                                             >
@@ -241,6 +269,7 @@ export default function ProfilePage() {
                                             className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400 disabled:opacity-50"
                                             placeholder="Votre prénom"
                                         />
+                                        <FieldError message={fieldErrors.firstName}/>
                                     </div>
 
                                     <div className="space-y-2">
@@ -255,6 +284,7 @@ export default function ProfilePage() {
                                             className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400 disabled:opacity-50"
                                             placeholder="Votre nom"
                                         />
+                                        <FieldError message={fieldErrors.lastName}/>
                                     </div>
                                 </div>
 
@@ -286,11 +316,14 @@ export default function ProfilePage() {
                                             onChange={(e) => setEditForm({...editForm, cellPhone: e.target.value})}
                                             disabled={!isEditing}
                                             className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400 disabled:opacity-50 pl-10"
-                                            placeholder="Ex: 0612345678"
-                                            maxLength={10}
+                                            placeholder="Ex: 06 12 34 56 78"
+                                            maxLength={20}
                                         />
                                     </div>
-                                    <p className="text-xs text-gray-500">Format: 10 chiffres maximum</p>
+                                    <FieldError message={fieldErrors.cellPhone}/>
+                                    <p className="text-xs text-gray-500">
+                                        10 chiffres commençant par 0 (espaces, points, tirets et +33 acceptés)
+                                    </p>
                                 </div>
 
                                 {/* Statistiques */}
