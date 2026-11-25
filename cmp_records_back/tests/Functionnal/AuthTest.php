@@ -1,54 +1,68 @@
 <?php
 
-namespace tests\Functionnal;
+namespace App\Tests\Functionnal;
 
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
-
-class AuthTest extends WebTestCase
+final class AuthTest extends ApiTestCase
 {
     public function testUserCanLogInWithCorrectCredentials(): void
     {
-        $client = static::createClient();
+        $this->createUser('rappeur@test.com');
 
-        // Simuler un utilisateur déjà en base (fixture ou setup en mémoire à venir)
-        // Ici, on imagine qu'un user existe avec email + password
+        $this->api('POST', '/api/login', body: ['email' => 'rappeur@test.com', 'password' => self::PASSWORD]);
 
-        $client->request('POST', '/api/login', [], [], [
-            'CONTENT_TYPE' => 'application/json',
-        ], json_encode([
-            'email' => 'rappeur@test.com',
-            'password' => 'studio123',
-        ]));
-        $this->assertResponseIsSuccessful(); // 200
-        $this->assertJson($client->getResponse()->getContent());
+        $this->assertResponseIsSuccessful();
+        $data = $this->responseJson();
+        $this->assertArrayHasKey('token', $data);
+        $this->assertSame('rappeur@test.com', $data['user']['email']);
     }
 
-    public function testLoginFailsWithBadPassword(): void
+    public function testLoginWithBadPasswordReturns401(): void
     {
-        $client = static::createClient();
+        $this->createUser('rappeur@test.com');
 
-        $client->request('POST', '/api/login', [], [], [
-            'CONTENT_TYPE' => 'application/json',
-        ], json_encode([
-            'email' => 'rappeur@test.com',
-            'password' => 'mauvaismotdepasse',
-        ]));
+        $this->api('POST', '/api/login', body: ['email' => 'rappeur@test.com', 'password' => 'mauvais']);
 
         $this->assertResponseStatusCodeSame(401);
     }
 
-    public function testUserCanRegisterSuccessfully(): void
+    public function testLoginWithUnknownEmailGivesSameAnswerAsBadPassword(): void
     {
-        $client = static::createClient();
+        $this->createUser('rappeur@test.com');
 
-        $client->request('POST', '/api/register', [], [], [
-            'CONTENT_TYPE' => 'application/json',
-        ], json_encode([
-            'email' => 'newuser@test.com',
-            'password' => 'studio123',
-        ]));
+        $this->api('POST', '/api/login', body: ['email' => 'rappeur@test.com', 'password' => 'mauvais']);
+        $badPassword = $this->client->getResponse()->getContent();
 
-        $this->assertResponseStatusCodeSame(201);
+        $this->api('POST', '/api/login', body: ['email' => 'inconnu@test.com', 'password' => 'mauvais']);
+
+        $this->assertResponseStatusCodeSame(401);
+        $this->assertSame($badPassword, $this->client->getResponse()->getContent());
     }
 
+    public function testUserCanRegister(): void
+    {
+        $this->api('POST', '/api/registration', body: [
+            'email' => 'newuser@test.com',
+            'password' => self::PASSWORD,
+            'firstName' => 'New',
+            'lastName' => 'User',
+            'cellPhone' => '0611223344',
+        ]);
+
+        $this->assertResponseIsSuccessful();
+    }
+
+    public function testApiRequiresAToken(): void
+    {
+        $this->api('GET', '/api/bookings/user/1');
+
+        $this->assertResponseStatusCodeSame(401);
+    }
+
+    public function testServicesArePublic(): void
+    {
+        $this->api('GET', '/api/booking/services');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertCount(3, $this->responseJson());
+    }
 }
