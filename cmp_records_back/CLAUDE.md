@@ -13,7 +13,7 @@ vendor/bin/phpstan analyse src                      # analyse statique (pas de p
 php bin/console debug:router                        # routes
 ```
 
-Config locale dans `.env.local` (jamais commité) : `DATABASE_URL`, `APP_SECRET`, `JWT_PASSPHRASE`, `MAILER_DSN`, `APP_FRONTEND_URL` (valeur de dev dans `.env`).
+Config locale dans `.env.local` (jamais commité) : `DATABASE_URL`, `APP_SECRET`, `JWT_PASSPHRASE`, `MAILER_DSN`, `APP_FRONTEND_URL` et `APP_EMAIL_FROM` (valeurs de dev dans `.env`).
 
 ## Architecture actuelle : deux mondes cohabitent
 

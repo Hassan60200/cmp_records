@@ -2,6 +2,7 @@
 #   back  : http://localhost:8000  (Symfony, serveur PHP intégré)
 #   front : http://localhost:3000  (Next.js)
 #   base  : MySQL 8 sur localhost:3307 (pour PhpStorm / un client SQL)
+#   mails : http://localhost:8025 (Mailpit : tous les e-mails envoyés par le back arrivent ici)
 # Démarrage : voir le Makefile (make help) et la section « Lancer le projet avec Docker » du CLAUDE.md.
 
 services:
@@ -29,6 +30,9 @@ services:
       # Les vraies variables d'environnement passent avant les fichiers .env (dev et test)
       DATABASE_URL: "mysql://root:root@database:3306/cmp_records_dev?serverVersion=8.0"
       APP_FRONTEND_URL: "http://localhost:3000"
+      APP_EMAIL_FROM: "no-reply@cmp-records.local"
+      # Aucun e-mail ne sort réellement : tout est capturé par Mailpit
+      MAILER_DSN: "smtp://mailer:1025"
     ports:
       - "8000:8000"
     volumes:
@@ -36,6 +40,14 @@ services:
     depends_on:
       database:
         condition: service_healthy
+      mailer:
+        condition: service_started
+
+  mailer:
+    image: axllent/mailpit
+    ports:
+      - "8025:8025"   # interface web
+      - "1025:1025"   # SMTP (si tu lances le back hors Docker : MAILER_DSN=smtp://localhost:1025)
 
   front:
     image: node:22
