@@ -6,8 +6,6 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
-use ApiPlatform\Metadata\Patch;
-use ApiPlatform\Metadata\Post;
 use App\Booking\Domain\Enum\ServiceType;
 use App\Repository\BookingRepository;
 use Doctrine\ORM\Mapping as ORM;
@@ -15,28 +13,15 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: BookingRepository::class)]
 #[ApiResource(
     operations: [
-        new Get(),
-        new GetCollection(),
-        new Get(
-            uriTemplate: '/bookings/user/{userId}',
-            requirements: ['userId' => '\d+'],
-            controller: 'App\Controller\BookingController::getBookingsByUserId',
-            normalizationContext: ['groups' => ['booking:read']],
-        ),
-        new Get(
-            uriTemplate: '/booking/services',
-            controller: 'App\Controller\BookingController::getServices',
-            normalizationContext: ['groups' => ['booking:read']],
-        ),
-        new Post(
-            uriTemplate: '/bookings',
-            controller: 'App\Controller\BookingController::create',
-        ),
-        new Delete(),
-        new Patch(),
+        new Get(security: "is_granted('ROLE_ADMIN') or object.getUser().getId() == user.getId()"),
+        new GetCollection(security: "is_granted('ROLE_ADMIN')"),
+        new Delete(security: "is_granted('ROLE_ADMIN') or object.getUser().getId() == user.getId()"),
+        // Création : POST /api/bookings (BookingController::create).
+        // Liste par client : GET /api/bookings/user/{userId} (BookingController).
+        // Créneaux occupés pour le calendrier : GET /api/booking/slots (BookingController).
+        // Catalogue : GET /api/booking/services (BookingController).
     ]
-)
-]
+)]
 class Booking
 {
     #[ORM\Id]

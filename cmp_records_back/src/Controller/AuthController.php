@@ -28,27 +28,30 @@ class AuthController extends AbstractController
     ): JsonResponse
     {
         $data = json_decode($request->getContent(), true);
-        $user = $userRepository->findOneBy(['email' => $data['email']]);
-        if (!$user) {
-            return new JsonResponse(['message' => 'User not found'], Response::HTTP_NOT_FOUND);
+        if (!\is_array($data) || !\is_string($data['email'] ?? null) || !\is_string($data['password'] ?? null)) {
+            return new JsonResponse(['message' => 'Email and password are required.'], Response::HTTP_BAD_REQUEST);
         }
 
+        // Même réponse que l'e-mail existe ou non : on ne révèle pas quels comptes existent
         try {
             $token = $this->authManager->login($data['email'], $data['password']);
-            return new JsonResponse(['token' => $token, 'user' => [
-                'id' => $user->getId(),
-                'email' => $user->getEmail(),
-                'firstName' => $user->getFirstName(),
-                'lastName' => $user->getLastName(),
-                'roles' => $user->getRoles(),
-                'cellPhone' => $user->getCellPhone(),
-            ]], Response::HTTP_OK);
-        } catch (AuthenticationException $e) {
-            return new JsonResponse(['message' => $e->getMessage()], Response::HTTP_UNAUTHORIZED);
+        } catch (AuthenticationException) {
+            return new JsonResponse(['message' => 'Identifiants invalides.'], Response::HTTP_UNAUTHORIZED);
         }
+
+        $user = $userRepository->findOneBy(['email' => $data['email']]);
+
+        return new JsonResponse(['token' => $token, 'user' => [
+            'id' => $user->getId(),
+            'email' => $user->getEmail(),
+            'firstName' => $user->getFirstName(),
+            'lastName' => $user->getLastName(),
+            'roles' => $user->getRoles(),
+            'cellPhone' => $user->getCellPhone(),
+        ]], Response::HTTP_OK);
     }
 
-    #[Route('/api/registration', name: 'api_registration', methods: ['POST', 'GET'])]
+    #[Route('/api/registration', name: 'api_registration', methods: ['POST'])]
     public function registration(Request $request): JsonResponse
     {
         $data = json_decode($request->getContent(), true);

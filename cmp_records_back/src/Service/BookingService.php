@@ -2,8 +2,8 @@
 // src/Service/Booking/BookingCreator.php
 namespace App\Service;
 
-use ApiPlatform\Metadata\IriConverterInterface;
 use App\Booking\Domain\Enum\ServiceType;
+use App\Booking\Domain\Exception\SlotAlreadyTakenException;
 use App\Dto\CreateBookingDto;
 use App\Entity\Booking;
 use App\Entity\User;
@@ -14,9 +14,10 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 final class BookingService
 {
+    private const API_DATE_FORMAT = 'Y-m-d\TH:i:s';
+
     public function __construct(
         private readonly EntityManagerInterface $em,
-        private readonly IriConverterInterface  $iriConverter,
         private readonly ServiceCatalog         $serviceCatalog,
         private readonly ValidatorInterface     $validator,
         private readonly BookingRepository      $bookingRepository,
@@ -27,8 +28,9 @@ final class BookingService
 
     /**
      * @throws \InvalidArgumentException si les données sont invalides
+     * @throws SlotAlreadyTakenException si le créneau chevauche une réservation existante
      */
-    public function create(CreateBookingDto $dto): Booking
+    public function create(CreateBookingDto $dto, User $user): Booking
     {
         $violations = $this->validator->validate($dto);
         if (\count($violations) > 0) {
@@ -46,18 +48,21 @@ final class BookingService
             );
         }
 
-        try {
-            $start = new \DateTimeImmutable($dto->startAt);
-            $end = new \DateTimeImmutable($dto->endAt);
-        } catch (\Throwable $e) {
-            throw new \InvalidArgumentException('Invalid "startAt" or "endAt" datetime.');
+        // Format strict attendu du front : "YYYY-MM-DDTHH:mm:00" (pas de "+10 years" ni "now")
+        $start = \DateTimeImmutable::createFromFormat('!'.self::API_DATE_FORMAT, $dto->startAt);
+        $end = \DateTimeImmutable::createFromFormat('!'.self::API_DATE_FORMAT, $dto->endAt);
+        if (!$start || !$end) {
+            throw new \InvalidArgumentException('Invalid "startAt" or "endAt" datetime (expected YYYY-MM-DDTHH:mm:ss).');
         }
         if ($end <= $start) {
             throw new \InvalidArgumentException('"endAt" must be after "startAt".');
         }
-
-        /** @var User $user */
-        $user = $this->iriConverter->getResourceFromIri($dto->userIri);
+        if ($start < new \DateTimeImmutable()) {
+            throw new \InvalidArgumentException('Cannot book a slot in the past.');
+        }
+        if ($this->bookingRepository->hasOverlap($start, $end)) {
+            throw new SlotAlreadyTakenException();
+        }
 
         $booking = (new Booking())
             ->setStartAt($start)

@@ -5,8 +5,6 @@ namespace App\Entity;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
-use ApiPlatform\Metadata\Patch;
-use ApiPlatform\Metadata\Post;
 use App\Repository\UserRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -20,11 +18,10 @@ use ApiPlatform\Metadata\ApiResource;
 
 #[ApiResource(
     operations: [
-        new Get(),
-        new GetCollection(),
-        new Patch(),
-        new Delete(),
-        new Post(),
+        new Get(security: "is_granted('ROLE_ADMIN') or object.getId() == user.getId()"),
+        new GetCollection(security: "is_granted('ROLE_ADMIN')"),
+        new Delete(security: "is_granted('ROLE_ADMIN')"),
+        // Inscription : POST /api/registration. Modification du profil : PATCH /api/user/{id}.
     ],
     normalizationContext: ['groups' => ['user:read']],
     denormalizationContext: ['groups' => ['user:write']]

@@ -126,7 +126,7 @@ class AuthManager
         $user = $this->userRepository->findOneBy(['resetToken' => $token]);
 
         return $user &&
-            $user->getResetTokenExpiresAt() &&
-            $user->getResetTokenExpiresAt() > new \DateTimeImmutable();
+            $user->getResetTokenExpireAt() &&
+            $user->getResetTokenExpireAt() > new \DateTimeImmutable();
     }
 }
