@@ -59,4 +59,4 @@ Existant dans `src/Booking/` :
 
 - `tests/Functionnal/` (orthographe existante, garder) : `AuthTest`, `BookingApiTest` (`WebTestCase`).
 - Nouveaux tests unitaires du domaine dans `tests/Unit/<Context>/…` — sans kernel, sans base.
-- CI : `.github/ci.yml` (PHP 8.2, MySQL 8, `php bin/phpunit`). Attention : elle se déclenche sur `main`, alors que la branche par défaut est `master` → elle ne tourne jamais en l'état (et le fichier n'est pas dans `.github/workflows/`).
+- CI : `cmp_records_back/.github/workflows/ci.yml` (PHP 8.2, MySQL 8, `php bin/phpunit`). Attention : GitHub ne lit que `.github/workflows/` **à la racine du dépôt**, et le workflow vise la branche `main` alors que la branche par défaut est `master` → en l'état, la CI ne tourne jamais.
