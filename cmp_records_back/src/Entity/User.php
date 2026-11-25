@@ -27,7 +27,7 @@ use ApiPlatform\Metadata\ApiResource;
     denormalizationContext: ['groups' => ['user:write']]
 )] #[ORM\Entity(repositoryClass: UserRepository::class)]
 #[ORM\Table(name: 'users')]
-#[UniqueEntity(fields: ['email'], message: 'There is already an account with this email')]
+#[UniqueEntity(fields: ['email'], message: 'L\'adresse e-mail est déjà utilisée.')]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
     #[ORM\Id]
@@ -37,22 +37,46 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     private ?int $id = null;
 
     #[ORM\Column(length: 255)]
+    #[Assert\NotBlank(message: 'Le nom est obligatoire.')]
+    #[Assert\Length(max: 255, maxMessage: 'Le nom ne doit pas dépasser {{ limit }} caractères.')]
     #[Groups(['user:read'])]
     private ?string $lastName = null;
 
     #[ORM\Column(length: 255)]
+    #[Assert\NotBlank(message: 'Le prénom est obligatoire.')]
+    #[Assert\Length(max: 255, maxMessage: 'Le prénom ne doit pas dépasser {{ limit }} caractères.')]
     #[Groups(['user:read'])]
     private ?string $firstName = null;
 
     #[ORM\Column(length: 255, unique: true)]
-    #[Assert\Email]
+    #[Assert\NotBlank(message: 'L\'adresse e-mail est obligatoire.')]
+    #[Assert\Email(message: 'L\'adresse e-mail n\'est pas valide.')]
+    #[Assert\Length(max: 255, maxMessage: 'L\'adresse e-mail ne doit pas dépasser {{ limit }} caractères.')]
     #[Groups(['user:read'])]
     private ?string $email = null;
 
     #[ORM\Column(length: 255)]
     private ?string $password = null;
 
+    /**
+     * Mot de passe en clair, non persisté : c'est lui qu'on valide (valider le hash n'a aucun sens).
+     * Obligatoire à l'inscription (groupe "registration"), contrôlé seulement s'il est fourni en modification de profil.
+     */
+    #[Assert\NotBlank(message: 'Le mot de passe est obligatoire.', groups: ['registration'])]
+    #[Assert\Length(
+        min: 8,
+        max: 4096,
+        minMessage: 'Le mot de passe doit contenir au moins {{ limit }} caractères.',
+        maxMessage: 'Le mot de passe ne doit pas dépasser {{ limit }} caractères.',
+    )]
+    private ?string $plainPassword = null;
+
     #[ORM\Column(length: 10)]
+    #[Assert\NotBlank(message: 'Le numéro de téléphone est obligatoire.')]
+    #[Assert\Regex(
+        pattern: '/^0\d{9}$/',
+        message: 'Le numéro de téléphone doit contenir 10 chiffres et commencer par 0 (ex. 06 12 34 56 78 ou +33 6 12 34 56 78).',
+    )]
     #[Groups(['user:read'])]
     private ?string $cellPhone = null;
 
@@ -135,6 +159,18 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
+    public function getPlainPassword(): ?string
+    {
+        return $this->plainPassword;
+    }
+
+    public function setPlainPassword(?string $plainPassword): static
+    {
+        $this->plainPassword = $plainPassword;
+
+        return $this;
+    }
+
     public function getCellPhone(): ?string
     {
         return $this->cellPhone;
@@ -202,7 +238,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function eraseCredentials(): void
     {
-        // TODO: Implement eraseCredentials() method.
+        $this->plainPassword = null;
     }
 
     public function getResetToken(): ?string

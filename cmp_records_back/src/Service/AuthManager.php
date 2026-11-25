@@ -3,6 +3,7 @@
 namespace App\Service;
 
 use App\Entity\User;
+use App\Exception\ValidationFailedException;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
@@ -10,11 +11,12 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\User\UserProviderInterface;
-use Exception;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 class AuthManager
 {
+    private const REGISTRATION_FIELDS = ['firstName', 'lastName', 'email', 'cellPhone', 'password'];
+
     private $userProvider;
     private $passwordEncoder;
     private $JWTManager;
@@ -26,6 +28,7 @@ class AuthManager
                                 private readonly EmailNotificationManager    $emailNotificationManager,
                                 private readonly UserRepository              $userRepository,
                                 private readonly ValidatorInterface          $validator,
+                                private readonly PhoneNumberNormalizer       $phoneNumberNormalizer,
 
     )
     {
@@ -50,28 +53,49 @@ class AuthManager
         throw new \LogicException('This method can be blank - it will be intercepted by the logout key on your firewall.');
     }
 
+    /**
+     * @throws ValidationFailedException si une donnée est absente ou invalide (dont e-mail déjà utilisé)
+     */
     public function registration(array $data): JsonResponse
     {
-        $user = new User();
-        $user->setLastName($data['lastName'])
-            ->setFirstName($data['firstName'])
-            ->setPassword($this->passwordHasher->hashPassword($user, $data['password']))
-            ->setRoles(['ROLE_CUSTOMER'])
-            ->setCellPhone($data['cellPhone'])
-            ->setEmail($data['email']);
-        if ($this->emailExists($data['email'])) {
-            throw new Exception('L\'adresse e-mail est déjà utilisée.');
+        $typeErrors = [];
+        foreach (self::REGISTRATION_FIELDS as $field) {
+            if (isset($data[$field]) && !\is_string($data[$field])) {
+                $typeErrors[$field] = 'Ce champ doit être une chaîne de caractères.';
+            }
         }
+        if ([] !== $typeErrors) {
+            throw new ValidationFailedException($typeErrors);
+        }
+
+        // Champs absents : laissés à null, signalés par les contraintes NotBlank de l'entité
+        $user = (new User())->setRoles(['ROLE_CUSTOMER']);
+        if (isset($data['lastName'])) {
+            $user->setLastName(trim($data['lastName']));
+        }
+        if (isset($data['firstName'])) {
+            $user->setFirstName(trim($data['firstName']));
+        }
+        if (isset($data['email'])) {
+            $user->setEmail(mb_strtolower(trim($data['email'])));
+        }
+        if (isset($data['cellPhone'])) {
+            $user->setCellPhone($this->phoneNumberNormalizer->normalize($data['cellPhone']));
+        }
+        $user->setPlainPassword($data['password'] ?? null);
+
+        // Contraintes de l'entité (dont unicité de l'e-mail) + mot de passe obligatoire (groupe "registration")
+        $violations = $this->validator->validate($user, null, ['Default', 'registration']);
+        if (\count($violations) > 0) {
+            throw ValidationFailedException::fromViolations($violations);
+        }
+
+        $user->setPassword($this->passwordHasher->hashPassword($user, $user->getPlainPassword()));
+        $user->setPlainPassword(null);
+
         $this->manager->persist($user);
         $this->manager->flush();
         return new JsonResponse($user, 200);
-    }
-
-    private function emailExists(string $email): bool
-    {
-        $existingUser = $this->manager->getRepository(User::class)->findOneBy(['email' => $email]);
-
-        return $existingUser !== null;
     }
 
     public function forgotPassword(string $email): JsonResponse

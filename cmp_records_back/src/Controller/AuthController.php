@@ -2,8 +2,9 @@
 
 namespace App\Controller;
 
-use Exception;
+use App\Exception\ValidationFailedException;
 use App\Repository\UserRepository;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use App\Service\AuthManager;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -55,11 +56,19 @@ class AuthController extends AbstractController
     public function registration(Request $request): JsonResponse
     {
         $data = json_decode($request->getContent(), true);
+        if (!\is_array($data)) {
+            return new JsonResponse(['message' => 'Invalid data'], Response::HTTP_BAD_REQUEST);
+        }
+
         try {
-            $user = $this->authManager->registration($data);
+            $this->authManager->registration($data);
             return new JsonResponse(['message' => 'User registered successfully'], Response::HTTP_OK);
-        } catch (Exception $e) {
-            return new JsonResponse(['message' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
+        } catch (ValidationFailedException $e) {
+            return new JsonResponse(['message' => $e->getMessage(), 'errors' => $e->getErrors()], Response::HTTP_BAD_REQUEST);
+        } catch (UniqueConstraintViolationException) {
+            // Deux inscriptions simultanées avec le même e-mail : UniqueEntity n'a pas pu le voir
+            $message = 'L\'adresse e-mail est déjà utilisée.';
+            return new JsonResponse(['message' => $message, 'errors' => ['email' => $message]], Response::HTTP_BAD_REQUEST);
         }
     }
 

@@ -3,6 +3,7 @@
 namespace App\Controller;
 
 use App\Entity\User;
+use App\Exception\ValidationFailedException;
 use App\Service\UserManager;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -35,6 +36,8 @@ final class UserController extends AbstractController
 
         try {
             $this->userManager->editUser($id, $data);
+        } catch (ValidationFailedException $e) {
+            return $this->json(['message' => $e->getMessage(), 'errors' => $e->getErrors()], Response::HTTP_BAD_REQUEST);
         } catch (\InvalidArgumentException $e) {
             // Messages issus des contraintes de validation : sûrs à renvoyer
             return $this->json(['message' => $e->getMessage()], Response::HTTP_BAD_REQUEST);

@@ -2,18 +2,22 @@
 
 namespace App\Service;
 
+use App\Exception\ValidationFailedException;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 class UserManager
 {
-    private const EDITABLE_FIELDS = ['firstName', 'lastName', 'email', 'cellPhone'];
+    private const EDITABLE_FIELDS = ['firstName', 'lastName', 'email', 'cellPhone', 'password'];
 
     public function __construct(
         private readonly UserRepository $userRepository,
         private readonly EntityManagerInterface $manager,
         private readonly ValidatorInterface $validator,
+        private readonly PhoneNumberNormalizer $phoneNumberNormalizer,
+        private readonly UserPasswordHasherInterface $passwordHasher,
     )
     {
     }
@@ -21,7 +25,8 @@ class UserManager
     /**
      * Le contrôle "qui a le droit de modifier ce profil" est fait par le contrôleur.
      *
-     * @throws \InvalidArgumentException si l'utilisateur n'existe pas ou si les données sont invalides
+     * @throws ValidationFailedException si les données sont invalides (message par champ)
+     * @throws \InvalidArgumentException si l'utilisateur n'existe pas
      */
     public function editUser(int $id, array $data): void
     {
@@ -30,10 +35,14 @@ class UserManager
             throw new \InvalidArgumentException('User not found');
         }
 
+        $typeErrors = [];
         foreach (self::EDITABLE_FIELDS as $field) {
             if (isset($data[$field]) && !\is_string($data[$field])) {
-                throw new \InvalidArgumentException(sprintf('"%s" must be a string.', $field));
+                $typeErrors[$field] = 'Ce champ doit être une chaîne de caractères.';
             }
+        }
+        if ([] !== $typeErrors) {
+            throw new ValidationFailedException($typeErrors);
         }
 
         if (isset($data['firstName'])) {
@@ -46,18 +55,22 @@ class UserManager
             $user->setEmail(mb_strtolower(trim($data['email'])));
         }
         if (isset($data['cellPhone'])) {
-            $user->setCellPhone(trim($data['cellPhone']));
+            $user->setCellPhone($this->phoneNumberNormalizer->normalize($data['cellPhone']));
         }
+        // Mot de passe : contrôlé et changé seulement s'il est fourni
+        $user->setPlainPassword($data['password'] ?? null);
 
-        // Applique les contraintes de l'entité : format de l'e-mail, unicité (UniqueEntity)
+        // Contraintes de l'entité : champs obligatoires, e-mail, unicité, téléphone, longueur du mot de passe
         $violations = $this->validator->validate($user);
         if (\count($violations) > 0) {
+            $user->setPlainPassword(null);
             $this->manager->refresh($user);
-            throw new \InvalidArgumentException($violations->get(0)->getMessage());
+            throw ValidationFailedException::fromViolations($violations);
         }
-        if (mb_strlen((string) $user->getCellPhone()) > 10) {
-            $this->manager->refresh($user);
-            throw new \InvalidArgumentException('"cellPhone" must be at most 10 characters.');
+
+        if (null !== $user->getPlainPassword()) {
+            $user->setPassword($this->passwordHasher->hashPassword($user, $user->getPlainPassword()));
+            $user->setPlainPassword(null);
         }
 
         $this->manager->flush();
