@@ -13,18 +13,18 @@ vendor/bin/phpstan analyse src                      # analyse statique (pas de p
 php bin/console debug:router                        # routes
 ```
 
-Config locale dans `.env.local` (jamais commité) : `DATABASE_URL`, `APP_SECRET`, `JWT_PASSPHRASE`, `MAILER_DSN`, `APP_FRONTEND_URL` (utilisé par `services.yaml`, absent de `.env`).
+Config locale dans `.env.local` (jamais commité) : `DATABASE_URL`, `APP_SECRET`, `JWT_PASSPHRASE`, `MAILER_DSN`, `APP_FRONTEND_URL` (valeur de dev dans `.env`).
 
 ## Architecture actuelle : deux mondes cohabitent
 
 ### Legacy MVC (en production, à migrer)
 
 - `src/Entity/` : `User` (table `users`), `Booking` — ids `int` auto-incrémentés, attributs `#[ApiResource]` directement sur les entités.
-- `src/Controller/` : `AuthController` (`/api/login`, `/api/registration`, `/forgot/password`, `/reset/password`, `/verify/{token}`), `BookingController` (`/bookings`, `/bookings/user/{userId}`, `/booking/services`), `AdminController` (`/admin/bookings`, `/admin/users`), `UserController` (`PATCH api/user/{id}`).
+- `src/Controller/` : `AuthController` (`/api/login`, `/api/registration`, `/forgot/password`, `/reset/password`, `/verify/{token}`), `BookingController` (sous `/api` : `POST /bookings`, `GET /bookings/user/{userId}`, `GET /booking/services`, `GET /booking/slots`), `AdminController` (`/admin/bookings`, `/admin/users`), `UserController` (`PATCH api/user/{id}`).
 - `src/Service/` : `BookingService`, `AuthManager`, `UserManager`, `EmailNotificationManager`, `ServiceCatalog`.
 - `src/Dto/CreateBookingDto.php`, `src/Repository/`.
 
-Défauts connus : `BookingService` renvoie des `JsonResponse` (rôle du contrôleur) ; `Booking::setTotalTime()` ignore son argument ; aucun contrôle de chevauchement de créneaux.
+Défauts connus : `BookingService` renvoie des `JsonResponse` (rôle du contrôleur) ; `Booking::setTotalTime()` ignore son argument .
 
 ### Cible Hexagonal / DDD (commencée)
 
@@ -57,6 +57,6 @@ Existant dans `src/Booking/` :
 
 ## Tests
 
-- `tests/Functionnal/` (orthographe existante, garder) : `AuthTest`, `BookingApiTest` (`WebTestCase`). Les deux sont cassés (mauvaises routes/payloads, namespace `tests\Functionnal` hors PSR-4 `App\Tests\`).
+- `tests/Functionnal/` (orthographe existante, garder), namespace `App\Tests\Functionnal` : `ApiTestCase` (schéma recréé à chaque test, helpers `createUser`, `createAdmin`, `createBooking`, `api()` avec ou sans JWT), `AuthTest`, `AccessControlTest`, `BookingApiTest`. Prérequis : `doctrine:database:create --env=test` et clés JWT générées.
 - Nouveaux tests unitaires du domaine dans `tests/Unit/<Context>/…` — sans kernel, sans base.
 - CI : `cmp_records_back/.github/workflows/ci.yml` (PHP 8.2, MySQL 8, `php bin/phpunit`). Attention : GitHub ne lit que `.github/workflows/` **à la racine du dépôt**, et le workflow vise la branche `main` alors que la branche par défaut est `master` → en l'état, la CI ne tourne jamais.

@@ -21,10 +21,10 @@ Chaque sous-projet a son propre `CLAUDE.md` avec les détails. Lis-le avant de t
 ## État du projet (à connaître avant toute tâche)
 
 - **Migration MVC → Hexagonal/DDD en cours, côté back uniquement.** Le contexte `Booking` a un Domain et une Application, mais aucune Infrastructure, et ni l'agrégat ni le handler ne sont branchés : l'API passe toujours par l'ancien `App\Service\BookingService`. Seul l'enum `ServiceType` est déjà partagé avec le legacy.
-- **Sécurité incomplète** : pas d'authenticator JWT dans le firewall `main`, règle `^/admin` commentée, opérations API Platform `Patch`/`Delete` non protégées.
-- **Pas de contrôle de chevauchement** dans le code legacy (seul `CreateBookingHandler` vérifie `isSlotTaken`).
-- Front : URL `https://localhost:8000` en dur dans ~10 fichiers ; `/api/contact` appelé mais inexistant côté back ; pages admin `payments`, `messages`, `charts` sur données simulées.
-- Tests : 2 tests fonctionnels seulement (`tests/Functionnal/`), aucun test unitaire du domaine.
+- **Sécurité** (branche `fix/security-auth`) : JWT vérifié par le firewall, `ROLE_ADMIN` sur `/admin`, JWT exigé sur `/api` sauf login/inscription/services, droits propriétaire/admin sur `User` et `Booking`. Reste à faire (voir l'audit) : rate limiting, secrets à sortir de `.env`, token de reset à hasher, JWT hors `localStorage`, mise à jour Next.js/React et Symfony.
+- **Chevauchement** : contrôlé dans le legacy (`BookingRepository::hasOverlap`, 409) et dans `CreateBookingHandler` (`isSlotTaken`, non branché).
+- Front : `/api/contact` appelé mais inexistant côté back ; pages admin `payments`, `messages`, `charts` sur données simulées.
+- Tests : tests fonctionnels d'authentification et de droits dans `tests/Functionnal/` ; aucun test unitaire du domaine.
 
 ## Conventions générales
 
