@@ -1,17 +1,18 @@
 "use client"
 
 import { apiUrl } from "@/lib/api"
-import { useState, useEffect } from "react"
+import { createContext, useContext, useState, useEffect } from "react"
+import type { ReactNode } from "react"
 import { jwtDecode } from "jwt-decode"
 
 interface JwtPayload {
     username: string
     exp: number
-    [key: string]
+    [key: string]: unknown
 }
 
 // Interface qui correspond exactement à l'entité User Symfony avec les groupes user:read
-interface User {
+export interface User {
     id: number
     lastName: string | null
     firstName: string | null
@@ -28,7 +29,9 @@ interface AuthState {
     token: string | null
 }
 
-export function useAuth() {
+// L'état d'authentification est créé UNE fois par AuthProvider (dans app/layout.tsx) et partagé :
+// le token est lu et GET /api/users/{id} est appelé une seule fois au chargement, pas à chaque composant.
+function useAuthState() {
     const [authState, setAuthState] = useState<AuthState>({
         isAuthenticated: false,
         user: null,
@@ -270,4 +273,21 @@ export function useAuth() {
         getFullName,
         getBookingsCount,
     }
+}
+
+type AuthContextValue = ReturnType<typeof useAuthState>
+
+const AuthContext = createContext<AuthContextValue | null>(null)
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+    const value = useAuthState()
+    return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+export function useAuth(): AuthContextValue {
+    const context = useContext(AuthContext)
+    if (!context) {
+        throw new Error("useAuth doit être utilisé à l'intérieur de <AuthProvider>")
+    }
+    return context
 }

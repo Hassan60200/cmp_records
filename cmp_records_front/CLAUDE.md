@@ -18,7 +18,7 @@ L'URL de l'API vient de `NEXT_PUBLIC_API_URL` (copier `.env.example` en `.env.lo
 - `src/app/components/{navbar,footer,alert}/page.tsx` — composants partagés rangés à tort comme des routes (ils deviennent des pages accessibles). À déplacer vers `src/components/` lors d'un refacto.
 - `src/components/ui/` — composants shadcn/ui (style new-york). Ne pas les modifier à la main sauf nécessité ; préférer composer.
 - `src/components/booking/` — étapes du formulaire de réservation (service, date/heure, calendrier FullCalendar, message, envoi).
-- `src/hooks/useAuth.ts` — état d'auth : token, e-mail et `userId` stockés dans `localStorage` ; `jwt-decode` sert seulement à vérifier l'expiration (`exp`) ; puis `GET /api/users/{id}`.
+- `src/hooks/useAuth.tsx` — `AuthProvider` (monté une fois dans `app/layout.tsx`) et `useAuth()` qui lit ce contexte partagé : ne jamais recréer d'état d'auth local dans un composant. État d'auth : token, e-mail et `userId` stockés dans `localStorage` ; `jwt-decode` sert seulement à vérifier l'expiration (`exp`) ; puis `GET /api/users/{id}`.
 - `src/hooks/useBooking.ts` — toute la logique de réservation : services, créneaux de 30 min, détection de chevauchement côté client, dates envoyées **sans fuseau** (`YYYY-MM-DDTHH:mm:00`).
 - `src/lib/api.ts` — `apiUrl()` et `apiFetch()` : client unique vers l'API, ajoute le JWT stocké (`Authorization: Bearer`). Tout nouvel appel passe par `apiFetch`.
 - `src/app/admin/layout.tsx` — redirige si l'utilisateur n'est pas admin (ergonomie ; la vraie protection est côté API).
