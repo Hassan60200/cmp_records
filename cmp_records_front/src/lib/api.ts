@@ -26,3 +26,21 @@ export function apiFetch(path: string, init: RequestInit & { auth?: boolean } = 
 
     return fetch(apiUrl(path), { ...rest, headers: finalHeaders })
 }
+
+/**
+ * Message d'erreur renvoyé par l'API (`message` ou `error` selon les routes),
+ * ou `fallback` si la réponse n'en contient pas (corps vide ou non JSON).
+ */
+export async function readApiError(response: Response, fallback: string): Promise<string> {
+    try {
+        const data: unknown = await response.json()
+        if (data && typeof data === "object") {
+            const { message, error } = data as { message?: unknown; error?: unknown }
+            if (typeof message === "string" && message) return message
+            if (typeof error === "string" && error) return error
+        }
+    } catch {
+        // Corps vide ou non JSON : on garde le message par défaut
+    }
+    return fallback
+}
