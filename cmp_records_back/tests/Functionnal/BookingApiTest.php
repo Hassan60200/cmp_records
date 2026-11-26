@@ -127,4 +127,43 @@ final class BookingApiTest extends ApiTestCase
 
         $this->assertResponseIsSuccessful();
     }
+
+    public function testCancellingAnUpcomingBookingEmailsTheCustomer(): void
+    {
+        $customer = $this->createUser('client@test.com');
+        $admin = $this->createAdmin();
+        $booking = $this->createBooking($customer, '+3 days 10:00', '+3 days 11:00');
+
+        $this->api('DELETE', '/api/bookings/'.$booking->getNumber(), $admin);
+
+        $this->assertResponseStatusCodeSame(204);
+        $this->assertEmailCount(1);
+        $email = $this->getMailerMessage();
+        $this->assertEmailAddressContains($email, 'To', 'client@test.com');
+        $this->assertEmailHeaderSame($email, 'Subject', sprintf('Annulation de votre réservation #%d - Studio d\'enregistrement', $booking->getNumber()));
+        $this->assertEmailHtmlBodyContains($email, 'Enregistrement');
+    }
+
+    public function testDeletingAPastBookingSendsNoEmail(): void
+    {
+        $customer = $this->createUser('client@test.com');
+        $admin = $this->createAdmin();
+        $booking = $this->createBooking($customer, '+3 days 10:00', '+3 days 11:00');
+
+        // Booking::create refuse un créneau passé : on vieillit la réservation directement en base
+        $this->em->getConnection()->executeStatement(
+            'UPDATE booking SET start_at = :start, end_at = :end WHERE id = :id',
+            [
+                'start' => (new \DateTimeImmutable('-3 days 10:00'))->format('Y-m-d H:i:s'),
+                'end' => (new \DateTimeImmutable('-3 days 11:00'))->format('Y-m-d H:i:s'),
+                'id' => $booking->getNumber(),
+            ],
+        );
+        $this->em->clear();
+
+        $this->api('DELETE', '/api/bookings/'.$booking->getNumber(), $admin);
+
+        $this->assertResponseStatusCodeSame(204);
+        $this->assertEmailCount(0);
+    }
 }

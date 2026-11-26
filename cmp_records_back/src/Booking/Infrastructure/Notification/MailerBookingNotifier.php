@@ -4,6 +4,7 @@ namespace App\Booking\Infrastructure\Notification;
 
 use App\Booking\Application\Port\BookingNotifierInterface;
 use App\Booking\Domain\Entity\Booking;
+use App\Booking\Infrastructure\Http\ServiceCatalog;
 use App\User\Domain\Repository\UserRepositoryInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -12,7 +13,9 @@ use Symfony\Component\Mime\Email;
 use Twig\Environment;
 
 /**
- * E-mail de confirmation de réservation (templates/emails/booking_confirmation.html.twig).
+ * E-mails de réservation envoyés au client :
+ * - confirmation (templates/emails/booking_confirmation.html.twig) ;
+ * - annulation (templates/emails/booking_cancellation.html.twig).
  * Le client est lu dans le contexte User (adaptateur d'Infrastructure : le domaine Booking n'en dépend pas).
  */
 final class MailerBookingNotifier implements BookingNotifierInterface
@@ -28,17 +31,36 @@ final class MailerBookingNotifier implements BookingNotifierInterface
 
     public function bookingConfirmed(Booking $booking): void
     {
+        $this->send(
+            $booking,
+            'emails/booking_confirmation.html.twig',
+            'Confirmation de votre réservation - Studio d\'enregistrement',
+        );
+    }
+
+    public function bookingCancelled(Booking $booking): void
+    {
+        $this->send(
+            $booking,
+            'emails/booking_cancellation.html.twig',
+            sprintf('Annulation de votre réservation #%d - Studio d\'enregistrement', $booking->getNumber()),
+        );
+    }
+
+    private function send(Booking $booking, string $template, string $subject): void
+    {
         try {
             $user = $this->users->findById($booking->getUserId());
             if (null === $user) {
                 return;
             }
 
-            $html = $this->twig->render('emails/booking_confirmation.html.twig', [
+            $html = $this->twig->render($template, [
                 'user' => $user,
                 'booking' => [
                     'id' => $booking->getNumber(),
                     'service' => $booking->getService(),
+                    'serviceLabel' => ServiceCatalog::SERVICES[$booking->getService()->value]['name'],
                     'startAt' => $booking->getSlot()->getStartAt(),
                     'endAt' => $booking->getSlot()->getEndAt(),
                     'totalTime' => $booking->getTotalTime(),
@@ -49,11 +71,12 @@ final class MailerBookingNotifier implements BookingNotifierInterface
             $this->mailer->send((new Email())
                 ->from($this->emailFrom)
                 ->to($user->getEmail())
-                ->subject('Confirmation de votre réservation - Studio d\'enregistrement')
+                ->subject($subject)
                 ->html($html));
         } catch (\Throwable $e) {
-            // La réservation est enregistrée : un e-mail qui ne part pas ne doit pas la faire échouer
-            $this->logger->error('Failed to send booking confirmation email: {message}', [
+            // La réservation est enregistrée / annulée : un e-mail qui ne part pas ne doit pas faire échouer l'opération
+            $this->logger->error('Failed to send booking email ({template}): {message}', [
+                'template' => $template,
                 'message' => $e->getMessage(),
                 'booking' => (string) $booking->getId(),
                 'exception' => $e,

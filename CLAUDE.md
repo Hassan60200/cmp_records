@@ -35,6 +35,7 @@ make help         # toutes les commandes
 - Client : inscription, login JWT, mot de passe oublié/reset par e-mail, réservation d'un créneau (calendrier, pas de 30 min), profil avec ses réservations, formulaire de contact.
 - Admin : réservations, utilisateurs, paiements, messages, graphiques.
 - E-mail de confirmation après réservation.
+- Annulation par l'admin (`DELETE /api/bookings/{id}`, bouton dans `admin/bookings`) : e-mail d'annulation au client si la séance n'a pas commencé (`DeleteBookingHandler` → `BookingNotifierInterface::bookingCancelled`).
 
 ## État du projet (à connaître avant toute tâche)
 
