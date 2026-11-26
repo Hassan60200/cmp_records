@@ -80,7 +80,24 @@ export function useAdminBookings() {
         void refresh()
     }, [refresh])
 
+    /** Annule (supprime) une réservation ; le back prévient le client par e-mail si la séance est à venir. */
+    const cancelBooking = useCallback(async (id: number): Promise<{ ok: true } | { ok: false; message: string }> => {
+        try {
+            const res = await apiFetch(`/api/bookings/${id}`, { method: "DELETE" })
+            if (res.status === 404) {
+                setBookings((prev) => prev.filter((b) => b.id !== id))
+                return { ok: false, message: "Cette réservation n'existe plus." }
+            }
+            if (!res.ok) throw new Error(`HTTP ${res.status}`)
+            setBookings((prev) => prev.filter((b) => b.id !== id))
+            return { ok: true }
+        } catch (err) {
+            console.error("Erreur lors de l'annulation :", err)
+            return { ok: false, message: "Impossible d'annuler la réservation. Réessayez." }
+        }
+    }, [])
+
     const upcomingCount = bookings.filter((b) => b.status === "upcoming").length
 
-    return { bookings, upcomingCount, pastCount: bookings.length - upcomingCount, isLoading, error, refresh }
+    return { bookings, upcomingCount, pastCount: bookings.length - upcomingCount, isLoading, error, refresh, cancelBooking }
 }

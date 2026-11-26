@@ -6,13 +6,40 @@ import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/compo
 import {Input} from "@/components/ui/input"
 import {Badge} from "@/components/ui/badge"
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table"
-import {Search, Calendar, Clock, User, AlertCircle} from "lucide-react"
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import {Search, Calendar, Clock, User, AlertCircle, CheckCircle, Loader2, XCircle} from "lucide-react"
 import {useAdminBookings} from "@/hooks/useAdminBookings"
+import type {AdminBooking} from "@/hooks/useAdminBookings"
 import {STATUS_BADGES, dateFormatter, shortDateFormatter, timeFormatter} from "@/lib/bookings"
 
 export default function BookingsPage() {
     const [searchTerm, setSearchTerm] = useState("")
-    const {bookings, upcomingCount, pastCount, isLoading, error, refresh} = useAdminBookings()
+    const {bookings, upcomingCount, pastCount, isLoading, error, refresh, cancelBooking} = useAdminBookings()
+    const [toCancel, setToCancel] = useState<AdminBooking | null>(null)
+    const [isCancelling, setIsCancelling] = useState(false)
+    const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
+
+    const confirmCancel = async () => {
+        if (!toCancel) return
+        setIsCancelling(true)
+        const result = await cancelBooking(toCancel.id)
+        setMessage(
+            result.ok
+                ? {type: "success", text: `Réservation #${toCancel.id} annulée. ${toCancel.clientName} a été prévenu(e) par e-mail.`}
+                : {type: "error", text: result.message},
+        )
+        setIsCancelling(false)
+        setToCancel(null)
+    }
 
     const needle = searchTerm.trim().toLowerCase()
     const filteredBookings = needle
@@ -67,6 +94,19 @@ export default function BookingsPage() {
                     <p className="text-gray-400 mt-2">Planifiez et gérez toutes les sessions de studio</p>
                 </div>
             </div>
+
+            {message && (
+                <div
+                    className={`p-4 rounded-lg border flex items-center ${
+                        message.type === "success"
+                            ? "bg-green-900/50 border-green-700 text-green-200"
+                            : "bg-red-900/50 border-red-700 text-red-200"
+                    }`}
+                >
+                    {message.type === "success" ? <CheckCircle className="h-5 w-5 mr-2"/> : <AlertCircle className="h-5 w-5 mr-2"/>}
+                    {message.text}
+                </div>
+            )}
 
             {/* Stats Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -132,12 +172,13 @@ export default function BookingsPage() {
                                     <TableHead className="text-gray-300">Durée</TableHead>
                                     <TableHead className="text-gray-300">Statut</TableHead>
                                     <TableHead className="text-gray-300">Réservé le</TableHead>
+                                    <TableHead className="text-gray-300">Actions</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {filteredBookings.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={7} className="text-center text-gray-400 py-6">
+                                        <TableCell colSpan={8} className="text-center text-gray-400 py-6">
                                             {bookings.length === 0 ? "Aucune réservation pour le moment." : "Aucune réservation ne correspond à la recherche."}
                                         </TableCell>
                                     </TableRow>
@@ -179,6 +220,19 @@ export default function BookingsPage() {
                                                     <Badge className={badge.className}>{badge.label}</Badge>
                                                 </TableCell>
                                                 <TableCell className="text-gray-300">{shortDateFormatter.format(booking.createdAt)}</TableCell>
+                                                <TableCell>
+                                                    {booking.status === "upcoming" && (
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline"
+                                                            onClick={() => setToCancel(booking)}
+                                                            className="border-red-600 text-red-400 hover:bg-red-900/50 hover:text-red-300 bg-transparent"
+                                                        >
+                                                            <XCircle className="mr-1 h-3 w-3"/>
+                                                            Annuler
+                                                        </Button>
+                                                    )}
+                                                </TableCell>
                                             </TableRow>
                                         )
                                     })
@@ -188,6 +242,46 @@ export default function BookingsPage() {
                     </div>
                 </CardContent>
             </Card>
+
+            {/* Confirmation d'annulation */}
+            <AlertDialog open={toCancel !== null} onOpenChange={(open) => !open && !isCancelling && setToCancel(null)}>
+                <AlertDialogContent className="bg-gray-900 border-gray-700 text-white">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Annuler la réservation #{toCancel?.id} ?</AlertDialogTitle>
+                        <AlertDialogDescription className="text-gray-400">
+                            {toCancel && (
+                                <>
+                                    {toCancel.serviceLabel} pour {toCancel.clientName}, le{" "}
+                                    {dateFormatter.format(toCancel.startAt)} de {timeFormatter.format(toCancel.startAt)} à{" "}
+                                    {timeFormatter.format(toCancel.endAt)}.
+                                    <br/>
+                                    La réservation sera supprimée, le créneau libéré et le client prévenu par e-mail.
+                                    Cette action est irréversible.
+                                </>
+                            )}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel
+                            disabled={isCancelling}
+                            className="border-gray-600 text-gray-300 hover:bg-gray-800 bg-transparent"
+                        >
+                            Retour
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                            disabled={isCancelling}
+                            onClick={(e) => {
+                                e.preventDefault() // garder la fenêtre ouverte pendant l'appel
+                                void confirmCancel()
+                            }}
+                            className="bg-red-600 text-white hover:bg-red-700"
+                        >
+                            {isCancelling && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                            Annuler la réservation
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 }
