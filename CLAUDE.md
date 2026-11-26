@@ -38,11 +38,11 @@ make help         # toutes les commandes
 
 ## État du projet (à connaître avant toute tâche)
 
-- **Migration MVC → Hexagonal/DDD en cours, côté back uniquement.** Le contexte `Booking` a un Domain et une Application, mais aucune Infrastructure, et ni l'agrégat ni le handler ne sont branchés : l'API passe toujours par l'ancien `App\Service\BookingService`. L'enum `ServiceType` et l'exception `SlotAlreadyTakenException` sont déjà utilisés par le legacy.
+- **Back en architecture hexagonale/DDD** (branche `refactor/ddd-hexagonal`) : contextes `Booking` et `User` (+ `Shared`), chacun en Domain / Application / Infrastructure ; plus de code MVC dans `src/`. Contrat HTTP inchangé pour le front. Voir `cmp_records_back/CLAUDE.md`. Migration `Version20261126120000` (ajout de `booking.uuid`, additive) à jouer en dev.
 - **Sécurité** (branche `fix/security-auth`) : JWT vérifié par le firewall, `ROLE_ADMIN` sur `/admin`, JWT exigé sur `/api` sauf login, inscription, `GET /api/booking/services` et `GET /api/booking/slots`, droits propriétaire/admin sur `User` et `Booking`. Reste à faire (voir l'audit) : rate limiting, verrou contre deux réservations simultanées du même créneau, nouveau JWT après changement d'e-mail (le token porte l'e-mail), secrets à sortir de `.env`, token de reset à hasher, JWT hors `localStorage`, mise à jour Next.js/React et Symfony.
-- **Chevauchement** : contrôlé dans le legacy (`BookingRepository::hasOverlap`, 409) et dans `CreateBookingHandler` (`isSlotTaken`, non branché).
+- **Chevauchement** : contrôlé par `CreateBookingHandler` (`BookingRepositoryInterface::isSlotTaken`, 409), sans verrou contre deux requêtes simultanées.
 - Front : `/api/contact` appelé mais inexistant côté back ; pages admin `payments`, `messages`, `charts` sur données simulées.
-- Tests : tests fonctionnels d'authentification et de droits dans `tests/Functionnal/` ; aucun test unitaire du domaine.
+- Tests : tests fonctionnels d'authentification, de droits et des parcours User/Booking dans `tests/Functionnal/` ; tests unitaires du domaine dans `tests/Unit/`.
 
 ## Conventions générales
 
