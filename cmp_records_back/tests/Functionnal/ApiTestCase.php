@@ -6,14 +6,18 @@ use App\Booking\Domain\Entity\Booking;
 use App\Booking\Domain\Enum\ServiceType;
 use App\Booking\Domain\Repository\BookingRepositoryInterface;
 use App\Booking\Domain\ValueObject\TimeSlot;
-use App\Entity\User;
-use App\Shared\Domain\ValueObject\UserId;
+use App\User\Application\Port\PasswordHasherInterface;
+use App\User\Domain\Entity\User;
+use App\User\Domain\Repository\UserRepositoryInterface;
+use App\User\Domain\ValueObject\Email;
+use App\User\Domain\ValueObject\PersonName;
+use App\User\Domain\ValueObject\PhoneNumber;
+use App\User\Infrastructure\Security\SecurityUser;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
-use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 /**
  * Base des tests fonctionnels : schéma recréé à chaque test, helpers pour créer
@@ -42,18 +46,19 @@ abstract class ApiTestCase extends WebTestCase
 
     protected function createUser(string $email, array $roles = ['ROLE_CUSTOMER']): User
     {
-        $hasher = static::getContainer()->get(UserPasswordHasherInterface::class);
+        $hasher = static::getContainer()->get(PasswordHasherInterface::class);
 
-        $user = (new User())
-            ->setEmail($email)
-            ->setFirstName('Test')
-            ->setLastName('User')
-            ->setCellPhone('0600000000')
-            ->setRoles($roles);
-        $user->setPassword($hasher->hashPassword($user, self::PASSWORD));
+        $user = User::register(
+            PersonName::create('Test', 'User'),
+            Email::fromString($email),
+            PhoneNumber::fromString('0600000000'),
+            $hasher->hash(self::PASSWORD),
+        );
+        if (\in_array(User::ROLE_ADMIN, $roles, true)) {
+            $user->promoteToAdmin();
+        }
 
-        $this->em->persist($user);
-        $this->em->flush();
+        static::getContainer()->get(UserRepositoryInterface::class)->save($user);
 
         return $user;
     }
@@ -66,7 +71,7 @@ abstract class ApiTestCase extends WebTestCase
     protected function createBooking(User $user, string $start, string $end): Booking
     {
         $booking = Booking::create(
-            UserId::fromInt($user->getId()),
+            $user->getId(),
             TimeSlot::create(new \DateTimeImmutable($start), new \DateTimeImmutable($end)),
             ServiceType::RECORDING,
         );
@@ -78,7 +83,7 @@ abstract class ApiTestCase extends WebTestCase
 
     protected function tokenFor(User $user): string
     {
-        return static::getContainer()->get(JWTTokenManagerInterface::class)->create($user);
+        return static::getContainer()->get(JWTTokenManagerInterface::class)->create(SecurityUser::fromUser($user));
     }
 
     /**

@@ -4,7 +4,7 @@ namespace App\Booking\Infrastructure\Notification;
 
 use App\Booking\Application\Port\BookingNotifierInterface;
 use App\Booking\Domain\Entity\Booking;
-use App\Repository\UserRepository;
+use App\User\Domain\Repository\UserRepositoryInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Mailer\MailerInterface;
@@ -13,15 +13,14 @@ use Twig\Environment;
 
 /**
  * E-mail de confirmation de réservation (templates/emails/booking_confirmation.html.twig).
- *
- * TODO(DDD) : lire le client via le contexte User une fois migré, au lieu du UserRepository legacy.
+ * Le client est lu dans le contexte User (adaptateur d'Infrastructure : le domaine Booking n'en dépend pas).
  */
 final class MailerBookingNotifier implements BookingNotifierInterface
 {
     public function __construct(
         private readonly MailerInterface $mailer,
         private readonly Environment $twig,
-        private readonly UserRepository $users,
+        private readonly UserRepositoryInterface $users,
         private readonly LoggerInterface $logger,
         #[Autowire('%app.email_from%')]
         private readonly string $emailFrom,
@@ -30,7 +29,7 @@ final class MailerBookingNotifier implements BookingNotifierInterface
     public function bookingConfirmed(Booking $booking): void
     {
         try {
-            $user = $this->users->find($booking->getUserId()->toInt());
+            $user = $this->users->findById($booking->getUserId());
             if (null === $user) {
                 return;
             }
@@ -49,7 +48,7 @@ final class MailerBookingNotifier implements BookingNotifierInterface
 
             $this->mailer->send((new Email())
                 ->from($this->emailFrom)
-                ->to((string) $user->getEmail())
+                ->to($user->getEmail())
                 ->subject('Confirmation de votre réservation - Studio d\'enregistrement')
                 ->html($html));
         } catch (\Throwable $e) {

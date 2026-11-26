@@ -74,7 +74,7 @@ final class AccessControlTest extends ApiTestCase
 
         $this->assertResponseStatusCodeSame(403);
         $this->em->clear();
-        $this->assertSame('victime@test.com', $this->em->find($victim::class, $victim->getId())->getEmail());
+        $this->assertSame('victime@test.com', $this->em->find($victim::class, $victim->getId()->toInt())->getEmail());
     }
 
     public function testCustomerCanEditOwnProfile(): void

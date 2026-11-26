@@ -2,11 +2,11 @@ api_platform:
     title: Hello API Platform
     version: 1.0.0
 
-    # Déclarer des chemins désactive la détection par défaut de src/Entity : on la garde explicitement
+    # Ressources API Platform de chaque contexte (DTO + State Provider/Processor, pas d'entité exposée)
     mapping:
         paths:
-            - '%kernel.project_dir%/src/Entity'
             - '%kernel.project_dir%/src/Booking/Infrastructure/ApiPlatform/Resource'
+            - '%kernel.project_dir%/src/User/Infrastructure/ApiPlatform/Resource'
 
     formats:
         jsonld:

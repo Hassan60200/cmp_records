@@ -20,18 +20,19 @@ doctrine:
             Doctrine\DBAL\Platforms\PostgreSQLPlatform: identity
         auto_mapping: true
         mappings:
-            App:
-                type: attribute
-                is_bundle: false
-                dir: '%kernel.project_dir%/src/Entity'
-                prefix: 'App\Entity'
-                alias: App
+            # Mapping XML des agrégats du domaine (le domaine ne porte aucun attribut Doctrine)
             Booking:
                 type: xml
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Booking/Infrastructure/Persistence/Doctrine/Mapping'
                 prefix: 'App\Booking\Domain'
                 alias: Booking
+            User:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/User/Infrastructure/Persistence/Doctrine/Mapping'
+                prefix: 'App\User\Domain'
+                alias: User
         controller_resolver:
             auto_mapping: false
 

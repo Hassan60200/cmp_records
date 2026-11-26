@@ -50,7 +50,7 @@ final class BookingApiTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(201);
         $this->em->clear();
         $booking = $this->em->find(Booking::class, $this->responseJson()['id']);
-        $this->assertSame($attacker->getId(), $booking->getUserId()->toInt());
+        $this->assertSame($attacker->getId()->toInt(), $booking->getUserId()->toInt());
     }
 
     public function testOverlappingSlotIsRefused(): void

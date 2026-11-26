@@ -10,10 +10,10 @@ use App\Booking\Application\Query\ListUserBookings\ListUserBookingsHandler;
 use App\Booking\Application\Query\ListUserBookings\ListUserBookingsQuery;
 use App\Booking\Application\ReadModel\BookingView;
 use App\Booking\Domain\Enum\ServiceType;
-use App\Booking\Infrastructure\Http\ServiceCatalog;
 use App\Booking\Domain\ValueObject\TimeSlot;
-use App\Entity\User;
+use App\Booking\Infrastructure\Http\ServiceCatalog;
 use App\Shared\Domain\ValueObject\UserId;
+use App\User\Infrastructure\Security\SecurityUser;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -129,7 +129,7 @@ final class BookingController extends AbstractController
     private function currentUserId(): UserId
     {
         $user = $this->getUser();
-        if (!$user instanceof User || null === $user->getId()) {
+        if (!$user instanceof SecurityUser) {
             throw $this->createAccessDeniedException();
         }
 
