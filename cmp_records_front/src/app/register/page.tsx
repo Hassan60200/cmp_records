@@ -1,6 +1,6 @@
 "use client"
 
-import { apiUrl } from "@/lib/api"
+import { apiUrl, readApiError } from "@/lib/api"
 import type React from "react"
 
 import Image from "next/image"
@@ -65,8 +65,7 @@ export default function RegisterPage() {
                     redirect("/login")
                 }, 2000)
             } else {
-                const data = await response.json()
-                setError(`Erreur : ${data.error || "Inscription échouée"}`)
+                setError(`Erreur : ${await readApiError(response, "Inscription échouée")}`)
             }
         } catch (err) {
             console.log(err)
