@@ -8,6 +8,7 @@ use App\User\Domain\Exception\InvalidUserDataException;
 use App\User\Domain\ValueObject\Email;
 use App\User\Domain\ValueObject\PersonName;
 use App\User\Domain\ValueObject\PhoneNumber;
+use App\User\Domain\ValueObject\ResetTokenHash;
 
 /**
  * Compte utilisateur (client ou admin).
@@ -32,7 +33,8 @@ class User
     private string $password;
     /** @var list<string> */
     private array $roles;
-    private ?string $resetToken = null;
+    /** Empreinte SHA-256 du jeton de réinitialisation (jamais le jeton en clair) */
+    private ?string $resetTokenHash = null;
     private ?\DateTimeImmutable $resetTokenExpireAt = null;
 
     /**
@@ -87,22 +89,24 @@ class User
     }
 
     /**
-     * Mot de passe oublié : le jeton est valable une heure.
+     * Mot de passe oublié : le jeton est valable une heure. Seule son empreinte est conservée,
+     * le jeton en clair est transmis au client par e-mail puis oublié.
      */
-    public function requestPasswordReset(string $token, \DateTimeImmutable $now): void
+    public function requestPasswordReset(string $plainToken, \DateTimeImmutable $now): void
     {
-        if ('' === $token) {
+        if ('' === $plainToken) {
             throw new InvalidUserDataException('The reset token must not be empty.');
         }
 
-        $this->resetToken = $token;
+        $this->resetTokenHash = ResetTokenHash::fromPlainToken($plainToken)->toString();
         $this->resetTokenExpireAt = $now->modify(self::PASSWORD_RESET_TTL);
     }
 
-    public function isResetTokenValid(string $token, \DateTimeImmutable $now): bool
+    public function isResetTokenValid(string $plainToken, \DateTimeImmutable $now): bool
     {
-        return null !== $this->resetToken
-            && hash_equals($this->resetToken, $token)
+        return null !== $this->resetTokenHash
+            && '' !== $plainToken
+            && ResetTokenHash::fromPlainToken($plainToken)->matches($this->resetTokenHash)
             && null !== $this->resetTokenExpireAt
             && $this->resetTokenExpireAt > $now;
     }
@@ -110,14 +114,14 @@ class User
     /**
      * @throws InvalidResetTokenException si le jeton ne correspond pas ou a expiré
      */
-    public function resetPassword(string $token, string $newPasswordHash, \DateTimeImmutable $now): void
+    public function resetPassword(string $plainToken, string $newPasswordHash, \DateTimeImmutable $now): void
     {
-        if (!$this->isResetTokenValid($token, $now)) {
+        if (!$this->isResetTokenValid($plainToken, $now)) {
             throw new InvalidResetTokenException();
         }
 
         $this->setPasswordHash($newPasswordHash);
-        $this->resetToken = null;
+        $this->resetTokenHash = null;
         $this->resetTokenExpireAt = null;
     }
 
@@ -131,7 +135,7 @@ class User
     public function getEmail(): string { return $this->email; }
     public function getCellPhone(): string { return $this->cellPhone; }
     public function getPasswordHash(): string { return $this->password; }
-    public function getResetToken(): ?string { return $this->resetToken; }
+    public function getResetTokenHash(): ?string { return $this->resetTokenHash; }
     public function getResetTokenExpireAt(): ?\DateTimeImmutable { return $this->resetTokenExpireAt; }
 
     /**

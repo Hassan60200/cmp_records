@@ -5,6 +5,7 @@ namespace App\User\Domain\Repository;
 use App\Shared\Domain\ValueObject\UserId;
 use App\User\Domain\Entity\User;
 use App\User\Domain\ValueObject\Email;
+use App\User\Domain\ValueObject\ResetTokenHash;
 
 interface UserRepositoryInterface
 {
@@ -16,7 +17,10 @@ interface UserRepositoryInterface
 
     public function findByEmail(Email $email): ?User;
 
-    public function findByResetToken(string $token): ?User;
+    /**
+     * Recherche par empreinte du jeton (le jeton en clair n'est jamais stocké).
+     */
+    public function findByResetTokenHash(ResetTokenHash $hash): ?User;
 
     /**
      * @return list<User>

@@ -78,8 +78,19 @@ final class UserTest extends TestCase
         $user->resetPassword('jeton', 'nouveau-hash', $now->modify('+10 minutes'));
 
         $this->assertSame('nouveau-hash', $user->getPasswordHash());
-        $this->assertNull($user->getResetToken());
+        $this->assertNull($user->getResetTokenHash());
         $this->assertFalse($user->isResetTokenValid('jeton', $now), 'jeton à usage unique');
+    }
+
+    public function testOnlyTheHashOfTheResetTokenIsKept(): void
+    {
+        $user = self::register();
+        $now = new \DateTimeImmutable('2030-01-01 10:00');
+        $user->requestPasswordReset('jeton', $now);
+
+        $this->assertSame(hash('sha256', 'jeton'), $user->getResetTokenHash());
+        $this->assertFalse($user->isResetTokenValid(hash('sha256', 'jeton'), $now), 'l\'empreinte ne sert pas de jeton');
+        $this->assertFalse($user->isResetTokenValid('', $now));
     }
 
     public function testExpiredResetTokenIsRefused(): void

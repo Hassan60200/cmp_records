@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-    Agrégat User sur la table `users` existante, colonnes et index inchangés (aucune migration nécessaire).
+    Agrégat User sur la table `users` existante. `reset_token_hash` (empreinte SHA-256 du jeton de réinitialisation)
+    remplace `reset_token` (jeton en clair) depuis Version20261126232149.
 -->
 <doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -8,6 +9,9 @@
                           https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
 
     <entity name="App\User\Domain\Entity\User" table="users">
+        <indexes>
+            <index name="IDX_USERS_RESET_TOKEN_HASH" columns="reset_token_hash"/>
+        </indexes>
         <unique-constraints>
             <unique-constraint name="UNIQ_1483A5E9E7927C74" columns="email"/>
         </unique-constraints>
@@ -22,7 +26,11 @@
         <field name="password" type="string" column="password" length="255"/>
         <field name="cellPhone" type="string" column="cell_phone" length="10"/>
         <field name="roles" type="json" column="roles"/>
-        <field name="resetToken" type="string" column="reset_token" length="255" nullable="true"/>
+        <field name="resetTokenHash" type="string" column="reset_token_hash" length="64" nullable="true">
+            <options>
+                <option name="fixed">true</option>
+            </options>
+        </field>
         <field name="resetTokenExpireAt" type="datetime_immutable" column="reset_token_expire_at" nullable="true"/>
     </entity>
 </doctrine-mapping>

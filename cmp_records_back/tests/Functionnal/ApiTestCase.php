@@ -42,6 +42,9 @@ abstract class ApiTestCase extends WebTestCase
         $schemaTool = new SchemaTool($this->em);
         $schemaTool->dropSchema($metadata);
         $schemaTool->createSchema($metadata);
+
+        // Compteurs de limitation de débit (config/packages/rate_limiter.yaml) remis à zéro : chaque test part de zéro
+        static::getContainer()->get('cache.rate_limiter')->clear();
     }
 
     protected function createUser(string $email, array $roles = ['ROLE_CUSTOMER']): User

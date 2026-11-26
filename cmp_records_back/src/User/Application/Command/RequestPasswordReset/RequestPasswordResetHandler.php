@@ -28,6 +28,7 @@ final class RequestPasswordResetHandler
             return;
         }
 
+        // 256 bits aléatoires ; seule l'empreinte est enregistrée, le jeton en clair ne part que dans l'e-mail
         $token = bin2hex(random_bytes(32));
         $user->requestPasswordReset($token, new \DateTimeImmutable());
         $this->users->save($user);

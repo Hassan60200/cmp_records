@@ -1,0 +1,47 @@
+# Limitation de débit des routes sensibles, appliquée par App\Shared\Infrastructure\Http\RateLimit\RateLimitSubscriber
+# (réponse 429 + en-tête Retry-After). Stockage : pool cache.rate_limiter (cache.app, système de fichiers).
+# En production multi-serveurs, utiliser un cache partagé (Redis) et configurer framework.trusted_proxies
+# derrière un reverse proxy, sinon toutes les requêtes semblent venir de la même IP.
+# lock_factory: null : pas de composant Lock ; deux requêtes strictement simultanées peuvent être comptées
+# une seule fois, ce qui reste acceptable pour ces limites.
+framework:
+    rate_limiter:
+        # Connexion, par couple e-mail + IP. Remis à zéro après une connexion réussie :
+        # seuls les échecs successifs bloquent (même logique que login_throttling).
+        login:
+            policy: sliding_window
+            limit: 5
+            interval: '5 minutes'
+            lock_factory: null
+        # Connexion, par IP, tous e-mails confondus (bourrage d'identifiants sur plusieurs comptes)
+        login_ip:
+            policy: sliding_window
+            limit: 30
+            interval: '15 minutes'
+            lock_factory: null
+        # Inscription, par IP
+        registration:
+            policy: sliding_window
+            limit: 5
+            interval: '1 hour'
+            lock_factory: null
+        # Mot de passe oublié, par IP
+        forgot_password_ip:
+            policy: sliding_window
+            limit: 5
+            interval: '15 minutes'
+            lock_factory: null
+        # Mot de passe oublié, par e-mail visé (évite d'inonder une boîte de liens de réinitialisation)
+        forgot_password_email:
+            policy: sliding_window
+            limit: 3
+            interval: '1 hour'
+            lock_factory: null
+        # Création de réservation, par utilisateur connecté
+        booking_create:
+            policy: sliding_window
+            limit: 20
+            interval: '1 hour'
+            lock_factory: null
+
+# En test, mêmes limites (le stockage est vidé avant chaque test par ApiTestCase), pour pouvoir tester le 429.
