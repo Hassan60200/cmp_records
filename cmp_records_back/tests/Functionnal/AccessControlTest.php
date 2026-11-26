@@ -122,10 +122,10 @@ final class AccessControlTest extends ApiTestCase
         $other = $this->createUser('autre@test.com');
         $booking = $this->createBooking($other, '+3 days 10:00', '+3 days 11:00');
 
-        $this->api('GET', '/api/bookings/'.$booking->getId(), $customer);
+        $this->api('GET', '/api/bookings/'.$booking->getNumber(), $customer);
         $this->assertResponseStatusCodeSame(403);
 
-        $this->api('DELETE', '/api/bookings/'.$booking->getId(), $customer);
+        $this->api('DELETE', '/api/bookings/'.$booking->getNumber(), $customer);
         $this->assertResponseStatusCodeSame(403);
     }
 
@@ -135,10 +135,10 @@ final class AccessControlTest extends ApiTestCase
         $admin = $this->createAdmin();
         $booking = $this->createBooking($customer, '+3 days 10:00', '+3 days 11:00');
 
-        $this->api('DELETE', '/api/bookings/'.$booking->getId(), $customer);
+        $this->api('DELETE', '/api/bookings/'.$booking->getNumber(), $customer);
         $this->assertResponseStatusCodeSame(403);
 
-        $this->api('DELETE', '/api/bookings/'.$booking->getId(), $admin);
+        $this->api('DELETE', '/api/bookings/'.$booking->getNumber(), $admin);
         $this->assertResponseStatusCodeSame(204);
     }
 
@@ -159,7 +159,7 @@ final class AccessControlTest extends ApiTestCase
         $customer = $this->createUser('client@test.com');
         $booking = $this->createBooking($customer, '+3 days 10:00', '+3 days 11:00');
 
-        $this->client->request('PATCH', '/api/bookings/'.$booking->getId(), [], [], [
+        $this->client->request('PATCH', '/api/bookings/'.$booking->getNumber(), [], [], [
             'CONTENT_TYPE' => 'application/merge-patch+json',
             'HTTP_AUTHORIZATION' => 'Bearer '.$this->tokenFor($customer),
         ], json_encode(['startAt' => '2030-01-01T10:00:00']));

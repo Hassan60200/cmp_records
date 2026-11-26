@@ -2,7 +2,7 @@
 
 namespace App\Tests\Functionnal;
 
-use App\Entity\Booking;
+use App\Booking\Domain\Entity\Booking;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -50,7 +50,7 @@ final class BookingApiTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(201);
         $this->em->clear();
         $booking = $this->em->find(Booking::class, $this->responseJson()['id']);
-        $this->assertSame($attacker->getId(), $booking->getUser()->getId());
+        $this->assertSame($attacker->getId(), $booking->getUserId()->toInt());
     }
 
     public function testOverlappingSlotIsRefused(): void

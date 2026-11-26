@@ -2,7 +2,6 @@
 
 namespace App\Service;
 
-use App\Entity\Booking;
 use App\Entity\User;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Mailer\MailerInterface;
@@ -16,25 +15,6 @@ class EmailNotificationManager
                                 private Environment              $twig,
     )
     {
-    }
-
-    public function successBooking(Booking $booking)
-    {
-
-        $user = $booking->getUser();
-        $htmlContent = $this->twig->render('emails/booking_confirmation.html.twig', [
-            'booking' => $booking,
-            'user' => $user,
-        ]);
-
-
-        $email = (new Email())
-            ->from($this->parameterBag->get('app.email_from'))
-            ->to($user->getEmail())
-            ->subject('Confirmation de votre réservation - Studio d\'enregistrement')
-            ->html($htmlContent);
-
-        $this->mailer->send($email);
     }
 
     public function forgotPassword(User $user, string $resetToken): void

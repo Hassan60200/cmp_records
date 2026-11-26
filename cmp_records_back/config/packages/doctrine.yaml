@@ -8,6 +8,8 @@ doctrine:
 
         profiling_collect_backtrace: '%kernel.debug%'
         use_savepoints: true
+        types:
+            user_id: App\Shared\Infrastructure\Persistence\Doctrine\Type\UserIdType
     orm:
         auto_generate_proxy_classes: true
         enable_lazy_ghost_objects: true
@@ -24,6 +26,12 @@ doctrine:
                 dir: '%kernel.project_dir%/src/Entity'
                 prefix: 'App\Entity'
                 alias: App
+            Booking:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Booking/Infrastructure/Persistence/Doctrine/Mapping'
+                prefix: 'App\Booking\Domain'
+                alias: Booking
         controller_resolver:
             auto_mapping: false
 

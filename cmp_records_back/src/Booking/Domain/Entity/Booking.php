@@ -14,8 +14,10 @@ use Symfony\Component\Uid\Uuid;
  * - $id : identité de l'agrégat (UUID v4).
  * - $number : numéro de réservation lisible (« réservation #42 »), attribué par la base à
  *   l'enregistrement. C'est lui que l'API expose sous la clé "id" pour rester compatible avec le front.
+ *
+ * Pas "final" : Doctrine (PHP < 8.4) génère un proxy par entité, ce qui est impossible sur une classe finale.
  */
-final class Booking
+class Booking
 {
     private ?int $number = null;
     private string $totalTime;

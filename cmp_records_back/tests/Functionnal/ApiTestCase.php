@@ -2,9 +2,12 @@
 
 namespace App\Tests\Functionnal;
 
+use App\Booking\Domain\Entity\Booking;
 use App\Booking\Domain\Enum\ServiceType;
-use App\Entity\Booking;
+use App\Booking\Domain\Repository\BookingRepositoryInterface;
+use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Entity\User;
+use App\Shared\Domain\ValueObject\UserId;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
@@ -62,16 +65,13 @@ abstract class ApiTestCase extends WebTestCase
 
     protected function createBooking(User $user, string $start, string $end): Booking
     {
-        $booking = (new Booking())
-            ->setStartAt(new \DateTimeImmutable($start))
-            ->setEndAt(new \DateTimeImmutable($end))
-            ->setUser($user)
-            ->setService(ServiceType::RECORDING)
-            ->setCreatedAt(new \DateTimeImmutable());
-        $booking->setTotalTime('0');
+        $booking = Booking::create(
+            UserId::fromInt($user->getId()),
+            TimeSlot::create(new \DateTimeImmutable($start), new \DateTimeImmutable($end)),
+            ServiceType::RECORDING,
+        );
 
-        $this->em->persist($booking);
-        $this->em->flush();
+        static::getContainer()->get(BookingRepositoryInterface::class)->save($booking);
 
         return $booking;
     }

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Agrégat Booking sur la table `booking` existante :
+    - `id` (INT auto-incrémenté) reste la clé primaire technique ; c'est le numéro de réservation ($number),
+      exposé par l'API sous la clé "id" (contrat du front inchangé) ;
+    - `uuid` est l'identité du domaine ($id, UUID v4).
+    La clé étrangère user_id -> users.id est ajoutée au schéma par BookingSchemaListener
+    (le domaine ne référence le client que par son UserId, sans association Doctrine).
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                          https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Booking\Domain\Entity\Booking" table="booking">
+        <indexes>
+            <index name="IDX_E00CEDDEA76ED395" columns="user_id"/>
+        </indexes>
+        <unique-constraints>
+            <unique-constraint name="UNIQ_E00CEDDED17F50A6" columns="uuid"/>
+        </unique-constraints>
+
+        <id name="number" type="integer" column="id">
+            <generator strategy="IDENTITY"/>
+        </id>
+
+        <field name="id" type="uuid" column="uuid"/>
+        <field name="userId" type="user_id" column="user_id"/>
+        <embedded name="slot" class="App\Booking\Domain\ValueObject\TimeSlot" use-column-prefix="false"/>
+        <field name="totalTime" type="string" column="total_time" length="255"/>
+        <field name="service" type="string" column="service" length="255" enum-type="App\Booking\Domain\Enum\ServiceType"/>
+        <field name="createdAt" type="datetime_immutable" column="created_at"/>
+        <field name="updatedAt" type="datetime_immutable" column="updated_at" nullable="true"/>
+    </entity>
+</doctrine-mapping>

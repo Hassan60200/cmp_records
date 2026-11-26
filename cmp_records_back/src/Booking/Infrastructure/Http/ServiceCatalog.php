@@ -1,8 +1,12 @@
 <?php
-namespace App\Service;
+
+namespace App\Booking\Infrastructure\Http;
 
 use App\Booking\Domain\Enum\ServiceType;
 
+/**
+ * Catalogue exposé au front : id numérique (1, 2, 3), nom, icône et description de chaque ServiceType.
+ */
 final class ServiceCatalog
 {
     public const SERVICES = [

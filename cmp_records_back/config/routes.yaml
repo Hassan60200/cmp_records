@@ -3,3 +3,9 @@ controllers:
         path: ../src/Controller/
         namespace: App\Controller
     type: attribute
+
+booking_controllers:
+    resource:
+        path: ../src/Booking/Infrastructure/Http/Controller/
+        namespace: App\Booking\Infrastructure\Http\Controller
+    type: attribute
