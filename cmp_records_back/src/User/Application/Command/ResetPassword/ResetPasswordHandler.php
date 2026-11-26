@@ -7,6 +7,7 @@ use App\User\Application\Port\UserNotifierInterface;
 use App\User\Domain\Exception\InvalidResetTokenException;
 use App\User\Domain\Exception\InvalidUserDataException;
 use App\User\Domain\Repository\UserRepositoryInterface;
+use App\User\Domain\ValueObject\ResetTokenHash;
 
 final class ResetPasswordHandler
 {
@@ -22,7 +23,7 @@ final class ResetPasswordHandler
      */
     public function __invoke(ResetPasswordCommand $command): void
     {
-        $user = '' === $command->token ? null : $this->users->findByResetToken($command->token);
+        $user = '' === $command->token ? null : $this->users->findByResetTokenHash(ResetTokenHash::fromPlainToken($command->token));
         if (null === $user) {
             throw new InvalidResetTokenException();
         }

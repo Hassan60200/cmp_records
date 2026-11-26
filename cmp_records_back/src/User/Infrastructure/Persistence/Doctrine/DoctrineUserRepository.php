@@ -6,6 +6,7 @@ use App\Shared\Domain\ValueObject\UserId;
 use App\User\Domain\Entity\User;
 use App\User\Domain\Repository\UserRepositoryInterface;
 use App\User\Domain\ValueObject\Email;
+use App\User\Domain\ValueObject\ResetTokenHash;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;
 
@@ -37,9 +38,9 @@ final class DoctrineUserRepository implements UserRepositoryInterface
         return $this->repository()->findOneBy(['email' => $email->toString()]);
     }
 
-    public function findByResetToken(string $token): ?User
+    public function findByResetTokenHash(ResetTokenHash $hash): ?User
     {
-        return $this->repository()->findOneBy(['resetToken' => $token]);
+        return $this->repository()->findOneBy(['resetTokenHash' => $hash->toString()]);
     }
 
     public function findAll(): array
