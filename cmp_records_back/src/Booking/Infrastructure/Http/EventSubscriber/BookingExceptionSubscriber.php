@@ -2,6 +2,7 @@
 
 namespace App\Booking\Infrastructure\Http\EventSubscriber;
 
+use App\Booking\Application\Exception\BookingSlotLockUnavailableException;
 use App\Booking\Domain\Exception\BookingNotFoundException;
 use App\Booking\Domain\Exception\CustomerNotFoundException;
 use App\Booking\Domain\Exception\InvalidBookingException;
@@ -31,6 +32,11 @@ final class BookingExceptionSubscriber implements EventSubscriberInterface
             $exception instanceof SlotAlreadyTakenException => new JsonResponse(['message' => 'Ce créneau est déjà réservé.'], Response::HTTP_CONFLICT),
             $exception instanceof InvalidBookingException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_BAD_REQUEST),
             $exception instanceof CustomerNotFoundException => new JsonResponse(['error' => $exception->getMessage()], Response::HTTP_NOT_FOUND),
+            $exception instanceof BookingSlotLockUnavailableException => new JsonResponse(
+                ['message' => 'Trop de réservations en cours, veuillez réessayer dans quelques secondes.'],
+                Response::HTTP_SERVICE_UNAVAILABLE,
+                ['Retry-After' => '2'],
+            ),
             $exception instanceof BookingNotFoundException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_NOT_FOUND),
             default => null,
         };
