@@ -1,0 +1,18 @@
+<?php
+
+namespace App\Booking\Application\Query\ListBusySlots;
+
+final class ListBusySlotsQuery
+{
+    /**
+     * @throws \InvalidArgumentException si la période est vide, inversée ou dépasse un an
+     */
+    public function __construct(
+        public readonly \DateTimeImmutable $from,
+        public readonly \DateTimeImmutable $to,
+    ) {
+        if ($to <= $from || $from->diff($to)->days > 366) {
+            throw new \InvalidArgumentException('Invalid range: "to" must be after "from", max 1 year.');
+        }
+    }
+}

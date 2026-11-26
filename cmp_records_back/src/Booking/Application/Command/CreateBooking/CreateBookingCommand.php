@@ -3,12 +3,12 @@
 namespace App\Booking\Application\Command\CreateBooking;
 
 use App\Booking\Domain\Enum\ServiceType;
-use Symfony\Component\Uid\Uuid;
+use App\Shared\Domain\ValueObject\UserId;
 
 final class CreateBookingCommand
 {
     public function __construct(
-        public readonly Uuid $userId,
+        public readonly UserId $userId,
         public readonly \DateTimeImmutable $startAt,
         public readonly \DateTimeImmutable $endAt,
         public readonly ServiceType $service,

@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Booking\Application\ReadModel;
+
+use App\Booking\Domain\ValueObject\TimeSlot;
+use App\Shared\Domain\ValueObject\UserId;
+
+/**
+ * Côté lecture du contexte Booking : requêtes d'affichage, sans charger l'agrégat.
+ */
+interface BookingReadModelInterface
+{
+    public function findByNumber(int $number): ?BookingView;
+
+    /**
+     * @return list<BookingView>
+     */
+    public function findByCustomer(UserId $userId): array;
+
+    /**
+     * Toutes les réservations, avec le client renseigné (vue admin).
+     *
+     * @return list<BookingView>
+     */
+    public function findAllWithCustomer(): array;
+
+    /**
+     * Créneaux occupés qui chevauchent [from, to[, triés par début.
+     *
+     * @return list<TimeSlot>
+     */
+    public function findBusySlots(\DateTimeImmutable $from, \DateTimeImmutable $to): array;
+
+    public function customerExists(UserId $userId): bool;
+}
