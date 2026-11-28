@@ -3,7 +3,7 @@ import type { Metadata } from "next"
 import "./globals.css"
 import {DynamicNavbar} from "@/app/components/navbar/page";
 import Footer from "@/app/components/footer/page";
-import AlertPage from "@/app/components/alert/page";
+// import AlertPage from "@/app/components/alert/page";
 import { AuthProvider } from "@/hooks/useAuth";
 
 export const metadata: Metadata = {
@@ -25,7 +25,7 @@ export default function RootLayout({
         >
         <AuthProvider>
             <DynamicNavbar />
-            <AlertPage />
+            {/*<AlertPage />*/}
             {children}
             <Footer />
         </AuthProvider>
