@@ -1,0 +1,61 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Property App\\Booking\\Domain\\Entity\\Booking\:\:\$number \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Booking/Domain/Entity/Booking.php
+
+		-
+			message: '#^Property App\\Booking\\Domain\\Entity\\Booking\:\:\$updatedAt \(DateTimeImmutable\|null\) is never assigned DateTimeImmutable so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Booking/Domain/Entity/Booking.php
+
+		-
+			message: '#^Call to function assert\(\) with true will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Booking/Infrastructure/ApiPlatform/State/DeleteBookingProcessor.php
+
+		-
+			message: '#^Instanceof between App\\Booking\\Infrastructure\\ApiPlatform\\Resource\\BookingResource and App\\Booking\\Infrastructure\\ApiPlatform\\Resource\\BookingResource will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: src/Booking/Infrastructure/ApiPlatform/State/DeleteBookingProcessor.php
+
+		-
+			message: '#^Offset ''id'' on array\{id\: 1, name\: ''Enregistrement'', icon\: ''Mic'', description\: ''Session d…''\}\|array\{id\: 2, name\: ''Mixage & Mastering'', icon\: ''Headphones'', description\: ''Mixage et mastering…''\}\|array\{id\: 3, name\: ''Production'', icon\: ''Music'', description\: ''Création d…''\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Booking/Infrastructure/Http/ServiceCatalog.php
+
+		-
+			message: '#^Offset ''name'' on array\{id\: 1, name\: ''Enregistrement'', icon\: ''Mic'', description\: ''Session d…''\}\|array\{id\: 2, name\: ''Mixage & Mastering'', icon\: ''Headphones'', description\: ''Mixage et mastering…''\}\|array\{id\: 3, name\: ''Production'', icon\: ''Music'', description\: ''Création d…''\} in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.offset
+			count: 1
+			path: src/Booking/Infrastructure/Http/ServiceCatalog.php
+
+		-
+			message: '#^Property App\\User\\Domain\\Entity\\User\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/User/Domain/Entity/User.php
+
+		-
+			message: '#^Call to function assert\(\) with true will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/User/Infrastructure/ApiPlatform/State/DeleteUserProcessor.php
+
+		-
+			message: '#^Instanceof between App\\User\\Infrastructure\\ApiPlatform\\Resource\\UserResource and App\\User\\Infrastructure\\ApiPlatform\\Resource\\UserResource will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: src/User/Infrastructure/ApiPlatform/State/DeleteUserProcessor.php
+
+		-
+			message: '#^Call to function method_exists\(\) with ''Symfony\\\\Component\\\\Dotenv\\\\Dotenv'' and ''bootEnv'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: tests/bootstrap.php

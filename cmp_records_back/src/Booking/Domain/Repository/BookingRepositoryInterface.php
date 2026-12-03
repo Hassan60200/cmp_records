@@ -1,15 +1,28 @@
 <?php
+
 namespace App\Booking\Domain\Repository;
 
 use App\Booking\Domain\Entity\Booking;
 use App\Booking\Domain\ValueObject\TimeSlot;
+use App\Shared\Domain\ValueObject\UserId;
 use Symfony\Component\Uid\Uuid;
 
 interface BookingRepositoryInterface
 {
     public function save(Booking $booking): void;
+
     public function findById(Uuid $id): ?Booking;
-    public function delete(Uuid $id): void;
-    public function findByUser(Uuid $userId): array;
+
+    public function remove(Booking $booking): void;
+
+    /**
+     * @return list<Booking>
+     */
+    public function findByUser(UserId $userId): array;
+
+    /**
+     * Vrai si le créneau chevauche une réservation existante
+     * (deux créneaux se chevauchent si a.start < b.end ET b.start < a.end ; des créneaux bout à bout ne se chevauchent pas).
+     */
     public function isSlotTaken(TimeSlot $slot): bool;
 }

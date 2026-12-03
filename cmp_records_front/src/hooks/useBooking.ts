@@ -1,7 +1,9 @@
 "use client"
 
+import { apiFetch, apiUrl } from "@/lib/api"
 import { useState, useEffect, useMemo } from "react"
 import { useAuth } from "@/hooks/useAuth"
+import type { DateSelectArg } from "@fullcalendar/core"
 
 // Types
 export interface Service {
@@ -71,7 +73,7 @@ const formatForApi = (dateISO: string, time: HHmm) =>
     `${dateISO}T${time}:00` // string envoyée à l’API (sans Z, sans offset)
 
 export function useBooking() {
-    const { user, token } = useAuth()
+    const { user } = useAuth()
 
     // États principaux
     const [services, setServices] = useState<Service[]>([])
@@ -96,7 +98,7 @@ export function useBooking() {
     const getServices = async () => {
         try {
             setIsLoadingServices(true)
-            const response = await fetch("https://localhost:8000/api/booking/services", {
+            const response = await fetch(apiUrl("/api/booking/services"), {
                 method: "GET",
                 headers: { "Content-Type": "application/json" },
             })
@@ -111,31 +113,25 @@ export function useBooking() {
         }
     }
 
-    // Récupérer les réservations existantes
+    // Récupérer les créneaux déjà pris (aucune donnée client : seulement début et fin)
     const getBookings = async () => {
         try {
-            const response = await fetch("https://localhost:8000/api/bookings", {
-                method: "GET",
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(token && { Authorization: `Bearer ${token}` }),
-                },
-            })
+            // Route publique : pas de token (un token expiré ferait répondre 401 même ici)
+            const response = await apiFetch("/api/booking/slots", { auth: false })
             if (!response.ok) return
-            const data = await response.json()
-            const events: CalendarEvent[] =
-                data["hydra:member"]?.map((booking) => ({
-                    id: booking.id,
-                    title: `${booking.service} - ${booking.user?.firstName || "Client"}`,
-                    start: booking.startAt, // peu importe ISO ou pas, on parse en Date côté client
-                    end: booking.endAt,
-                    backgroundColor: "#ef4444",
-                    borderColor: "#dc2626",
-                    textColor: "#ffffff",
-                })) || []
+            const slots: { startAt: string; endAt: string }[] = await response.json()
+            const events: CalendarEvent[] = slots.map((slot) => ({
+                id: `${slot.startAt}-${slot.endAt}`,
+                title: "Réservé",
+                start: slot.startAt,
+                end: slot.endAt,
+                backgroundColor: "#ef4444",
+                borderColor: "#dc2626",
+                textColor: "#ffffff",
+            }))
             setCalendarEvents(events)
         } catch (err) {
-            console.error("Erreur bookings:", err)
+            console.error("Erreur créneaux:", err)
         }
     }
 
@@ -159,7 +155,7 @@ export function useBooking() {
     }
 
     // Date (via calendrier ou input)
-    const handleDateSelect = (selectInfo) => {
+    const handleDateSelect = (selectInfo: DateSelectArg) => {
         const date = selectInfo.startStr.split("T")[0]
         setSelectedDate(date)
     }
@@ -273,22 +269,15 @@ export function useBooking() {
 
             const startAt = formatForApi(selectedDate, selectedStartTime) // "YYYY-MM-DDTHH:mm:00"
             const endAt = formatForApi(selectedDate, endHH)
+            // Le client de la réservation est déduit du JWT côté back : pas de champ "user"
             const bookingData = {
                 startAt,
                 endAt,
-                totalTime: String(totalHours), // <-- en HEURES (décimal)
-                // totalTime: minutesToHoursLabel(selectedDuration ? durationToMinutes(selectedDuration) : diffMin), // <-- si tu préfères "1h30"
-                createdAt: new Date().toISOString().replace("T", " ").substring(0, 19),
-                user: `/api/users/${user!.id}`,
+                totalTime: String(totalHours),
                 service: selectedServiceId,
             }
-            console.log(bookingData)
-            const response = await fetch("https://localhost:8000/api/bookings", {
+            const response = await apiFetch("/api/bookings", {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`,
-                },
                 body: JSON.stringify(bookingData),
             })
 

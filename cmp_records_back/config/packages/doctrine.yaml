@@ -8,6 +8,8 @@ doctrine:
 
         profiling_collect_backtrace: '%kernel.debug%'
         use_savepoints: true
+        types:
+            user_id: App\Shared\Infrastructure\Persistence\Doctrine\Type\UserIdType
     orm:
         auto_generate_proxy_classes: true
         enable_lazy_ghost_objects: true
@@ -18,12 +20,19 @@ doctrine:
             Doctrine\DBAL\Platforms\PostgreSQLPlatform: identity
         auto_mapping: true
         mappings:
-            App:
-                type: attribute
+            # Mapping XML des agrégats du domaine (le domaine ne porte aucun attribut Doctrine)
+            Booking:
+                type: xml
                 is_bundle: false
-                dir: '%kernel.project_dir%/src/Entity'
-                prefix: 'App\Entity'
-                alias: App
+                dir: '%kernel.project_dir%/src/Booking/Infrastructure/Persistence/Doctrine/Mapping'
+                prefix: 'App\Booking\Domain'
+                alias: Booking
+            User:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/User/Infrastructure/Persistence/Doctrine/Mapping'
+                prefix: 'App\User\Domain'
+                alias: User
         controller_resolver:
             auto_mapping: false
 

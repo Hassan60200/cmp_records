@@ -1,6 +1,5 @@
 <?php
 
-// src/Booking/Domain/ValueObject/TimeSlot.php
 namespace App\Booking\Domain\ValueObject;
 
 use App\Booking\Domain\Exception\InvalidBookingException;
@@ -17,15 +16,23 @@ final class TimeSlot
         \DateTimeImmutable $endAt,
     ): self {
         if ($endAt <= $startAt) {
-            throw new InvalidBookingException('End time must be after start time.');
+            throw new InvalidBookingException('"endAt" must be after "startAt".');
         }
 
         return new self($startAt, $endAt);
     }
 
-    public function isPast(): bool
+    public function isPast(?\DateTimeImmutable $now = null): bool
     {
-        return $this->startAt < new \DateTimeImmutable();
+        return $this->startAt < ($now ?? new \DateTimeImmutable());
+    }
+
+    /**
+     * Les créneaux bout à bout (fin de l'un = début de l'autre) ne se chevauchent pas.
+     */
+    public function overlaps(self $other): bool
+    {
+        return $this->startAt < $other->endAt && $other->startAt < $this->endAt;
     }
 
     public function totalTime(): string

@@ -1,6 +1,6 @@
 "use client"
 
-import {useState, useEffect, useMemo} from "react"
+import {useState} from "react"
 import Link from "next/link"
 import {Button} from "@/components/ui/button"
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card"
@@ -25,17 +25,29 @@ import {
     Phone,
 } from "lucide-react"
 import {useAuth} from "@/hooks/useAuth"
+import type {ProfileUpdate} from "@/hooks/useAuth"
+import {useUserBookings} from "@/hooks/useUserBookings"
+import type {UserBooking} from "@/hooks/useUserBookings"
+import {STATUS_BADGES, dateFormatter, shortDateFormatter, timeFormatter} from "@/lib/bookings"
 
-// Types
-interface Booking {
-    id: number;
-    service: string;
-    startAt: string; // "YYYY-MM-DD HH:mm:ss"
-    endAt: string;
-    totalTime: string;
-    price: string;
-    status: string;
-    createdAt: string;
+const getServiceIcon = (service: UserBooking["service"]) => {
+    switch (service) {
+        case "RECORDING":
+            return <Mic className="h-4 w-4"/>
+        case "MIXING":
+            return <Headphones className="h-4 w-4"/>
+        default:
+            return <Music className="h-4 w-4"/>
+    }
+}
+
+type EditForm = ProfileUpdate
+type FieldErrors = Partial<Record<keyof EditForm, string>>
+
+// Message d'erreur affiché sous un champ
+function FieldError({message}: { message?: string }) {
+    if (!message) return null
+    return <p className="text-xs text-red-400">{message}</p>
 }
 
 export default function ProfilePage() {
@@ -44,54 +56,47 @@ export default function ProfilePage() {
         isLoading: authLoading,
         getDisplayName,
         getRoleDisplayName,
+        updateProfile,
     } = useAuth()
-    const [bookings, setBookings] = useState<Booking[]>([])
+    const {bookings, upcomingCount, isLoading: bookingsLoading, error: bookingsError} = useUserBookings(user?.id)
     const [isEditing, setIsEditing] = useState(false)
-    const [isLoading, setIsLoading] = useState(false)
+    const [isSaving, setIsSaving] = useState(false)
     const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
+    const [editForm, setEditForm] = useState<EditForm>({firstName: "", lastName: "", cellPhone: ""})
+    const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
 
-    const fetchBookings = async () => {
-        setIsLoading(true)
-        try {
-            const res = await fetch(`https://localhost:8000/api/bookings/user/${user.id}`)
-            const data = await res.json()
-            setBookings(data)
-        } catch (error) {
-            console.error("Erreur de chargement des réservations :", error)
-        }
-    }
-
+    // Le formulaire part des valeurs actuelles du profil à chaque ouverture
     const clickEditProfile = () => {
+        setEditForm({
+            firstName: user?.firstName ?? "",
+            lastName: user?.lastName ?? "",
+            cellPhone: user?.cellPhone ?? "",
+        })
+        setFieldErrors({})
+        setMessage(null)
         setIsEditing(true)
     }
 
-    useEffect(() => {
-        if (user) {
-            fetchBookings()
-        }
-    }, [user])
-
-    const getServiceIcon = (service: string) => {
-        switch (service) {
-            case "Enregistrement":
-                return <Mic className="h-4 w-4"/>
-            case "Mixage & Mastering":
-                return <Headphones className="h-4 w-4"/>
-            case "Production":
-                return <Music className="h-4 w-4"/>
-            default:
-                return <Music className="h-4 w-4"/>
-        }
+    const cancelEditProfile = () => {
+        setFieldErrors({})
+        setIsEditing(false)
     }
 
-    const getStatusBadge = (status: string) => {
-        const variants = {
-            Confirmé: "bg-green-900/50 text-green-300 border-green-700",
-            "En attente": "bg-yellow-900/50 text-yellow-300 border-yellow-700",
-            Terminé: "bg-blue-900/50 text-blue-300 border-blue-700",
-            Annulé: "bg-red-900/50 text-red-300 border-red-700",
+    const handleSaveProfile = async () => {
+        setIsSaving(true)
+        setMessage(null)
+        setFieldErrors({})
+
+        const result = await updateProfile(editForm)
+
+        if (result.ok) {
+            setIsEditing(false)
+            setMessage({type: "success", text: "Profil mis à jour."})
+        } else {
+            setFieldErrors(result.errors)
+            setMessage({type: "error", text: result.message})
         }
-        return variants[status as keyof typeof variants] || variants.Confirmé
+        setIsSaving(false)
     }
 
     if (authLoading || !user) {
@@ -186,11 +191,11 @@ export default function ProfilePage() {
                                     ) : (
                                         <div className="flex space-x-2">
                                             <Button
-                                                // onClick={handleSaveProfile}
-                                                disabled={isLoading}
+                                                onClick={handleSaveProfile}
+                                                disabled={isSaving}
                                                 className="bg-green-600 text-white hover:bg-green-700"
                                             >
-                                                {isLoading ? (
+                                                {isSaving ? (
                                                     <Loader2 className="mr-2 h-4 w-4 animate-spin"/>
                                                 ) : (
                                                     <Save className="mr-2 h-4 w-4"/>
@@ -198,9 +203,8 @@ export default function ProfilePage() {
                                                 Sauvegarder
                                             </Button>
                                             <Button
-                                                onClick={() => {
-                                                    setIsEditing(false)
-                                                }}
+                                                onClick={cancelEditProfile}
+                                                disabled={isSaving}
                                                 variant="outline"
                                                 className="border-gray-600 text-gray-300 hover:bg-gray-800 bg-transparent"
                                             >
@@ -225,6 +229,7 @@ export default function ProfilePage() {
                                             className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400 disabled:opacity-50"
                                             placeholder="Votre prénom"
                                         />
+                                        <FieldError message={fieldErrors.firstName}/>
                                     </div>
 
                                     <div className="space-y-2">
@@ -239,6 +244,7 @@ export default function ProfilePage() {
                                             className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400 disabled:opacity-50"
                                             placeholder="Votre nom"
                                         />
+                                        <FieldError message={fieldErrors.lastName}/>
                                     </div>
                                 </div>
 
@@ -270,11 +276,14 @@ export default function ProfilePage() {
                                             onChange={(e) => setEditForm({...editForm, cellPhone: e.target.value})}
                                             disabled={!isEditing}
                                             className="bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400 disabled:opacity-50 pl-10"
-                                            placeholder="Ex: 0612345678"
-                                            maxLength={10}
+                                            placeholder="Ex: 06 12 34 56 78"
+                                            maxLength={20}
                                         />
                                     </div>
-                                    <p className="text-xs text-gray-500">Format: 10 chiffres maximum</p>
+                                    <FieldError message={fieldErrors.cellPhone}/>
+                                    <p className="text-xs text-gray-500">
+                                        10 chiffres commençant par 0 (espaces, points, tirets et +33 acceptés)
+                                    </p>
                                 </div>
 
                                 {/* Statistiques */}
@@ -282,6 +291,10 @@ export default function ProfilePage() {
                                     <div className="text-center">
                                         <div className="text-2xl font-bold text-yellow-400">{bookings.length}</div>
                                         <div className="text-sm text-gray-400">Réservations</div>
+                                    </div>
+                                    <div className="text-center">
+                                        <div className="text-2xl font-bold text-yellow-400">{upcomingCount}</div>
+                                        <div className="text-sm text-gray-400">À venir</div>
                                     </div>
                                     <div className="text-center">
                                         <div className="text-2xl font-bold text-yellow-400">#{user.id}</div>
@@ -309,54 +322,65 @@ export default function ProfilePage() {
                                                 <TableHead className="text-gray-300">Service</TableHead>
                                                 <TableHead className="text-gray-300">Date & Heure</TableHead>
                                                 <TableHead className="text-gray-300">Durée</TableHead>
-                                                <TableHead className="text-gray-300">Prix</TableHead>
                                                 <TableHead className="text-gray-300">Statut</TableHead>
                                                 <TableHead className="text-gray-300">Réservé le</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {bookings.length === 0 ? (
+                                            {bookingsLoading ? (
                                                 <TableRow>
-                                                    <TableCell colSpan={6} className="text-center text-gray-400 py-6">
+                                                    <TableCell colSpan={5} className="text-center text-gray-400 py-6">
+                                                        <Loader2 className="inline mr-2 h-4 w-4 animate-spin"/>
+                                                        Chargement de vos réservations…
+                                                    </TableCell>
+                                                </TableRow>
+                                            ) : bookingsError ? (
+                                                <TableRow>
+                                                    <TableCell colSpan={5} className="text-center text-red-400 py-6">
+                                                        {bookingsError}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ) : bookings.length === 0 ? (
+                                                <TableRow>
+                                                    <TableCell colSpan={5} className="text-center text-gray-400 py-6">
                                                         Aucune réservation pour le moment.
                                                     </TableCell>
                                                 </TableRow>
                                             ) : (
                                                 bookings.map((booking) => {
-                                                    const [date, time] = booking.startAt.split(" ")
+                                                    const badge = STATUS_BADGES[booking.status]
 
                                                     return (
                                                         <TableRow key={booking.id}
                                                                   className="border-gray-700 hover:bg-gray-800/50">
                                                             <TableCell>
-                                                                <div className="flex items-center space-x-2">
+                                                                <div className="flex items-center space-x-2 text-yellow-400">
                                                                     {getServiceIcon(booking.service)}
                                                                     <span
-                                                                        className="text-white font-medium">{booking.service}</span>
+                                                                        className="text-white font-medium">{booking.serviceLabel}</span>
                                                                 </div>
                                                             </TableCell>
                                                             <TableCell>
                                                                 <div className="space-y-1">
                                                                     <div className="flex items-center text-gray-300">
                                                                         <Calendar className="mr-2 h-3 w-3"/>
-                                                                        <span className="text-sm">{date}</span>
+                                                                        <span className="text-sm capitalize">{dateFormatter.format(booking.startAt)}</span>
                                                                     </div>
                                                                     <div className="flex items-center text-gray-300">
                                                                         <Clock className="mr-2 h-3 w-3"/>
-                                                                        <span className="text-sm">{time}</span>
+                                                                        <span className="text-sm">
+                                                                            {timeFormatter.format(booking.startAt)} – {timeFormatter.format(booking.endAt)}
+                                                                        </span>
                                                                     </div>
                                                                 </div>
                                                             </TableCell>
                                                             <TableCell
-                                                                className="text-gray-300">{booking.totalTime}</TableCell>
-                                                            <TableCell
-                                                                className="text-yellow-400 font-semibold">{booking.price} €</TableCell>
+                                                                className="text-gray-300">{booking.duration}</TableCell>
                                                             <TableCell>
-                                                                <Badge
-                                                                    className={getStatusBadge(booking.status)}>{booking.status}</Badge>
+                                                                <Badge className={badge.className}>{badge.label}</Badge>
                                                             </TableCell>
                                                             <TableCell
-                                                                className="text-gray-300">{booking.createdAt}</TableCell>
+                                                                className="text-gray-300">{shortDateFormatter.format(booking.createdAt)}</TableCell>
                                                         </TableRow>
                                                     )
                                                 })

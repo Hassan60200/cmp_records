@@ -1,5 +1,12 @@
-controllers:
+# Contrôleurs HTTP de chaque contexte (Infrastructure/Http/Controller)
+booking_controllers:
     resource:
-        path: ../src/Controller/
-        namespace: App\Controller
+        path: ../src/Booking/Infrastructure/Http/Controller/
+        namespace: App\Booking\Infrastructure\Http\Controller
+    type: attribute
+
+user_controllers:
+    resource:
+        path: ../src/User/Infrastructure/Http/Controller/
+        namespace: App\User\Infrastructure\Http\Controller
     type: attribute

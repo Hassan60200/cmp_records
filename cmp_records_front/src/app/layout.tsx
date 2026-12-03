@@ -3,7 +3,8 @@ import type { Metadata } from "next"
 import "./globals.css"
 import {DynamicNavbar} from "@/app/components/navbar/page";
 import Footer from "@/app/components/footer/page";
-import AlertPage from "@/app/components/alert/page";
+// import AlertPage from "@/app/components/alert/page";
+import { AuthProvider } from "@/hooks/useAuth";
 
 export const metadata: Metadata = {
     title: "CMP Records - Studio de Rap Professionnel",
@@ -22,10 +23,12 @@ export default function RootLayout({
         <body
             className={` antialiased header`}
         >
-        <DynamicNavbar />
-        <AlertPage />
-        {children}
-        <Footer />
+        <AuthProvider>
+            <DynamicNavbar />
+            {/*<AlertPage />*/}
+            {children}
+            <Footer />
+        </AuthProvider>
         </body>
         </html>
     );

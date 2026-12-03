@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Booking\Infrastructure\Http\Controller;
+
+use App\Booking\Application\Query\ListAllBookings\ListAllBookingsHandler;
+use App\Booking\Application\Query\ListAllBookings\ListAllBookingsQuery;
+use App\Booking\Application\ReadModel\BookingView;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+
+#[IsGranted('ROLE_ADMIN')]
+final class AdminBookingController extends AbstractController
+{
+    // Nom de route conservé tel qu'il était généré par l'ancien AdminController (préfixe "app_admin")
+    #[Route('/admin/bookings', name: 'app_adminapp_admin_booking', methods: ['GET'])]
+    public function __invoke(ListAllBookingsHandler $listAllBookings): JsonResponse
+    {
+        return new JsonResponse(array_map(static fn (BookingView $b) => [
+            'id' => $b->number,
+            'startAt' => $b->startAt->format('Y-m-d H:i:s'),
+            'endAt' => $b->endAt->format('Y-m-d H:i:s'),
+            'totalTime' => $b->totalTime,
+            'createdAt' => $b->createdAt->format('Y-m-d H:i:s'),
+            'user' => [
+                'id' => $b->customer?->id,
+                'firstName' => $b->customer?->firstName,
+                'lastName' => $b->customer?->lastName,
+                'email' => $b->customer?->email,
+            ],
+            'service' => [
+                'id' => $b->service->value,
+                'name' => $b->service->name,
+            ],
+        ], $listAllBookings(new ListAllBookingsQuery())));
+    }
+}

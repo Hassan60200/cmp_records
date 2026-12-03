@@ -1,5 +1,6 @@
 "use client"
 
+import { apiUrl } from "@/lib/api"
 import type React from "react"
 
 import Link from "next/link"
@@ -50,7 +51,7 @@ export default function ContactPage() {
 
         try {
             // Simuler un appel API - remplacez par votre endpoint
-            const response = await fetch("https://localhost:8000/api/contact", {
+            const response = await fetch(apiUrl("/api/contact"), {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",

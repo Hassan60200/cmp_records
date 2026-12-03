@@ -1,0 +1,42 @@
+# cmp_records_front — Next.js
+
+## Commandes
+
+```bash
+npm install
+npm run dev      # http://localhost:3000 (Turbopack)
+npm run build
+npm run lint
+npx shadcn@latest add <composant>   # ajoute un composant dans src/components/ui
+```
+
+L'URL de l'API vient de `NEXT_PUBLIC_API_URL` (copier `.env.example` en `.env.local`) ; par défaut `https://localhost:8000`.
+
+## Structure
+
+- `src/app/` — App Router : `page.tsx` (accueil), `login`, `register`, `forgot-password`, `reset-password`, `booking`, `profile`, `contact`, `admin/{bookings,users,payments,messages,charts}`.
+- `src/app/components/{navbar,footer,alert}/page.tsx` — composants partagés rangés à tort comme des routes (ils deviennent des pages accessibles). À déplacer vers `src/components/` lors d'un refacto.
+- `src/components/ui/` — composants shadcn/ui (style new-york). Ne pas les modifier à la main sauf nécessité ; préférer composer.
+- `src/components/booking/` — étapes du formulaire de réservation (service, date/heure, calendrier FullCalendar, message, envoi).
+- `src/hooks/useAuth.tsx` — `AuthProvider` (monté une fois dans `app/layout.tsx`) et `useAuth()` qui lit ce contexte partagé : ne jamais recréer d'état d'auth local dans un composant. État d'auth : token, e-mail et `userId` stockés dans `localStorage` ; `jwt-decode` sert seulement à vérifier l'expiration (`exp`) ; puis `GET /api/users/{id}`.
+- `src/hooks/useBooking.ts` — toute la logique de réservation : services, créneaux de 30 min, détection de chevauchement côté client, dates envoyées **sans fuseau** (`YYYY-MM-DDTHH:mm:00`).
+- `src/lib/api.ts` — `apiUrl()` et `apiFetch()` : client unique vers l'API, ajoute le JWT stocké (`Authorization: Bearer`). Tout nouvel appel passe par `apiFetch`.
+- `src/app/admin/layout.tsx` — redirige si l'utilisateur n'est pas admin (ergonomie ; la vraie protection est côté API).
+- `src/lib/utils.ts` — `cn()`.
+- Alias : `@/components`, `@/hooks`, `@/lib`.
+
+## Points connus
+
+- L'API exige un JWT sur `/api/*` (sauf login, inscription, `GET /api/booking/services` et `GET /api/booking/slots`) et `ROLE_ADMIN` sur `/admin/*`.
+- Le calendrier charge `GET /api/booking/slots` (créneaux pris, sans donnée client). Le back refuse un créneau qui chevauche (409) et prend toujours le client dans le JWT.
+- `admin/payments`, `admin/messages`, `admin/charts` : données simulées en dur.
+- `contact` appelle `/api/contact`, qui n'existe pas côté back.
+- Presque tout est en composants client (`"use client"`).
+
+## Conventions
+
+- TypeScript strict, pas de `any`. Les types d'API sont alignés sur les réponses réelles du back : `user:read` pour `/api/users`, mais la plupart des endpoints consommés (`/bookings/user/{id}`, `/booking/services`, `/admin/*`) renvoient des `JsonResponse` construites à la main (ex. `service: {name}`, dates `Y-m-d H:i:s`) — lire le contrôleur ou le service.
+- Composants en PascalCase dans des fichiers kebab-case (convention shadcn existante).
+- Styles uniquement en Tailwind + `cn()` ; icônes `lucide-react`.
+- Textes de l'interface en français.
+- Logique de données dans les hooks, composants d'affichage aussi simples que possible.

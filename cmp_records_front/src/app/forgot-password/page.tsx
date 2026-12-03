@@ -1,5 +1,6 @@
 "use client"
 
+import { apiUrl, readApiError } from "@/lib/api"
 import type React from "react"
 
 import {useState} from "react"
@@ -36,13 +37,19 @@ export default function ForgotPasswordPage() {
         }
 
         try {
-            await fetch("https://localhost:8000/forgot/password", {
+            const response = await fetch(apiUrl("/forgot/password"), {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
                 },
                 body: JSON.stringify({email}),
             })
+
+            if (!response.ok) {
+                // 429 (trop de demandes) ou erreur serveur : afficher le message de l'API
+                setError(await readApiError(response, "Une erreur s'est produite. Veuillez réessayer."))
+                return
+            }
 
             setIsSuccess(true)
         } catch (err) {

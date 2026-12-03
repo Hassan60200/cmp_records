@@ -1,26 +1,44 @@
 <?php
+
 namespace App\Booking\Domain\Entity;
 
-use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Booking\Domain\Enum\ServiceType;
 use App\Booking\Domain\Exception\InvalidBookingException;
+use App\Booking\Domain\ValueObject\TimeSlot;
+use App\Shared\Domain\ValueObject\UserId;
 use Symfony\Component\Uid\Uuid;
-final class Booking
+
+/**
+ * Réservation d'un créneau du studio.
+ *
+ * - $id : identité de l'agrégat (UUID v4).
+ * - $number : numéro de réservation lisible (« réservation #42 »), attribué par la base à
+ *   l'enregistrement. C'est lui que l'API expose sous la clé "id" pour rester compatible avec le front.
+ *
+ * Pas "final" : Doctrine (PHP < 8.4) génère un proxy par entité, ce qui est impossible sur une classe finale.
+ */
+class Booking
 {
+    private ?int $number = null;
+    private string $totalTime;
     private \DateTimeImmutable $createdAt;
     private ?\DateTimeImmutable $updatedAt = null;
 
     private function __construct(
         private readonly Uuid $id,
-        private readonly Uuid $userId,
+        private readonly UserId $userId,
         private TimeSlot $slot,
         private ServiceType $service,
     ) {
+        $this->totalTime = $slot->totalTime();
         $this->createdAt = new \DateTimeImmutable();
     }
 
+    /**
+     * @throws InvalidBookingException si le créneau est passé
+     */
     public static function create(
-        Uuid $userId,
+        UserId $userId,
         TimeSlot $slot,
         ServiceType $service,
     ): self {
@@ -32,9 +50,16 @@ final class Booking
     }
 
     public function getId(): Uuid { return $this->id; }
-    public function getUserId(): Uuid { return $this->userId; }
+    public function getNumber(): ?int { return $this->number; }
+    public function getUserId(): UserId { return $this->userId; }
     public function getSlot(): TimeSlot { return $this->slot; }
     public function getService(): ServiceType { return $this->service; }
+    public function getTotalTime(): string { return $this->totalTime; }
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
     public function getUpdatedAt(): ?\DateTimeImmutable { return $this->updatedAt; }
+
+    public function belongsTo(UserId $userId): bool
+    {
+        return $this->userId->equals($userId);
+    }
 }

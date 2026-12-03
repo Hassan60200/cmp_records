@@ -1,5 +1,6 @@
 "use client"
 
+import { apiUrl } from "@/lib/api"
 import {useState} from "react"
 import {useRouter} from "next/navigation"
 import Link from "next/link"
@@ -30,7 +31,7 @@ export default function LoginPage() {
         setSuccess("")
 
         try {
-            const response = await fetch("https://localhost:8000/api/login", {
+            const response = await fetch(apiUrl("/api/login"), {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",

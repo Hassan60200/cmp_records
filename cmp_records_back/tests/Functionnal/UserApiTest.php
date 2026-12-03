@@ -1,0 +1,175 @@
+<?php
+
+namespace App\Tests\Functionnal;
+
+use App\User\Domain\Entity\User;
+use Symfony\Component\Mime\Email;
+
+/**
+ * Parcours du contexte User : inscription, mot de passe oublié, profil, listes admin.
+ */
+final class UserApiTest extends ApiTestCase
+{
+    public function testRegistrationRefusesAnEmailAlreadyUsed(): void
+    {
+        $this->createUser('pris@test.com');
+
+        $this->api('POST', '/api/registration', body: [
+            'email' => 'Pris@Test.com',
+            'password' => self::PASSWORD,
+            'firstName' => 'New',
+            'lastName' => 'User',
+            'cellPhone' => '0611223344',
+        ]);
+
+        $this->assertResponseStatusCodeSame(400);
+        $this->assertSame('L\'adresse e-mail est déjà utilisée.', $this->responseJson()['message']);
+    }
+
+    public function testRegistrationRefusesMissingFields(): void
+    {
+        $this->api('POST', '/api/registration', body: ['email' => 'x@test.com']);
+
+        $this->assertResponseStatusCodeSame(400);
+    }
+
+    public function testRegisteredUserCanLogIn(): void
+    {
+        $this->api('POST', '/api/registration', body: [
+            'email' => 'nouveau@test.com',
+            'password' => self::PASSWORD,
+            'firstName' => 'New',
+            'lastName' => 'User',
+            'cellPhone' => '0611223344',
+        ]);
+        $this->assertResponseIsSuccessful();
+
+        $this->api('POST', '/api/login', body: ['email' => 'nouveau@test.com', 'password' => self::PASSWORD]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSame(['ROLE_CUSTOMER', 'ROLE_USER'], $this->responseJson()['user']['roles']);
+    }
+
+    public function testForgotPasswordGivesTheSameAnswerForUnknownEmails(): void
+    {
+        $this->createUser('client@test.com');
+
+        $this->api('POST', '/forgot/password', body: ['email' => 'client@test.com']);
+        $known = $this->client->getResponse()->getContent();
+        $this->assertResponseIsSuccessful();
+
+        $this->api('POST', '/forgot/password', body: ['email' => 'inconnu@test.com']);
+        $this->assertResponseIsSuccessful();
+        $this->assertSame($known, $this->client->getResponse()->getContent());
+    }
+
+    public function testPasswordResetFlow(): void
+    {
+        $user = $this->createUser('client@test.com');
+        $this->api('POST', '/forgot/password', body: ['email' => 'client@test.com']);
+
+        $token = $this->resetTokenFromLastEmail();
+
+        $this->api('GET', '/verify/'.$token);
+        $this->assertSame(['valid' => true], $this->responseJson());
+
+        $this->api('POST', '/reset/password', body: ['token' => $token, 'password' => 'Nouveau-Mot-De-Passe-1']);
+        $this->assertResponseIsSuccessful();
+
+        $this->api('GET', '/verify/'.$token);
+        $this->assertSame(['valid' => false], $this->responseJson(), 'jeton à usage unique');
+
+        $this->api('POST', '/api/login', body: ['email' => 'client@test.com', 'password' => 'Nouveau-Mot-De-Passe-1']);
+        $this->assertResponseIsSuccessful();
+    }
+
+    public function testResetTokenIsStoredHashed(): void
+    {
+        $user = $this->createUser('client@test.com');
+        $this->api('POST', '/forgot/password', body: ['email' => 'client@test.com']);
+        $token = $this->resetTokenFromLastEmail();
+
+        $this->em->clear();
+        $stored = $this->em->find(User::class, $user->getId()->toInt())->getResetTokenHash();
+        $this->assertNotSame($token, $stored, 'le jeton en clair n\'est pas en base');
+        $this->assertSame(hash('sha256', $token), $stored);
+        $raw = $this->em->getConnection()->fetchOne('SELECT reset_token_hash FROM users WHERE id = ?', [$user->getId()->toInt()]);
+        $this->assertSame(hash('sha256', $token), $raw);
+
+        // Avec une fuite de la base, l'empreinte ne permet pas de réinitialiser le mot de passe
+        $this->api('GET', '/verify/'.$stored);
+        $this->assertSame(['valid' => false], $this->responseJson());
+        $this->api('POST', '/reset/password', body: ['token' => $stored, 'password' => 'Nouveau-Mot-De-Passe-1']);
+        $this->assertResponseStatusCodeSame(400);
+        $this->assertSame(['error' => 'Token invalide ou expiré'], $this->responseJson());
+
+        $this->api('POST', '/reset/password', body: ['token' => $token, 'password' => 'Nouveau-Mot-De-Passe-1']);
+        $this->assertResponseIsSuccessful();
+    }
+
+    public function testResetWithAnUnknownTokenIsRefused(): void
+    {
+        $this->api('POST', '/reset/password', body: ['token' => 'inconnu', 'password' => 'x']);
+
+        $this->assertResponseStatusCodeSame(400);
+        $this->assertSame(['error' => 'Token invalide ou expiré'], $this->responseJson());
+    }
+
+    public function testProfileEditIsSaved(): void
+    {
+        $customer = $this->createUser('client@test.com');
+
+        $this->api('PATCH', '/api/user/'.$customer->getId(), $customer, ['firstName' => ' Nouveau ', 'cellPhone' => '0700000000']);
+        $this->assertResponseIsSuccessful();
+
+        $this->api('GET', '/api/users/'.$customer->getId(), $customer);
+        $data = $this->responseJson();
+        $this->assertSame('Nouveau', $data['firstName']);
+        $this->assertSame('0700000000', $data['cellPhone']);
+        $this->assertSame('client@test.com', $data['email']);
+        $this->assertArrayNotHasKey('password', $data);
+    }
+
+    public function testProfileEditRejectsATooLongPhoneNumber(): void
+    {
+        $customer = $this->createUser('client@test.com');
+
+        $this->api('PATCH', '/api/user/'.$customer->getId(), $customer, ['cellPhone' => '06112233445']);
+
+        $this->assertResponseStatusCodeSame(400);
+    }
+
+    public function testAdminListsHaveTheExpectedShape(): void
+    {
+        $admin = $this->createAdmin();
+        $customer = $this->createUser('client@test.com');
+        $this->createBooking($customer, '+3 days 10:00', '+3 days 11:30');
+
+        $this->api('GET', '/admin/users', $admin);
+        $this->assertResponseIsSuccessful();
+        $this->assertSame(['id', 'email', 'firstName', 'lastName', 'roles', 'cellPhone'], array_keys($this->responseJson()[0]));
+
+        $this->api('GET', '/admin/bookings', $admin);
+        $this->assertResponseIsSuccessful();
+        $booking = $this->responseJson()[0];
+        $this->assertSame(['id', 'startAt', 'endAt', 'totalTime', 'createdAt', 'user', 'service'], array_keys($booking));
+        $this->assertSame('01:30:00', $booking['totalTime']);
+        $this->assertSame('client@test.com', $booking['user']['email']);
+        $this->assertSame(['id' => 'recording', 'name' => 'RECORDING'], $booking['service']);
+    }
+
+    /**
+     * Jeton en clair lu dans le lien de l'e-mail « mot de passe oublié » envoyé par la dernière requête.
+     */
+    private function resetTokenFromLastEmail(): string
+    {
+        $this->assertEmailCount(1);
+        $message = self::getMailerMessage();
+        $this->assertInstanceOf(Email::class, $message);
+        $html = (string) $message->getHtmlBody();
+        $this->assertMatchesRegularExpression('/token=([a-f0-9]{64})/', $html);
+        preg_match('/token=([a-f0-9]{64})/', $html, $matches);
+
+        return $matches[1];
+    }
+}
