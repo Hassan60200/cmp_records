@@ -33,6 +33,41 @@ final class UserApiTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(400);
     }
 
+    public function testRegistrationSendsAWelcomeEmail(): void
+    {
+        $this->api('POST', '/api/registration', body: [
+            'email' => 'Bienvenue@Test.com',
+            'password' => self::PASSWORD,
+            'firstName' => 'Nouveau',
+            'lastName' => 'Client',
+            'cellPhone' => '0611223344',
+        ]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertEmailCount(1);
+        $email = $this->getMailerMessage();
+        $this->assertEmailAddressContains($email, 'To', 'bienvenue@test.com');
+        $this->assertEmailHeaderSame($email, 'Subject', 'Bienvenue chez CMP Records');
+        $this->assertEmailHtmlBodyContains($email, 'Bonjour Nouveau');
+        $this->assertEmailHtmlBodyContains($email, static::getContainer()->getParameter('app.frontend_url').'/booking');
+    }
+
+    public function testRefusedRegistrationSendsNoEmail(): void
+    {
+        $this->createUser('pris@test.com');
+
+        $this->api('POST', '/api/registration', body: [
+            'email' => 'pris@test.com',
+            'password' => self::PASSWORD,
+            'firstName' => 'New',
+            'lastName' => 'User',
+            'cellPhone' => '0611223344',
+        ]);
+
+        $this->assertResponseStatusCodeSame(400);
+        $this->assertEmailCount(0);
+    }
+
     public function testRegistrationStoresTheNormalizedPhoneNumber(): void
     {
         $this->api('POST', '/api/registration', body: [
