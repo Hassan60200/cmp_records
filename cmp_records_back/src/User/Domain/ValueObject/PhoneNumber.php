@@ -5,11 +5,17 @@ namespace App\User\Domain\ValueObject;
 use App\User\Domain\Exception\InvalidUserDataException;
 
 /**
- * Numéro de portable : 10 caractères maximum (format français, colonne VARCHAR(10)).
+ * Numéro de téléphone français, stocké sous forme normalisée : 10 chiffres commençant par 0
+ * (ex. "0612345678", colonne VARCHAR(10)).
+ *
+ * Saisies acceptées : espaces, points et tirets ignorés ; préfixe international "+33" ou "0033"
+ * remplacé par "0" ("+33 6 12 34 56 78" → "0612345678").
  */
 final class PhoneNumber
 {
     public const MAX_LENGTH = 10;
+
+    private const INVALID_FORMAT_MESSAGE = 'Le numéro de téléphone doit contenir 10 chiffres et commencer par 0 (ex. 06 12 34 56 78).';
 
     private function __construct(private readonly string $value)
     {
@@ -17,15 +23,28 @@ final class PhoneNumber
 
     public static function fromString(string $value): self
     {
-        $value = trim($value);
-        if ('' === $value) {
-            throw new InvalidUserDataException('"cellPhone" must not be blank.');
+        // Séparateurs tolérés : espaces (y compris insécables), points, tirets
+        $normalized = preg_replace('/[\s\x{00A0}\x{202F}.\-]+/u', '', $value);
+        if (null === $normalized) {
+            // Chaîne non UTF-8 valide
+            throw new InvalidUserDataException(self::INVALID_FORMAT_MESSAGE);
         }
-        if (mb_strlen($value) > self::MAX_LENGTH) {
-            throw new InvalidUserDataException('"cellPhone" must be at most 10 characters.');
+        if ('' === $normalized) {
+            throw new InvalidUserDataException('Le numéro de téléphone est obligatoire.');
         }
 
-        return new self($value);
+        // Indicatif international français → préfixe national 0
+        if (str_starts_with($normalized, '+33')) {
+            $normalized = '0'.substr($normalized, 3);
+        } elseif (str_starts_with($normalized, '0033')) {
+            $normalized = '0'.substr($normalized, 4);
+        }
+
+        if (1 !== preg_match('/\A0\d{9}\z/', $normalized)) {
+            throw new InvalidUserDataException(self::INVALID_FORMAT_MESSAGE);
+        }
+
+        return new self($normalized);
     }
 
     public function toString(): string
