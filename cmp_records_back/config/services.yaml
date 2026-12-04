@@ -8,6 +8,8 @@ parameters:
     app.email_from: '%env(APP_EMAIL_FROM)%'
     # Destinataire des notifications du formulaire de contact
     app.contact_email: '%env(APP_CONTACT_EMAIL)%'
+    # Heure du passage quotidien des rappels de la veille (expression cron, fuseau Europe/Paris)
+    app.booking_reminder.cron: '%env(BOOKING_REMINDER_CRON)%'
 
 services:
     # default configuration for services in *this* file
