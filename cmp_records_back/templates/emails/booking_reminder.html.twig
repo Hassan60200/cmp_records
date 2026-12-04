@@ -93,14 +93,15 @@
             <span class="value">{{ booking.serviceLabel }}</span>
         </div>
 
+        {# Heures de séance = heure locale du studio, affichées telles quelles (false : pas de conversion vers le fuseau PHP par défaut) #}
         <div class="detail-row">
             <span class="label">Date et heure de début :</span>
-            <span class="value">{{ booking.startAt|date('d/m/Y à H:i') }}</span>
+            <span class="value">{{ booking.startAt|date('d/m/Y à H:i', false) }}</span>
         </div>
 
         <div class="detail-row">
             <span class="label">Date et heure de fin :</span>
-            <span class="value">{{ booking.endAt|date('d/m/Y à H:i') }}</span>
+            <span class="value">{{ booking.endAt|date('d/m/Y à H:i', false) }}</span>
         </div>
 
         <div class="detail-row">
