@@ -4,6 +4,7 @@ namespace App\Booking\Domain\Entity;
 
 use App\Booking\Domain\Enum\ServiceType;
 use App\Booking\Domain\Exception\InvalidBookingException;
+use App\Booking\Domain\Exception\ReminderAlreadySentException;
 use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Shared\Domain\ValueObject\UserId;
 use Symfony\Component\Uid\Uuid;
@@ -23,6 +24,8 @@ class Booking
     private string $totalTime;
     private \DateTimeImmutable $createdAt;
     private ?\DateTimeImmutable $updatedAt = null;
+    /** Date d'envoi du rappel de la veille ; null tant qu'il n'est pas parti. */
+    private ?\DateTimeImmutable $reminderSentAt = null;
 
     private function __construct(
         private readonly Uuid $id,
@@ -57,6 +60,26 @@ class Booking
     public function getTotalTime(): string { return $this->totalTime; }
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
     public function getUpdatedAt(): ?\DateTimeImmutable { return $this->updatedAt; }
+    public function getReminderSentAt(): ?\DateTimeImmutable { return $this->reminderSentAt; }
+
+    public function isReminderSent(): bool
+    {
+        return null !== $this->reminderSentAt;
+    }
+
+    /**
+     * Enregistre l'envoi du rappel de la veille. Un rappel n'est envoyé qu'une fois par réservation.
+     *
+     * @throws ReminderAlreadySentException si le rappel a déjà été envoyé
+     */
+    public function markReminderSent(\DateTimeImmutable $at): void
+    {
+        if ($this->isReminderSent()) {
+            throw new ReminderAlreadySentException();
+        }
+
+        $this->reminderSentAt = $at;
+    }
 
     public function belongsTo(UserId $userId): bool
     {
