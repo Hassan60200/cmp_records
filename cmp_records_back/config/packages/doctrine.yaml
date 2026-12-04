@@ -33,6 +33,12 @@ doctrine:
                 dir: '%kernel.project_dir%/src/User/Infrastructure/Persistence/Doctrine/Mapping'
                 prefix: 'App\User\Domain'
                 alias: User
+            Contact:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Contact/Infrastructure/Persistence/Doctrine/Mapping'
+                prefix: 'App\Contact\Domain'
+                alias: Contact
         controller_resolver:
             auto_mapping: false
 

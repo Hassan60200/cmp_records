@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Agrégat ContactMessage sur sa propre table `contact_message` (créée par Version20261204211956) :
+    identité UUID v4 en clé primaire, index sur created_at pour la liste admin (plus récents d'abord).
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                          https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Contact\Domain\Entity\ContactMessage" table="contact_message">
+        <indexes>
+            <index name="IDX_CONTACT_MESSAGE_CREATED_AT" columns="created_at"/>
+        </indexes>
+
+        <id name="id" type="uuid" column="id"/>
+
+        <field name="name" type="string" column="name" length="100"/>
+        <field name="email" type="string" column="email" length="180"/>
+        <field name="phone" type="string" column="phone" length="30" nullable="true"/>
+        <field name="subject" type="string" column="subject" length="150"/>
+        <field name="message" type="text" column="message"/>
+        <field name="read" type="boolean" column="is_read"/>
+        <field name="createdAt" type="datetime_immutable" column="created_at"/>
+    </entity>
+</doctrine-mapping>

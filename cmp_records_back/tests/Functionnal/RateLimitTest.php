@@ -112,7 +112,22 @@ final class RateLimitTest extends ApiTestCase
         $this->assertTooManyRequests();
     }
 
-    private function assertTooManyRequests(): void
+    public function testContactFormIsLimitedPerIp(): void
+    {
+        $payload = ['name' => 'John Doe', 'email' => 'john@test.com', 'phone' => '', 'subject' => 'booking', 'message' => 'Bonjour'];
+
+        for ($i = 0; $i < 5; ++$i) {
+            $this->api('POST', '/api/contact', body: $payload);
+            $this->assertResponseStatusCodeSame(201);
+        }
+
+        $this->api('POST', '/api/contact', body: $payload);
+
+        $this->assertTooManyRequests();
+        $this->assertEmailCount(0, message: 'aucune notification envoyée au-delà de la limite');
+    }
+
+        private function assertTooManyRequests(): void
     {
         $this->assertResponseStatusCodeSame(429);
         $this->assertMatchesRegularExpression('/^Trop de tentatives\. Veuillez réessayer dans \d+ minutes?\.$/', $this->responseJson()['message']);

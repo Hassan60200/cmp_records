@@ -43,5 +43,11 @@ framework:
             limit: 20
             interval: '1 hour'
             lock_factory: null
+        # Formulaire de contact, par IP (chaque message envoie un e-mail au studio : évite le spam)
+        contact:
+            policy: sliding_window
+            limit: 5
+            interval: '1 hour'
+            lock_factory: null
 
 # En test, mêmes limites (le stockage est vidé avant chaque test par ApiTestCase), pour pouvoir tester le 429.
