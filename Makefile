@@ -4,7 +4,7 @@ PHP = $(DC) exec php
 CONSOLE = $(PHP) php bin/console
 
 .DEFAULT_GOAL := help
-.PHONY: help start up down restart logs install jwt db migrate test test-db sh lint-front typecheck-front
+.PHONY: help start up down restart logs worker-logs install jwt db migrate test test-db sh lint-front typecheck-front
 
 help: ## Affiche cette aide
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -22,6 +22,9 @@ restart: down up ## Redémarre les conteneurs
 
 logs: ## Affiche les logs (Ctrl+C pour quitter)
 	$(DC) logs -f
+
+worker-logs: ## Affiche les logs du worker (tâches planifiées : rappels de la veille)
+	$(DC) logs -f worker
 
 install: ## Installe les dépendances Composer
 	$(PHP) composer install --no-interaction

@@ -3,6 +3,7 @@
 #   front : http://localhost:3000  (Next.js)
 #   base  : MySQL 8 sur localhost:3307 (pour PhpStorm / un client SQL)
 #   mails : http://localhost:8025 (Mailpit : tous les e-mails envoyés par le back arrivent ici)
+#   worker: tâches planifiées du back (rappels de la veille), logs : make worker-logs
 # Démarrage : voir le Makefile (make help) et la section « Lancer le projet avec Docker » du CLAUDE.md.
 
 services:
@@ -26,7 +27,7 @@ services:
     build: ./docker/php
     working_dir: /app
     command: php -S 0.0.0.0:8000 -t public
-    environment:
+    environment: &back-env
       # Plusieurs requêtes traitées en parallèle par le serveur intégré (sinon une seule à la fois)
       PHP_CLI_SERVER_WORKERS: 4
       # Les vraies variables d'environnement passent avant les fichiers .env (dev et test)
@@ -37,15 +38,29 @@ services:
       MAILER_DSN: "smtp://mailer:1025"
     ports:
       - "8000:8000"
-    volumes:
+    volumes: &back-volumes
       - ./cmp_records_back:/app
       # Cache et logs Symfony hors du disque Windows (le partage Windows <-> Docker est très lent)
       - back_var:/app/var
-    depends_on:
+    depends_on: &back-depends
       database:
         condition: service_healthy
       mailer:
         condition: service_started
+
+  # Worker Messenger : exécute les tâches du Scheduler Symfony (rappel de la veille envoyé chaque jour à 18:00,
+  # heure de Paris, voir BOOKING_REMINDER_CRON). Même image, code, variables et volumes que "php".
+  # --time-limit / --memory-limit : le worker s'arrête proprement au bout d'1 h ou à 128 Mo et Docker le relance
+  # (prise en compte des modifications de code, pas de fuite mémoire). Les passages manqués pendant un arrêt
+  # sont rattrapés au redémarrage (schedule "stateful").
+  worker:
+    build: ./docker/php
+    working_dir: /app
+    command: php bin/console messenger:consume scheduler_booking_reminders --time-limit=3600 --memory-limit=128M -vv
+    restart: unless-stopped
+    environment: *back-env
+    volumes: *back-volumes
+    depends_on: *back-depends
 
   mailer:
     image: axllent/mailpit
