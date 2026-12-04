@@ -5,6 +5,7 @@ namespace App\Booking\Infrastructure\Notification;
 use App\Booking\Application\Port\BookingNotifierInterface;
 use App\Booking\Domain\Entity\Booking;
 use App\Booking\Infrastructure\Http\ServiceCatalog;
+use App\User\Domain\Entity\User;
 use App\User\Domain\Repository\UserRepositoryInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -15,7 +16,9 @@ use Twig\Environment;
 /**
  * E-mails de réservation envoyés au client :
  * - confirmation (templates/emails/booking_confirmation.html.twig) ;
- * - annulation (templates/emails/booking_cancellation.html.twig).
+ * - annulation (templates/emails/booking_cancellation.html.twig) ;
+ * - rappel de la veille (templates/emails/booking_reminder.html.twig) : ici un échec est remonté à l'appelant,
+ *   qui retentera l'envoi au passage suivant.
  * Le client est lu dans le contexte User (adaptateur d'Infrastructure : le domaine Booking n'en dépend pas).
  */
 final class MailerBookingNotifier implements BookingNotifierInterface
@@ -47,6 +50,19 @@ final class MailerBookingNotifier implements BookingNotifierInterface
         );
     }
 
+    public function bookingReminder(Booking $booking): void
+    {
+        $user = $this->users->findById($booking->getUserId())
+            ?? throw new \RuntimeException(sprintf('Customer #%d of booking #%d not found.', $booking->getUserId()->toInt(), $booking->getNumber()));
+
+        $this->doSend(
+            $booking,
+            $user,
+            'emails/booking_reminder.html.twig',
+            sprintf('Rappel : votre séance de demain (réservation #%d) - Studio d\'enregistrement', $booking->getNumber()),
+        );
+    }
+
     private function send(Booking $booking, string $template, string $subject): void
     {
         try {
@@ -55,24 +71,7 @@ final class MailerBookingNotifier implements BookingNotifierInterface
                 return;
             }
 
-            $html = $this->twig->render($template, [
-                'user' => $user,
-                'booking' => [
-                    'id' => $booking->getNumber(),
-                    'service' => $booking->getService(),
-                    'serviceLabel' => ServiceCatalog::SERVICES[$booking->getService()->value]['name'],
-                    'startAt' => $booking->getSlot()->getStartAt(),
-                    'endAt' => $booking->getSlot()->getEndAt(),
-                    'totalTime' => $booking->getTotalTime(),
-                    'createdAt' => $booking->getCreatedAt(),
-                ],
-            ]);
-
-            $this->mailer->send((new Email())
-                ->from($this->emailFrom)
-                ->to($user->getEmail())
-                ->subject($subject)
-                ->html($html));
+            $this->doSend($booking, $user, $template, $subject);
         } catch (\Throwable $e) {
             // La réservation est enregistrée / annulée : un e-mail qui ne part pas ne doit pas faire échouer l'opération
             $this->logger->error('Failed to send booking email ({template}): {message}', [
@@ -82,5 +81,27 @@ final class MailerBookingNotifier implements BookingNotifierInterface
                 'exception' => $e,
             ]);
         }
+    }
+
+    private function doSend(Booking $booking, User $user, string $template, string $subject): void
+    {
+        $html = $this->twig->render($template, [
+            'user' => $user,
+            'booking' => [
+                'id' => $booking->getNumber(),
+                'service' => $booking->getService(),
+                'serviceLabel' => ServiceCatalog::SERVICES[$booking->getService()->value]['name'],
+                'startAt' => $booking->getSlot()->getStartAt(),
+                'endAt' => $booking->getSlot()->getEndAt(),
+                'totalTime' => $booking->getTotalTime(),
+                'createdAt' => $booking->getCreatedAt(),
+            ],
+        ]);
+
+        $this->mailer->send((new Email())
+            ->from($this->emailFrom)
+            ->to($user->getEmail())
+            ->subject($subject)
+            ->html($html));
     }
 }

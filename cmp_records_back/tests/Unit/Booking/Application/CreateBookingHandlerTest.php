@@ -70,12 +70,14 @@ final class CreateBookingHandlerTest extends TestCase
             public function remove(Booking $booking): void {}
             public function findByUser(UserId $userId): array { return []; }
             public function isSlotTaken(TimeSlot $slot): bool { $this->test->log('isSlotTaken'); return $this->test->isSlotTaken(); }
+            public function findAwaitingReminder(\DateTimeImmutable $from, \DateTimeImmutable $to): array { return []; }
         };
 
         $notifier = new class($test) implements BookingNotifierInterface {
             public function __construct(private readonly CreateBookingHandlerTest $test) {}
             public function bookingConfirmed(Booking $booking): void { $this->test->log('notify'); }
             public function bookingCancelled(Booking $booking): void {}
+            public function bookingReminder(Booking $booking): void {}
         };
 
         $lock = new class($test) implements BookingSlotLockInterface {
