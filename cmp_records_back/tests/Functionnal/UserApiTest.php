@@ -33,6 +33,44 @@ final class UserApiTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(400);
     }
 
+    public function testRegistrationStoresTheNormalizedPhoneNumber(): void
+    {
+        $this->api('POST', '/api/registration', body: [
+            'email' => 'tel@test.com',
+            'password' => self::PASSWORD,
+            'firstName' => 'New',
+            'lastName' => 'User',
+            'cellPhone' => '06 12 34 56 78',
+        ]);
+
+        $this->assertResponseIsSuccessful();
+
+        $this->em->clear();
+        $stored = $this->em->getConnection()->fetchOne('SELECT cell_phone FROM users WHERE email = ?', ['tel@test.com']);
+        $this->assertSame('0612345678', $stored);
+    }
+
+    public function testRegistrationRejectsAnInvalidPhoneNumber(): void
+    {
+        $this->api('POST', '/api/registration', body: [
+            'email' => 'tel@test.com',
+            'password' => self::PASSWORD,
+            'firstName' => 'New',
+            'lastName' => 'User',
+            'cellPhone' => '+44 7911 123456',
+        ]);
+
+        $this->assertResponseStatusCodeSame(400);
+        $this->assertSame(
+            'Le numéro de téléphone doit contenir 10 chiffres et commencer par 0 (ex. 06 12 34 56 78).',
+            $this->responseJson()['message'],
+        );
+        $this->assertFalse(
+            $this->em->getConnection()->fetchOne('SELECT id FROM users WHERE email = ?', ['tel@test.com']),
+            'aucun compte créé',
+        );
+    }
+
     public function testRegisteredUserCanLogIn(): void
     {
         $this->api('POST', '/api/registration', body: [
@@ -128,6 +166,17 @@ final class UserApiTest extends ApiTestCase
         $this->assertSame('0700000000', $data['cellPhone']);
         $this->assertSame('client@test.com', $data['email']);
         $this->assertArrayNotHasKey('password', $data);
+    }
+
+    public function testProfileEditNormalizesThePhoneNumber(): void
+    {
+        $customer = $this->createUser('client@test.com');
+
+        $this->api('PATCH', '/api/user/'.$customer->getId(), $customer, ['cellPhone' => '+33 7 00 00 00 01']);
+        $this->assertResponseIsSuccessful();
+
+        $this->api('GET', '/api/users/'.$customer->getId(), $customer);
+        $this->assertSame('0700000001', $this->responseJson()['cellPhone']);
     }
 
     public function testProfileEditRejectsATooLongPhoneNumber(): void
