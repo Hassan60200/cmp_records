@@ -17,4 +17,13 @@ interface BookingNotifierInterface
      * Un échec d'envoi ne doit pas faire échouer l'annulation.
      */
     public function bookingCancelled(Booking $booking): void;
+
+    /**
+     * Rappelle au client sa séance du lendemain.
+     * Contrairement aux deux méthodes ci-dessus, un échec d'envoi est remonté (exception) : l'appelant
+     * ne marque alors pas le rappel comme envoyé, pour le retenter au passage suivant.
+     *
+     * @throws \Throwable si l'e-mail n'a pas pu être envoyé (client introuvable, erreur de transport…)
+     */
+    public function bookingReminder(Booking $booking): void;
 }
