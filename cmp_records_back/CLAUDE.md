@@ -13,7 +13,7 @@ vendor/bin/phpstan analyse --memory-limit=1G        # analyse statique (phpstan.
 php bin/console debug:router                        # routes
 ```
 
-Config locale dans `.env.local` (jamais commité) : `DATABASE_URL`, `APP_SECRET`, `JWT_PASSPHRASE`, `MAILER_DSN`, `APP_FRONTEND_URL` et `APP_EMAIL_FROM` (valeurs de dev dans `.env`). `APP_SECRET` et `JWT_PASSPHRASE` sont factices dans `.env` (`change_me_in_env_local`) : mettre les vraies valeurs dans `.env.local`, puis régénérer les clés JWT (`lexik:jwt:generate-keypair --overwrite`) si la passphrase change. `.env.dev` ne définit pas `APP_SECRET` (il est chargé après `.env.local`) ; `.env.test` a sa propre valeur factice.
+Config locale dans `.env.local` (jamais commité) : `DATABASE_URL`, `APP_SECRET`, `JWT_PASSPHRASE`, `MAILER_DSN`, `APP_FRONTEND_URL`, `APP_EMAIL_FROM` et `APP_CONTACT_EMAIL` (destinataire des messages du formulaire de contact) (valeurs de dev dans `.env`). `APP_SECRET` et `JWT_PASSPHRASE` sont factices dans `.env` (`change_me_in_env_local`) : mettre les vraies valeurs dans `.env.local`, puis régénérer les clés JWT (`lexik:jwt:generate-keypair --overwrite`) si la passphrase change. `.env.dev` ne définit pas `APP_SECRET` (il est chargé après `.env.local`) ; `.env.test` a sa propre valeur factice.
 
 ## Architecture : hexagonale / DDD par contexte
 
@@ -24,7 +24,7 @@ src/
 ├── Shared/
 │   ├── Domain/ValueObject/UserId            # id (INT) d'un utilisateur, partagé entre contextes
 │   └── Infrastructure/Persistence/Doctrine/Type/UserIdType   # type DBAL "user_id"
-│       Infrastructure/Http/RateLimit/RateLimitSubscriber      # 429 sur login, inscription, mot de passe oublié, création de réservation
+│       Infrastructure/Http/RateLimit/RateLimitSubscriber      # 429 sur login, inscription, mot de passe oublié, création de réservation, contact
 ├── Booking/
 │   ├── Domain/          # Entity/Booking, ValueObject/TimeSlot, Enum/ServiceType, Exception/*, Repository/BookingRepositoryInterface
 │   ├── Application/     # Command/{CreateBooking, DeleteBooking}, Query/{GetBooking, ListUserBookings, ListAllBookings, ListBusySlots},
@@ -34,23 +34,31 @@ src/
 │                        # Http (BookingController, AdminBookingController, ServiceCatalog, BookingExceptionSubscriber),
 │                        # ApiPlatform (BookingResource + provider/processor), Notification/MailerBookingNotifier,
 │                        # Persistence/Doctrine/MysqlBookingSlotLock (GET_LOCK + transaction)
-└── User/
-    ├── Domain/          # Entity/User, ValueObject/{Email, PhoneNumber, PersonName, ResetTokenHash}, Exception/*, Repository/UserRepositoryInterface
-    ├── Application/     # Command/{RegisterUser, UpdateProfile, RequestPasswordReset, ResetPassword, DeleteUser},
-    │                    # Query/{Authenticate, CheckResetToken, GetUser, ListUsers}, ReadModel/UserView, Port/{PasswordHasher, UserNotifier}
-    └── Infrastructure/  # Persistence/Doctrine (repository, mapping XML), Security (SecurityUser, SecurityUserProvider, SymfonyPasswordHasher),
-                         # Http (AuthController, UserController, AdminUserController, UserExceptionSubscriber),
-                         # ApiPlatform (UserResource + provider/processor), Notification/MailerUserNotifier
+├── User/
+│   ├── Domain/          # Entity/User, ValueObject/{Email, PhoneNumber, PersonName, ResetTokenHash}, Exception/*, Repository/UserRepositoryInterface
+│   ├── Application/     # Command/{RegisterUser, UpdateProfile, RequestPasswordReset, ResetPassword, DeleteUser},
+│   │                    # Query/{Authenticate, CheckResetToken, GetUser, ListUsers}, ReadModel/UserView, Port/{PasswordHasher, UserNotifier}
+│   └── Infrastructure/  # Persistence/Doctrine (repository, mapping XML), Security (SecurityUser, SecurityUserProvider, SymfonyPasswordHasher),
+│                        # Http (AuthController, UserController, AdminUserController, UserExceptionSubscriber),
+│                        # ApiPlatform (UserResource + provider/processor), Notification/MailerUserNotifier
+└── Contact/
+    ├── Domain/          # Entity/ContactMessage, ValueObject/{SenderName, SenderEmail, SenderPhone, Subject, MessageBody},
+    │                    # Exception/{InvalidContactMessageException, ContactMessageNotFoundException}, Repository/ContactMessageRepositoryInterface
+    ├── Application/     # Command/{SendContactMessage, ChangeContactMessageReadStatus}, Query/ListContactMessages,
+    │                    # ReadModel/ContactMessageView, Port/ContactNotifierInterface
+    └── Infrastructure/  # Persistence/Doctrine (repository, mapping XML), Http (ContactController, AdminContactMessageController,
+                         # ContactExceptionSubscriber), Notification/MailerContactNotifier
 ```
 
 - Les handlers sont appelés directement par les contrôleurs / State Providers (pas de bus Messenger).
 - Persistance Booking : l'agrégat est mappé sur la table `booking` existante. `booking.id` (INT) reste la clé primaire : c'est le **numéro de réservation** (`Booking::getNumber()`), exposé sous la clé `"id"` par l'API ; `booking.uuid` (ajoutée par `Version20261126120000`) porte l'identité du domaine (`Booking::getId()`, UUID v4). La FK `booking.user_id -> users.id` est déclarée par `BookingSchemaListener` (pas d'association Doctrine dans le domaine).
 - Persistance User : agrégat mappé sur `users`, id INT inchangé (pas encore d'UUID).
+- Persistance Contact : agrégat `ContactMessage` sur sa propre table `contact_message` (`Version20261204211956`), clé primaire UUID v4 (`BINARY(16)`). `POST /api/contact` (public, corps du front : `name`, `email`, `phone` facultatif, `subject`, `message`) → 201 ; 400 `{"message", "error"}` (clé `error` lue par la page contact du front). Admin : `GET /admin/messages` (plus récents d'abord), `PATCH /admin/messages/{id}` avec `{"read": bool}` (404 si id inconnu ou non UUID). Notification au studio (`APP_CONTACT_EMAIL`, `Reply-To` = expéditeur) ; un échec d'envoi est journalisé, la requête réussit.
 - Sécurité : le firewall charge un `SecurityUser` (adaptateur) via `SecurityUserProvider` ; dans un contrôleur, `$this->getUser()` renvoie un `SecurityUser` (`getId(): int`).
-- Rate limiting : `config/packages/rate_limiter.yaml` (sliding window ; login 5 échecs / 5 min par e-mail+IP, remis à zéro après un succès, et 30 / 15 min par IP ; inscription 5 / h par IP ; mot de passe oublié 5 / 15 min par IP et 3 / h par e-mail ; réservation 20 / h par utilisateur), appliqué par `RateLimitSubscriber` (et non `login_throttling` : `/api/login` est un contrôleur, pas un authenticator du firewall). Réponse 429 `{"message": "Trop de tentatives…"}` + `Retry-After`.
+- Rate limiting : `config/packages/rate_limiter.yaml` (sliding window ; login 5 échecs / 5 min par e-mail+IP, remis à zéro après un succès, et 30 / 15 min par IP ; inscription 5 / h par IP ; mot de passe oublié 5 / 15 min par IP et 3 / h par e-mail ; réservation 20 / h par utilisateur ; contact 5 / h par IP), appliqué par `RateLimitSubscriber` (et non `login_throttling` : `/api/login` est un contrôleur, pas un authenticator du firewall). Réponse 429 `{"message": "Trop de tentatives…"}` + `Retry-After`.
 - Mot de passe oublié : jeton aléatoire 256 bits envoyé par e-mail ; seule son empreinte SHA-256 est stockée (`users.reset_token_hash`, `ResetTokenHash`), recherche par empreinte, valable 1 h, usage unique.
 - Création de réservation : `CreateBookingHandler` exécute `isSlotTaken` + `save` dans `BookingSlotLockInterface::synchronized` (verrou nommé MySQL `GET_LOCK`, pris avant la transaction, timeout 5 s → 503) ; e-mail de confirmation envoyé hors verrou.
-- Les exceptions du domaine sont traduites en HTTP par `BookingExceptionSubscriber` et `UserExceptionSubscriber` (mêmes codes et payloads que l'ancienne API).
+- Les exceptions du domaine sont traduites en HTTP par `BookingExceptionSubscriber`, `UserExceptionSubscriber` et `ContactExceptionSubscriber` (mêmes codes et payloads que l'ancienne API).
 - Les ressources API Platform sont des DTO (`*Resource`) déclarés dans `config/packages/api_platform.yaml` (`mapping.paths`).
 
 ## Règles DDD du projet
@@ -66,6 +74,6 @@ src/
 
 ## Tests
 
-- `tests/Functionnal/` (orthographe existante, garder), namespace `App\Tests\Functionnal` : `ApiTestCase` (schéma recréé à chaque test, helpers `createUser`/`createAdmin` (renvoient un `App\User\Domain\Entity\User`), `createBooking` (renvoie l'agrégat Booking : utiliser `getNumber()` dans les URL), `api()` avec ou sans JWT), `AuthTest`, `AccessControlTest`, `BookingApiTest`, `UserApiTest`, `RateLimitTest`, `MysqlBookingSlotLockTest`. Les compteurs du rate limiter (pool `cache.rate_limiter`) sont vidés dans `ApiTestCase::setUp`. Prérequis : `doctrine:database:create --env=test` et clés JWT générées.
-- Tests unitaires dans `tests/Unit/<Context>/…` — sans kernel, sans base (`Booking/Domain`, `Booking/Application`, `User/Domain`).
+- `tests/Functionnal/` (orthographe existante, garder), namespace `App\Tests\Functionnal` : `ApiTestCase` (schéma recréé à chaque test, helpers `createUser`/`createAdmin` (renvoient un `App\User\Domain\Entity\User`), `createBooking` (renvoie l'agrégat Booking : utiliser `getNumber()` dans les URL), `api()` avec ou sans JWT), `AuthTest`, `AccessControlTest`, `BookingApiTest`, `UserApiTest`, `ContactApiTest`, `RateLimitTest`, `MysqlBookingSlotLockTest`. Les compteurs du rate limiter (pool `cache.rate_limiter`) sont vidés dans `ApiTestCase::setUp`. Prérequis : `doctrine:database:create --env=test` et clés JWT générées.
+- Tests unitaires dans `tests/Unit/<Context>/…` — sans kernel, sans base (`Booking/Domain`, `Booking/Application`, `User/Domain`, `Contact/{Domain,Application,Infrastructure}`).
 - CI : `.github/workflows/ci.yml` à la racine du dépôt (push/PR sur `master`) : job back (PHP 8.3, MySQL 8, clés JWT générées avec la passphrase factice de `.env`, PHPUnit, PHPStan) et job front (lint, types, build).
