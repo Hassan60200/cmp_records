@@ -14,11 +14,12 @@ Chaque sous-projet a son propre `CLAUDE.md` avec les détails. Lis-le avant de t
 
 ## Lancer le projet avec Docker
 
-Prérequis : Docker Desktop et `make`. Tout tourne dans des conteneurs (`docker-compose.yml`) : `php` (PHP 8.3 + Composer), `database` (MySQL 8), `front` (Node 22).
+Prérequis : Docker Desktop et `make`. Tout tourne dans des conteneurs (`docker-compose.yml`) : `php` (PHP 8.3 + Composer), `worker` (même image que `php` : worker Messenger des tâches planifiées), `database` (MySQL 8), `front` (Node 22).
 
 ```bash
 make start        # 1re fois : conteneurs, composer install, clés JWT, base, migrations
 make up / down    # démarrer / arrêter
+make worker-logs  # logs du worker (tâches planifiées : rappels de la veille)
 make test         # PHPUnit (crée la base de test si besoin)
 make lint-front   # lint du front ; make typecheck-front pour les types
 make help         # toutes les commandes
@@ -27,6 +28,7 @@ make help         # toutes les commandes
 - Back : http://localhost:8000 (HTTP, serveur PHP intégré). Front : http://localhost:3000 (`NEXT_PUBLIC_API_URL` = http://localhost:8000).
 - MySQL : `localhost:3307` depuis Windows (root / `root`, valeur factice). Dans les conteneurs, `DATABASE_URL` est fourni par `docker-compose.yml` et passe avant les fichiers `.env`.
 - E-mails : capturés par Mailpit, visibles sur http://localhost:8025 (aucun e-mail ne sort réellement).
+- Worker : le service `worker` lance `messenger:consume scheduler_booking_reminders` (Symfony Scheduler) avec `--time-limit=3600 --memory-limit=128M` et `restart: unless-stopped` (relancé par Docker, ce qui recharge aussi le code). Logs : `make worker-logs`. Envoi manuel des rappels : `docker compose exec php php bin/console app:booking:send-reminders` (`--dry-run` pour simuler).
 - Commande Symfony : `docker compose exec php php bin/console <commande>`.
 - Secrets : `.env` ne contient que des valeurs factices (`APP_SECRET`, `JWT_PASSPHRASE` = `change_me_in_env_local`). Les vraies valeurs vont dans `cmp_records_back/.env.local` (ignoré). Après tout changement de `JWT_PASSPHRASE`, régénérer les clés : `docker compose exec php php bin/console lexik:jwt:generate-keypair --overwrite` (les JWT déjà émis deviennent invalides : reconnexion nécessaire). Ne pas mettre `APP_SECRET` dans `.env.dev` : ce fichier est chargé après `.env.local` et écraserait la vraie valeur.
 - `cmp_records_back/var/` (cache, logs) est dans un volume Docker : les logs se lisent avec `docker compose exec php tail -f var/log/dev.log`. Pour un environnement nettement plus rapide sous Windows, cloner le dépôt dans WSL2 plutôt que sous `C:\`.
@@ -36,6 +38,7 @@ make help         # toutes les commandes
 - Client : inscription, login JWT, mot de passe oublié/reset par e-mail, réservation d'un créneau (calendrier, pas de 30 min), profil avec ses réservations, formulaire de contact.
 - Admin : réservations, utilisateurs, paiements, messages, graphiques.
 - E-mail de confirmation après réservation.
+- Rappel par e-mail la veille de la séance : chaque jour à 18:00 (heure de Paris, `BOOKING_REMINDER_CRON`), les clients dont la séance commence le lendemain (de 00:00 à minuit, heure de Paris) reçoivent un rappel, une seule fois par réservation (`booking.reminder_sent_at`).
 - Annulation par l'admin (`DELETE /api/bookings/{id}`, bouton dans `admin/bookings`) : e-mail d'annulation au client si la séance n'a pas commencé (`DeleteBookingHandler` → `BookingNotifierInterface::bookingCancelled`).
 
 ## État du projet (à connaître avant toute tâche)
@@ -45,8 +48,9 @@ make help         # toutes les commandes
 - **Durcissement** (branche `fix/security-hardening`) : rate limiting (429 + `Retry-After`) sur login, inscription, mot de passe oublié et création de réservation (`config/packages/rate_limiter.yaml`, `RateLimitSubscriber`) ; token de reset stocké en SHA-256 (`users.reset_token_hash`, migration `Version20261126232149`, qui invalide les demandes en cours) ; secrets factices dans `.env*`. Reste à faire : nouveau JWT après changement d'e-mail (le token porte l'e-mail), rotation des anciens secrets restés dans l'historique git, JWT hors `localStorage`, mise à jour Next.js/React et Symfony, `trusted_proxies` si l'API passe derrière un reverse proxy (sinon le rate limiting par IP voit l'IP du proxy).
 - **Chevauchement** : contrôlé par `CreateBookingHandler` (`BookingRepositoryInterface::isSlotTaken`, 409) sous verrou : vérification + insertion dans une transaction protégée par un verrou nommé MySQL (`BookingSlotLockInterface` → `MysqlBookingSlotLock`, `GET_LOCK`). Deux demandes simultanées sont sérialisées, la seconde reçoit 409 ; verrou non obtenu en 5 s → 503.
 - **Contact** (branche `feat/contact-messages`) : contexte `Contact` (agrégat `ContactMessage`, id UUID, table `contact_message`, migration `Version20261204211956` additive à jouer en dev). `POST /api/contact` public (201, 400 `{message, error}`, limité à 5 / h par IP → 429), e-mail de notification au studio (`ContactNotifierInterface` → `MailerContactNotifier`, destinataire `APP_CONTACT_EMAIL`, échec d'envoi journalisé sans faire échouer la requête) ; `GET /admin/messages` (plus récents d'abord) et `PATCH /admin/messages/{id}` (`{"read": bool}`), `ROLE_ADMIN`.
+- **Rappel de la veille** (branche `feat/booking-reminder`) : cas d'usage `SendBookingReminders` (contexte Booking), commande `app:booking:send-reminders [--dry-run]`, planifié par Symfony Scheduler (`BookingReminderSchedule`, schedule `booking_reminders`, cron `BOOKING_REMINDER_CRON`, défaut `0 18 * * *` Europe/Paris) et consommé par le conteneur `worker`. Migration `Version20261204220301` (ajout de `booking.reminder_sent_at`, additive) à jouer en dev. Un envoi en échec est journalisé, non marqué, et retenté au passage suivant (s'il a lieu avant la séance). Pas de verrou : une exécution manuelle de la commande pendant le passage du worker pourrait envoyer un doublon.
 - Front : `contact` envoie le formulaire à `POST /api/contact` (`useContactForm`) et `admin/messages` lit `GET /admin/messages` avec bascule lu / non lu (`PATCH`) et compteur de non lus (`useAdminMessages`) ; pages admin `payments` et `charts` encore sur données simulées.
-- Tests : tests fonctionnels d'authentification, de droits et des parcours User/Booking/Contact dans `tests/Functionnal/` ; tests unitaires du domaine dans `tests/Unit/`.
+- Tests : tests fonctionnels d'authentification, de droits et des parcours User/Booking/Contact et de la commande de rappel dans `tests/Functionnal/` ; tests unitaires du domaine dans `tests/Unit/`.
 
 ## Conventions générales
 
