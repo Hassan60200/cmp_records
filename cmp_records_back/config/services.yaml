@@ -6,6 +6,8 @@
 parameters:
     app.frontend_url: '%env(APP_FRONTEND_URL)%'
     app.email_from: '%env(APP_EMAIL_FROM)%'
+    # Destinataire des notifications du formulaire de contact
+    app.contact_email: '%env(APP_CONTACT_EMAIL)%'
 
 services:
     # default configuration for services in *this* file
