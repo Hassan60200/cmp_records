@@ -31,5 +31,6 @@
         <field name="service" type="string" column="service" length="255" enum-type="App\Booking\Domain\Enum\ServiceType"/>
         <field name="createdAt" type="datetime_immutable" column="created_at"/>
         <field name="updatedAt" type="datetime_immutable" column="updated_at" nullable="true"/>
+        <field name="reminderSentAt" type="datetime_immutable" column="reminder_sent_at" nullable="true"/>
     </entity>
 </doctrine-mapping>

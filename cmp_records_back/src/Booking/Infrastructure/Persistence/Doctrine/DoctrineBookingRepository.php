@@ -58,4 +58,19 @@ final class DoctrineBookingRepository implements BookingRepositoryInterface
             ->getQuery()
             ->getSingleScalarResult() > 0;
     }
+
+    public function findAwaitingReminder(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        return $this->em->createQueryBuilder()
+            ->select('b')
+            ->from(Booking::class, 'b')
+            ->where('b.slot.startAt >= :from')
+            ->andWhere('b.slot.startAt < :to')
+            ->andWhere('b.reminderSentAt IS NULL')
+            ->setParameter('from', $from, 'datetime_immutable')
+            ->setParameter('to', $to, 'datetime_immutable')
+            ->orderBy('b.slot.startAt', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
 }

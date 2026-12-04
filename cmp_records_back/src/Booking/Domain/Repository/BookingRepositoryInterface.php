@@ -25,4 +25,12 @@ interface BookingRepositoryInterface
      * (deux créneaux se chevauchent si a.start < b.end ET b.start < a.end ; des créneaux bout à bout ne se chevauchent pas).
      */
     public function isSlotTaken(TimeSlot $slot): bool;
+
+    /**
+     * Réservations dont la séance commence dans [$from, $to[ et dont le rappel n'a pas encore été envoyé,
+     * triées par heure de début.
+     *
+     * @return list<Booking>
+     */
+    public function findAwaitingReminder(\DateTimeImmutable $from, \DateTimeImmutable $to): array;
 }
