@@ -12,7 +12,8 @@ final class AuthTest extends ApiTestCase
 
         $this->assertResponseIsSuccessful();
         $data = $this->responseJson();
-        $this->assertArrayHasKey('token', $data);
+        // Le JWT est dans le cookie HttpOnly BEARER, plus dans le corps (voir JwtCookieTest)
+        $this->assertArrayNotHasKey('token', $data);
         $this->assertSame('rappeur@test.com', $data['user']['email']);
     }
 

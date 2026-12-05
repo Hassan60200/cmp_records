@@ -1,6 +1,6 @@
 "use client"
 
-import { apiFetch, apiUrl } from "@/lib/api"
+import { apiFetch } from "@/lib/api"
 import { useState, useEffect, useMemo } from "react"
 import { useAuth } from "@/hooks/useAuth"
 import type { DateSelectArg } from "@fullcalendar/core"
@@ -98,10 +98,7 @@ export function useBooking() {
     const getServices = async () => {
         try {
             setIsLoadingServices(true)
-            const response = await fetch(apiUrl("/api/booking/services"), {
-                method: "GET",
-                headers: { "Content-Type": "application/json" },
-            })
+            const response = await apiFetch("/api/booking/services", { auth: false })
             if (!response.ok) throw new Error(`HTTP ${response.status}`)
             const data = await response.json()
             setServices(data)
@@ -116,7 +113,7 @@ export function useBooking() {
     // Récupérer les créneaux déjà pris (aucune donnée client : seulement début et fin)
     const getBookings = async () => {
         try {
-            // Route publique : pas de token (un token expiré ferait répondre 401 même ici)
+            // Route publique : un 401 ne déclenche pas de redirection vers /login
             const response = await apiFetch("/api/booking/slots", { auth: false })
             if (!response.ok) return
             const slots: { startAt: string; endAt: string }[] = await response.json()

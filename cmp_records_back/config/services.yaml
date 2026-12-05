@@ -24,3 +24,13 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+    # Authenticator JWT du firewall main : celui de Lexik, sauf qu'un token invalide ou expiré (cookie BEARER
+    # périmé) est ignoré sur une route publique au lieu de répondre 401 (voir la classe)
+    App\User\Infrastructure\Security\JwtAuthenticator:
+        parent: lexik_jwt_authentication.security.jwt_authenticator
+        abstract: true
+        autowire: false
+        autoconfigure: false
+        arguments:
+            $accessMap: '@security.access_map'

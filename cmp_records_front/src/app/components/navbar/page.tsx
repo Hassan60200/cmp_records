@@ -22,7 +22,7 @@ export function DynamicNavbar() {
         useAuth()
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
     const handleLogout = () => {
-        logout()
+        void logout()
         setIsMobileMenuOpen(false)
     }
 
