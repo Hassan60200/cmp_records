@@ -1,14 +1,19 @@
 # cmp_records_front — Next.js
 
+Next.js 16.5 (App Router, Turbopack par défaut en dev et en build), React 19.3, TypeScript strict, ESLint 9 (config flat), Node.js >= 20.9 (Node 22 dans Docker et en CI).
+
 ## Commandes
 
 ```bash
 npm install
-npm run dev      # http://localhost:3000 (Turbopack)
-npm run build
-npm run lint
+npm run dev      # http://localhost:3000 (Turbopack par défaut, plus d'option --turbopack)
+npm run build    # ne lance plus le lint
+npm run lint     # CLI ESLint (`eslint .`, config eslint.config.mjs) : `next lint` n'existe plus
+npx tsc --noEmit # vérification des types (make typecheck-front)
 npx shadcn@latest add <composant>   # ajoute un composant dans src/components/ui
 ```
+
+Dans Docker : `make lint-front`, `make typecheck-front`. `next dev` écrit dans `.next/dev` et `next build` dans `.next` : les deux peuvent tourner en même temps.
 
 L'URL de l'API vient de `NEXT_PUBLIC_API_URL` (copier `.env.example` en `.env.local`) ; par défaut `https://localhost:8000`.
 
@@ -36,6 +41,9 @@ L'URL de l'API vient de `NEXT_PUBLIC_API_URL` (copier `.env.example` en `.env.lo
 - Réservations (`src/lib/bookings.ts`) : deux notions distinctes. `BookingStatus` (`pending` | `confirmed` | `cancelled`, champs `status` et `cancelledAt`) vient du back ; `BookingTiming` (`upcoming` | `past`, champ `timing`) est calculé côté front à partir de la date. Une réservation annulée reste dans les listes et n'est pas comptée dans « À venir » / « Passées ».
 - Annulation : le client passe par `POST /api/bookings/{id}/cancel` (`useUserBookings.cancelBooking`), l'admin par `DELETE /api/bookings/{id}` (`useAdminBookings`, 204 sans corps : la ligne passe à `cancelled` localement). `canCustomerCancel` (non annulée et début dans 48 h ou plus) ne sert qu'à afficher le bouton : le back reste la référence, afficher son message en cas de 409.
 - Presque tout est en composants client (`"use client"`).
+- **Next.js 16** : les API de requête (`params`, `searchParams`, `cookies()`, `headers()`, `draftMode()`) ne sont plus qu'asynchrones dans les pages, layouts et routes serveur (`await props.params`) ; côté client, `reset-password` lit le token avec `useSearchParams()`. `next/image` : seule la qualité 75 est autorisée par défaut (`images.qualities`) et une source locale avec query string exige `images.localPatterns`.
+- Lint : `eslint-plugin-react-hooks` 7 (apporté par eslint-config-next 16) ajoute des règles React Compiler ; `react-hooks/set-state-in-effect` est en avertissement dans `eslint.config.mjs` car le chargement au montage des hooks de données (`useEffect(() => { void refresh() })`) le déclenche, à refactorer à part. ESLint reste en 9 : eslint-plugin-react, -import et -jsx-a11y n'acceptent pas encore ESLint 10.
+- `next dev` génère `AGENTS.md` (blocs gérés par Next.js) ; désactivable par `agentRules: false` et `experimental.agentUpgrade: false` dans `next.config.ts`.
 
 ## Conventions
 
