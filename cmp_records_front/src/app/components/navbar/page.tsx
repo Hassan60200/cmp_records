@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { Badge } from "@/components/ui/badge"
-import { Menu, User, LogOut, Settings, Calendar, Shield, Phone, Home, Loader2, Crown, UserCheck, ChevronDown, Users, MessageSquare ,CreditCard  } from "lucide-react"
+import { Menu, User, LogOut, Settings, Calendar, Shield, Phone, Home, Loader2, Crown, UserCheck, ChevronDown, Users, MessageSquare ,CreditCard, ChartColumn  } from "lucide-react"
 import { useAuth } from "@/hooks/useAuth"
 
 export function DynamicNavbar() {
@@ -126,6 +126,14 @@ export function DynamicNavbar() {
                                                 <Link href="/admin/payments" className="flex items-center w-full">
                                                     <CreditCard className="mr-2 h-4 w-4"/>
                                                     Paiements
+                                                </Link>
+                                            </DropdownMenuItem>
+
+                                            <DropdownMenuItem
+                                                className="text-gray-300 hover:bg-gray-700 hover:text-yellow-400 focus:bg-gray-700 focus:text-yellow-400">
+                                                <Link href="/admin/charts" className="flex items-center w-full">
+                                                    <ChartColumn className="mr-2 h-4 w-4"/>
+                                                    Statistiques
                                                 </Link>
                                             </DropdownMenuItem>
                                         </DropdownMenuContent>
