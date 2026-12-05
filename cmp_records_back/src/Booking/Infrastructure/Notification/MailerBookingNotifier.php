@@ -16,7 +16,8 @@ use Twig\Environment;
 /**
  * E-mails de réservation envoyés au client :
  * - confirmation (templates/emails/booking_confirmation.html.twig) ;
- * - annulation (templates/emails/booking_cancellation.html.twig) ;
+ * - annulation par le studio (templates/emails/booking_cancellation.html.twig) ;
+ * - confirmation d'une annulation demandée par le client (templates/emails/booking_cancellation_confirmation.html.twig) ;
  * - rappel de la veille (templates/emails/booking_reminder.html.twig) : ici un échec est remonté à l'appelant,
  *   qui retentera l'envoi au passage suivant.
  * Le client est lu dans le contexte User (adaptateur d'Infrastructure : le domaine Booking n'en dépend pas).
@@ -47,6 +48,15 @@ final class MailerBookingNotifier implements BookingNotifierInterface
             $booking,
             'emails/booking_cancellation.html.twig',
             sprintf('Annulation de votre réservation #%d - Studio d\'enregistrement', $booking->getNumber()),
+        );
+    }
+
+    public function bookingCancellationConfirmed(Booking $booking): void
+    {
+        $this->send(
+            $booking,
+            'emails/booking_cancellation_confirmation.html.twig',
+            sprintf('Confirmation de l\'annulation de votre réservation #%d - Studio d\'enregistrement', $booking->getNumber()),
         );
     }
 
@@ -95,6 +105,8 @@ final class MailerBookingNotifier implements BookingNotifierInterface
                 'endAt' => $booking->getSlot()->getEndAt(),
                 'totalTime' => $booking->getTotalTime(),
                 'createdAt' => $booking->getCreatedAt(),
+                'status' => $booking->getStatus()->value,
+                'cancelledAt' => $booking->getCancelledAt(),
             ],
         ]);
 

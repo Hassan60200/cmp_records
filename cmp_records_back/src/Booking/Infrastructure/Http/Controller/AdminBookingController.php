@@ -23,6 +23,8 @@ final class AdminBookingController extends AbstractController
             'endAt' => $b->endAt->format('Y-m-d H:i:s'),
             'totalTime' => $b->totalTime,
             'createdAt' => $b->createdAt->format('Y-m-d H:i:s'),
+            'status' => $b->status->value,
+            'cancelledAt' => $b->cancelledAt?->format('Y-m-d H:i:s'),
             'user' => [
                 'id' => $b->customer?->id,
                 'firstName' => $b->customer?->firstName,

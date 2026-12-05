@@ -3,7 +3,9 @@
     Agrégat Booking sur la table `booking` existante :
     - `id` (INT auto-incrémenté) reste la clé primaire technique ; c'est le numéro de réservation ($number),
       exposé par l'API sous la clé "id" (contrat du front inchangé) ;
-    - `uuid` est l'identité du domaine ($id, UUID v4).
+    - `uuid` est l'identité du domaine ($id, UUID v4) ;
+    - `status` (pending / confirmed / cancelled) et `cancelled_at` : cycle de vie, une annulation ne supprime
+      pas la ligne.
     La clé étrangère user_id -> users.id est ajoutée au schéma par BookingSchemaListener
     (le domaine ne référence le client que par son UserId, sans association Doctrine).
 -->
@@ -32,5 +34,7 @@
         <field name="createdAt" type="datetime_immutable" column="created_at"/>
         <field name="updatedAt" type="datetime_immutable" column="updated_at" nullable="true"/>
         <field name="reminderSentAt" type="datetime_immutable" column="reminder_sent_at" nullable="true"/>
+        <field name="status" type="string" column="status" length="20" enum-type="App\Booking\Domain\Enum\BookingStatus"/>
+        <field name="cancelledAt" type="datetime_immutable" column="cancelled_at" nullable="true"/>
     </entity>
 </doctrine-mapping>

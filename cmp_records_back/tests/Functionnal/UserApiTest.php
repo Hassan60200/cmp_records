@@ -236,7 +236,8 @@ final class UserApiTest extends ApiTestCase
         $this->api('GET', '/admin/bookings', $admin);
         $this->assertResponseIsSuccessful();
         $booking = $this->responseJson()[0];
-        $this->assertSame(['id', 'startAt', 'endAt', 'totalTime', 'createdAt', 'user', 'service'], array_keys($booking));
+        $this->assertSame(['id', 'startAt', 'endAt', 'totalTime', 'createdAt', 'status', 'cancelledAt', 'user', 'service'], array_keys($booking));
+        $this->assertSame('confirmed', $booking['status']);
         $this->assertSame('01:30:00', $booking['totalTime']);
         $this->assertSame('client@test.com', $booking['user']['email']);
         $this->assertSame(['id' => 'recording', 'name' => 'RECORDING'], $booking['service']);

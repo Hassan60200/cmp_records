@@ -3,6 +3,7 @@
 namespace App\Booking\Infrastructure\Persistence\Doctrine;
 
 use App\Booking\Domain\Entity\Booking;
+use App\Booking\Domain\Enum\BookingStatus;
 use App\Booking\Domain\Repository\BookingRepositoryInterface;
 use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Shared\Domain\ValueObject\UserId;
@@ -27,12 +28,6 @@ final class DoctrineBookingRepository implements BookingRepositoryInterface
         return $this->em->getRepository(Booking::class)->findOneBy(['id' => $id]);
     }
 
-    public function remove(Booking $booking): void
-    {
-        $this->em->remove($booking);
-        $this->em->flush();
-    }
-
     public function findByUser(UserId $userId): array
     {
         return $this->em->createQueryBuilder()
@@ -47,12 +42,14 @@ final class DoctrineBookingRepository implements BookingRepositoryInterface
 
     public function isSlotTaken(TimeSlot $slot): bool
     {
-        // Chevauchement : existant.start < nouveau.end ET nouveau.start < existant.end
+        // Chevauchement : existant.start < nouveau.end ET nouveau.start < existant.end ; une réservation annulée libère son créneau
         return (int) $this->em->createQueryBuilder()
             ->select('COUNT(b.number)')
             ->from(Booking::class, 'b')
             ->where('b.slot.startAt < :end')
             ->andWhere('b.slot.endAt > :start')
+            ->andWhere('b.status <> :cancelled')
+            ->setParameter('cancelled', BookingStatus::CANCELLED->value)
             ->setParameter('start', $slot->getStartAt(), 'datetime_immutable')
             ->setParameter('end', $slot->getEndAt(), 'datetime_immutable')
             ->getQuery()
@@ -67,6 +64,8 @@ final class DoctrineBookingRepository implements BookingRepositoryInterface
             ->where('b.slot.startAt >= :from')
             ->andWhere('b.slot.startAt < :to')
             ->andWhere('b.reminderSentAt IS NULL')
+            ->andWhere('b.status <> :cancelled')
+            ->setParameter('cancelled', BookingStatus::CANCELLED->value)
             ->setParameter('from', $from, 'datetime_immutable')
             ->setParameter('to', $to, 'datetime_immutable')
             ->orderBy('b.slot.startAt', 'ASC')

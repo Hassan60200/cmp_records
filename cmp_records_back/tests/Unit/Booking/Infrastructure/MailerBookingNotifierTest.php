@@ -71,6 +71,16 @@ final class MailerBookingNotifierTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    public function testCancellationConfirmationFailureIsSwallowed(): void
+    {
+        $booking = self::booking();
+        $booking->cancelByCustomer(new \DateTimeImmutable('-2 days'));
+
+        $this->notifier(self::failingMailer(), self::customer())->bookingCancellationConfirmed($booking);
+
+        $this->addToAssertionCount(1);
+    }
+
     private function notifier(MailerInterface $mailer, ?User $customer): MailerBookingNotifier
     {
         $users = new class($customer) implements UserRepositoryInterface {
@@ -90,6 +100,7 @@ final class MailerBookingNotifierTest extends TestCase
             new Environment(new ArrayLoader([
                 'emails/booking_reminder.html.twig' => $template,
                 'emails/booking_confirmation.html.twig' => $template,
+                'emails/booking_cancellation_confirmation.html.twig' => $template,
             ])),
             $users,
             new NullLogger(),

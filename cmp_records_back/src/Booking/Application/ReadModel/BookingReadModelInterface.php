@@ -13,19 +13,21 @@ interface BookingReadModelInterface
     public function findByNumber(int $number): ?BookingView;
 
     /**
+     * Réservations du client, annulées comprises (chaque vue porte son statut).
+     *
      * @return list<BookingView>
      */
     public function findByCustomer(UserId $userId): array;
 
     /**
-     * Toutes les réservations, avec le client renseigné (vue admin).
+     * Toutes les réservations, annulées comprises, avec le client renseigné (vue admin).
      *
      * @return list<BookingView>
      */
     public function findAllWithCustomer(): array;
 
     /**
-     * Créneaux occupés qui chevauchent [from, to[, triés par début.
+     * Créneaux occupés (réservations non annulées) qui chevauchent [from, to[, triés par début.
      *
      * @return list<TimeSlot>
      */

@@ -3,10 +3,12 @@
 namespace App\Tests\Functionnal;
 
 use App\Booking\Domain\Entity\Booking;
+use App\Booking\Domain\Enum\BookingStatus;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Création de réservation (constat E1 de l'audit) et créneaux occupés pour le calendrier.
+ * Création de réservation (constat E1 de l'audit), créneaux occupés pour le calendrier
+ * et annulation (client : POST /api/bookings/{id}/cancel ; studio : DELETE /api/bookings/{id}).
  */
 final class BookingApiTest extends ApiTestCase
 {
@@ -142,6 +144,14 @@ final class BookingApiTest extends ApiTestCase
         $this->assertEmailAddressContains($email, 'To', 'client@test.com');
         $this->assertEmailHeaderSame($email, 'Subject', sprintf('Annulation de votre réservation #%d - Studio d\'enregistrement', $booking->getNumber()));
         $this->assertEmailHtmlBodyContains($email, 'Enregistrement');
+        $this->assertEmailHtmlBodyContains($email, 'par le studio');
+
+        // Annulation logique : la réservation reste, avec son statut et sa date d'annulation
+        $this->em->clear();
+        $reloaded = $this->em->find(Booking::class, $booking->getNumber());
+        $this->assertNotNull($reloaded);
+        $this->assertSame(BookingStatus::CANCELLED, $reloaded->getStatus());
+        $this->assertNotNull($reloaded->getCancelledAt());
     }
 
     public function testDeletingAPastBookingSendsNoEmail(): void
@@ -165,5 +175,151 @@ final class BookingApiTest extends ApiTestCase
 
         $this->assertResponseStatusCodeSame(204);
         $this->assertEmailCount(0);
+        $this->em->clear();
+        $this->assertSame(BookingStatus::CANCELLED, $this->em->find(Booking::class, $booking->getNumber())?->getStatus());
+    }
+
+    public function testAdminCannotCancelABookingTwice(): void
+    {
+        $customer = $this->createUser('client@test.com');
+        $admin = $this->createAdmin();
+        $booking = $this->createBooking($customer, '+3 days 10:00', '+3 days 11:00');
+
+        $this->api('DELETE', '/api/bookings/'.$booking->getNumber(), $admin);
+        $this->assertResponseStatusCodeSame(204);
+        $this->assertEmailCount(1);
+
+        $this->api('DELETE', '/api/bookings/'.$booking->getNumber(), $admin);
+        $this->assertResponseStatusCodeSame(409);
+        $this->assertSame('Cette réservation est déjà annulée.', $this->responseJson()['message']);
+        $this->assertEmailCount(0, message: 'pas de second e-mail');
+    }
+
+    public function testCustomerCanCancelOwnBookingMoreThan48HoursAhead(): void
+    {
+        $customer = $this->createUser('client@test.com');
+        $booking = $this->createBooking($customer, '+7 days 10:00', '+7 days 11:00');
+
+        $this->api('POST', '/api/bookings/'.$booking->getNumber().'/cancel', $customer);
+
+        $this->assertResponseStatusCodeSame(200);
+        $json = $this->responseJson();
+        $this->assertSame($booking->getNumber(), $json['id']);
+        $this->assertSame('cancelled', $json['status']);
+        $this->assertNotNull($json['cancelledAt']);
+
+        $this->assertEmailCount(1);
+        $email = $this->getMailerMessage();
+        $this->assertEmailAddressContains($email, 'To', 'client@test.com');
+        $this->assertEmailHeaderSame($email, 'Subject', sprintf('Confirmation de l\'annulation de votre réservation #%d - Studio d\'enregistrement', $booking->getNumber()));
+        $this->assertEmailHtmlBodyContains($email, 'à votre demande');
+
+        // Pas de suppression physique
+        $this->em->clear();
+        $this->assertSame(BookingStatus::CANCELLED, $this->em->find(Booking::class, $booking->getNumber())?->getStatus());
+    }
+
+    public function testCustomerCannotCancelLessThan48HoursAhead(): void
+    {
+        $customer = $this->createUser('client@test.com');
+        $booking = $this->createBooking($customer, '+1 day 10:00', '+1 day 11:00');
+
+        $this->api('POST', '/api/bookings/'.$booking->getNumber().'/cancel', $customer);
+
+        $this->assertResponseStatusCodeSame(409);
+        $this->assertStringContainsString('48 h', $this->responseJson()['message']);
+        $this->assertEmailCount(0);
+        $this->em->clear();
+        $this->assertSame(BookingStatus::CONFIRMED, $this->em->find(Booking::class, $booking->getNumber())?->getStatus());
+    }
+
+    public function testCustomerCannotCancelSomeoneElsesBooking(): void
+    {
+        $customer = $this->createUser('client@test.com');
+        $other = $this->createUser('autre@test.com');
+        $booking = $this->createBooking($other, '+7 days 10:00', '+7 days 11:00');
+
+        $this->api('POST', '/api/bookings/'.$booking->getNumber().'/cancel', $customer);
+
+        $this->assertResponseStatusCodeSame(403);
+        $this->em->clear();
+        $this->assertSame(BookingStatus::CONFIRMED, $this->em->find(Booking::class, $booking->getNumber())?->getStatus());
+    }
+
+    public function testCustomerCannotCancelTwice(): void
+    {
+        $customer = $this->createUser('client@test.com');
+        $booking = $this->createBooking($customer, '+7 days 10:00', '+7 days 11:00');
+
+        $this->api('POST', '/api/bookings/'.$booking->getNumber().'/cancel', $customer);
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertEmailCount(1);
+
+        $this->api('POST', '/api/bookings/'.$booking->getNumber().'/cancel', $customer);
+        $this->assertResponseStatusCodeSame(409);
+        $this->assertSame('Cette réservation est déjà annulée.', $this->responseJson()['message']);
+        $this->assertEmailCount(0, message: 'pas de second e-mail');
+    }
+
+    public function testCancellingAnUnknownBookingIsNotFound(): void
+    {
+        $customer = $this->createUser('client@test.com');
+
+        $this->api('POST', '/api/bookings/999999/cancel', $customer);
+
+        $this->assertResponseStatusCodeSame(404);
+    }
+
+    public function testCancelledSlotIsFreeAgain(): void
+    {
+        $first = $this->createUser('premier@test.com');
+        $second = $this->createUser('second@test.com');
+        $day = (new \DateTimeImmutable('+7 days'))->format('Y-m-d');
+        $booking = $this->createBooking($first, $day.' 14:00', $day.' 16:00');
+
+        $this->api('POST', '/api/bookings/'.$booking->getNumber().'/cancel', $first);
+        $this->assertResponseStatusCodeSame(200);
+
+        // Le créneau n'est plus grisé dans le calendrier…
+        $this->api('GET', '/api/booking/slots');
+        $this->assertSame([], $this->responseJson());
+
+        // … et peut être réservé à nouveau (contrôle de chevauchement sous verrou)
+        $this->api('POST', '/api/bookings', $second, [
+            'service' => 1,
+            'startAt' => $day.'T14:00:00',
+            'endAt' => $day.'T16:00:00',
+        ]);
+        $this->assertResponseStatusCodeSame(201);
+
+        $this->api('GET', '/api/booking/slots');
+        $this->assertSame([['startAt' => $day.'T14:00:00', 'endAt' => $day.'T16:00:00']], $this->responseJson());
+    }
+
+    public function testStatusIsExposedInProfileAndAdminLists(): void
+    {
+        $customer = $this->createUser('client@test.com');
+        $admin = $this->createAdmin();
+        $kept = $this->createBooking($customer, '+7 days 10:00', '+7 days 11:00');
+        $cancelled = $this->createBooking($customer, '+8 days 10:00', '+8 days 11:00');
+        $cancelled->cancelByAdmin();
+        $this->em->flush();
+
+        $this->api('GET', '/api/bookings/user/'.$customer->getId(), $customer);
+        $this->assertResponseIsSuccessful();
+        $statuses = array_column($this->responseJson(), 'status', 'id');
+        $this->assertSame(['confirmed', 'cancelled'], [$statuses[$kept->getNumber()], $statuses[$cancelled->getNumber()]]);
+
+        $this->api('GET', '/admin/bookings', $admin);
+        $this->assertResponseIsSuccessful();
+        $rows = array_column($this->responseJson(), null, 'id');
+        $this->assertSame('confirmed', $rows[$kept->getNumber()]['status']);
+        $this->assertNull($rows[$kept->getNumber()]['cancelledAt']);
+        $this->assertSame('cancelled', $rows[$cancelled->getNumber()]['status']);
+        $this->assertNotNull($rows[$cancelled->getNumber()]['cancelledAt']);
+
+        $this->api('GET', '/api/bookings/'.$cancelled->getNumber(), $customer);
+        $this->assertResponseIsSuccessful();
+        $this->assertSame('cancelled', $this->responseJson()['status']);
     }
 }

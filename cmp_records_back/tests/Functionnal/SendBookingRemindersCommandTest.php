@@ -50,6 +50,23 @@ final class SendBookingRemindersCommandTest extends ApiTestCase
         $this->assertEmailCount(1);
     }
 
+    public function testCancelledBookingsAreNotReminded(): void
+    {
+        $customer = $this->createUser('client@test.com');
+        $cancelled = $this->createBooking($customer, 'tomorrow 10:00 Europe/Paris', 'tomorrow 11:00 Europe/Paris');
+        $cancelled->cancelByAdmin();
+        $this->repository()->save($cancelled);
+
+        $tester = $this->runCommand();
+
+        $this->assertSame(Command::SUCCESS, $tester->getStatusCode());
+        $this->assertStringContainsString('0 rappel(s) envoyé(s)', $tester->getDisplay());
+        $this->assertEmailCount(0);
+
+        $this->em->clear();
+        $this->assertNull($this->reload($cancelled)->getReminderSentAt());
+    }
+
     public function testDryRunSendsNothing(): void
     {
         $customer = $this->createUser('client@test.com');

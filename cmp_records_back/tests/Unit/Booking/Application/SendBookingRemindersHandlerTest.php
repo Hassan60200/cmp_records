@@ -163,7 +163,6 @@ final class InMemoryReminderBookingRepository implements BookingRepositoryInterf
 
     public function save(Booking $booking): void { $this->saved[] = $booking; }
     public function findById(Uuid $id): ?Booking { return null; }
-    public function remove(Booking $booking): void {}
     public function findByUser(UserId $userId): array { return []; }
     public function isSlotTaken(TimeSlot $slot): bool { return false; }
 
@@ -189,6 +188,7 @@ final class RecordingReminderNotifier implements BookingNotifierInterface
 
     public function bookingConfirmed(Booking $booking): void {}
     public function bookingCancelled(Booking $booking): void {}
+    public function bookingCancellationConfirmed(Booking $booking): void {}
 
     public function bookingReminder(Booking $booking): void
     {

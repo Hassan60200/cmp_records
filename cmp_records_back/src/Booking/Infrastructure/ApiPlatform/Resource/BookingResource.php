@@ -15,7 +15,7 @@ use App\Booking\Infrastructure\ApiPlatform\State\DeleteBookingProcessor;
  * Ressource API Platform « Booking » (remplace les attributs #[ApiResource] de l'ancienne entité) :
  * GET /api/bookings/{id}, GET /api/bookings, DELETE /api/bookings/{id}. {id} = numéro de réservation.
  *
- * Création : POST /api/bookings (BookingController::create).
+ * Création : POST /api/bookings (BookingController::create). Annulation client : POST /api/bookings/{id}/cancel.
  * Liste par client : GET /api/bookings/user/{userId}. Créneaux occupés : GET /api/booking/slots.
  * Catalogue : GET /api/booking/services.
  */
@@ -24,7 +24,8 @@ use App\Booking\Infrastructure\ApiPlatform\State\DeleteBookingProcessor;
     operations: [
         new Get(security: "is_granted('ROLE_ADMIN') or object.userId == user.getId()"),
         new GetCollection(security: "is_granted('ROLE_ADMIN')"),
-        new Delete(security: "is_granted('ROLE_ADMIN')", processor: DeleteBookingProcessor::class), // pas d'annulation client tant qu'aucune règle n'est définie
+        // Annulation logique par le studio (le client annule via POST /api/bookings/{id}/cancel, BookingController::cancel)
+        new Delete(security: "is_granted('ROLE_ADMIN')", processor: DeleteBookingProcessor::class),
     ],
     provider: BookingProvider::class,
 )]
@@ -41,6 +42,9 @@ final class BookingResource
         public string $service,
         public \DateTimeImmutable $createdAt,
         public ?\DateTimeImmutable $updatedAt,
+        /** pending | confirmed | cancelled */
+        public string $status,
+        public ?\DateTimeImmutable $cancelledAt,
     ) {}
 
     public static function fromView(BookingView $view): self
@@ -55,6 +59,8 @@ final class BookingResource
             service: $view->service->value,
             createdAt: $view->createdAt,
             updatedAt: $view->updatedAt,
+            status: $view->status->value,
+            cancelledAt: $view->cancelledAt,
         );
     }
 }
