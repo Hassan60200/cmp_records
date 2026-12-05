@@ -43,7 +43,7 @@ L'URL de l'API vient de `NEXT_PUBLIC_API_URL` (copier `.env.example` en `.env.lo
 - Presque tout est en composants client (`"use client"`).
 - **Next.js 16** : les API de requête (`params`, `searchParams`, `cookies()`, `headers()`, `draftMode()`) ne sont plus qu'asynchrones dans les pages, layouts et routes serveur (`await props.params`) ; côté client, `reset-password` lit le token avec `useSearchParams()`. `next/image` : seule la qualité 75 est autorisée par défaut (`images.qualities`) et une source locale avec query string exige `images.localPatterns`.
 - Lint : `eslint-plugin-react-hooks` 7 (apporté par eslint-config-next 16) ajoute des règles React Compiler ; `react-hooks/set-state-in-effect` est en avertissement dans `eslint.config.mjs` car le chargement au montage des hooks de données (`useEffect(() => { void refresh() })`) le déclenche, à refactorer à part. ESLint reste en 9 : eslint-plugin-react, -import et -jsx-a11y n'acceptent pas encore ESLint 10.
-- `next dev` génère `AGENTS.md` (blocs gérés par Next.js) ; désactivable par `agentRules: false` et `experimental.agentUpgrade: false` dans `next.config.ts`.
+- `next dev` génère `AGENTS.md` (blocs gérés par Next.js), ignoré par git ; désactivable par `agentRules: false` et `experimental.agentUpgrade: false` dans `next.config.ts`.
 
 ## Conventions
 
