@@ -25,7 +25,7 @@ export function useContactForm() {
 
         const phone = payload.phone.trim()
         try {
-            // Route publique : pas de token (un token expiré ferait répondre 401 même ici)
+            // Route publique : un 401 ne déclenche pas de redirection vers /login
             const res = await apiFetch("/api/contact", {
                 method: "POST",
                 auth: false,
