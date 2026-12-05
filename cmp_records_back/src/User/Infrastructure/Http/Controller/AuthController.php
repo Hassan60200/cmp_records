@@ -12,6 +12,7 @@ use App\User\Application\Query\Authenticate\AuthenticateHandler;
 use App\User\Application\Query\Authenticate\AuthenticateQuery;
 use App\User\Application\Query\CheckResetToken\CheckResetTokenHandler;
 use App\User\Application\Query\CheckResetToken\CheckResetTokenQuery;
+use App\User\Infrastructure\Security\JwtCookieFactory;
 use App\User\Infrastructure\Security\SecurityUser;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -27,7 +28,7 @@ use Symfony\Component\Routing\Attribute\Route;
 final class AuthController extends AbstractController
 {
     #[Route('/api/login', name: 'api_login', methods: ['POST'])]
-    public function login(Request $request, AuthenticateHandler $authenticate, JWTTokenManagerInterface $jwtManager): JsonResponse
+    public function login(Request $request, AuthenticateHandler $authenticate, JWTTokenManagerInterface $jwtManager, JwtCookieFactory $jwtCookie): JsonResponse
     {
         $data = json_decode($request->getContent(), true);
         if (!\is_array($data) || !\is_string($data['email'] ?? null) || !\is_string($data['password'] ?? null)) {
@@ -40,8 +41,8 @@ final class AuthController extends AbstractController
             return new JsonResponse(['message' => 'Identifiants invalides.'], Response::HTTP_UNAUTHORIZED);
         }
 
-        return new JsonResponse([
-            'token' => $jwtManager->create(SecurityUser::fromView($user)),
+        // Le JWT part uniquement dans le cookie HttpOnly BEARER (illisible en JavaScript), jamais dans le corps
+        $response = new JsonResponse([
             'user' => [
                 'id' => $user->id,
                 'email' => $user->email,
@@ -51,6 +52,23 @@ final class AuthController extends AbstractController
                 'cellPhone' => $user->cellPhone,
             ],
         ], Response::HTTP_OK);
+        $response->headers->setCookie($jwtCookie->issue($jwtManager->create(SecurityUser::fromView($user))));
+
+        return $response;
+    }
+
+    /**
+     * Supprime le cookie BEARER. Route publique : la déconnexion doit fonctionner même avec un token expiré ou
+     * absent (sur une route PUBLIC_ACCESS, JwtAuthenticator ignore un token périmé au lieu de répondre 401). Le JWT lui-même
+     * reste valide jusqu'à son expiration (pas de liste de révocation) : seul le navigateur l'oublie.
+     */
+    #[Route('/api/logout', name: 'api_logout', methods: ['POST'])]
+    public function logout(JwtCookieFactory $jwtCookie): Response
+    {
+        $response = new Response(null, Response::HTTP_NO_CONTENT);
+        $response->headers->setCookie($jwtCookie->expire());
+
+        return $response;
     }
 
     #[Route('/api/registration', name: 'api_registration', methods: ['POST'])]

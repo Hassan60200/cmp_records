@@ -15,8 +15,11 @@ security:
             lazy: true
             provider: app_user_provider
             stateless: true
-            # Le token est émis par AuthController::login et vérifié ici à chaque requête
-            jwt: ~
+            # Le token est émis par AuthController::login (cookie HttpOnly BEARER) et vérifié ici à chaque requête,
+            # lu dans l'en-tête Authorization ou, à défaut, dans le cookie (token_extractors, lexik_jwt_authentication.yaml)
+            # Authenticator Lexik étendu : token périmé ignoré sur les routes publiques (JwtAuthenticator)
+            jwt:
+                authenticator: App\User\Infrastructure\Security\JwtAuthenticator
 
             # activate different ways to authenticate
             # https://symfony.com/doc/current/security.html#the-firewall
@@ -33,6 +36,8 @@ security:
         - { path: '^/', roles: PUBLIC_ACCESS, methods: [ OPTIONS ] }
         # Routes publiques
         - { path: '^/api/(login|registration)$', roles: PUBLIC_ACCESS }
+        # Déconnexion (suppression du cookie BEARER) possible même avec un token expiré
+        - { path: '^/api/logout$', roles: PUBLIC_ACCESS, methods: [ POST ] }
         - { path: '^/(forgot|reset)/password$', roles: PUBLIC_ACCESS }
         - { path: '^/verify/', roles: PUBLIC_ACCESS }
         - { path: '^/api/booking/(services|slots)$', roles: PUBLIC_ACCESS, methods: [ GET ] }
