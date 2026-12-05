@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Reporting\Application\ReadModel;
+
+use App\Reporting\Domain\ValueObject\StatsPeriod;
+
+/**
+ * Résultat de GetDashboardStats.
+ */
+final class DashboardStats
+{
+    /**
+     * @param list<array{month: string, confirmed: int, cancelled: int, newCustomers: int, confirmedMinutes: int}> $monthly
+     *        tous les mois de la période, à 0 s'ils n'ont aucune donnée
+     * @param list<ServiceFigures> $services tous les services, à 0 s'ils n'ont aucune réservation confirmée
+     * @param list<UpcomingBooking> $upcoming
+     * @param list<PopularSlot> $popularSlots
+     */
+    public function __construct(
+        public readonly StatsPeriod $period,
+        public readonly int $confirmed,
+        public readonly int $cancelled,
+        /** En attente d'acompte : comptées à part, exclues des autres chiffres (jamais produites aujourd'hui). */
+        public readonly int $pending,
+        /** Annulées / (confirmées + annulées), en pourcentage arrondi à 0,1 ; 0 sans réservation. */
+        public readonly float $cancellationRate,
+        public readonly int $confirmedMinutes,
+        public readonly int $newCustomers,
+        public readonly int $unreadMessages,
+        public readonly array $monthly,
+        public readonly array $services,
+        public readonly array $upcoming,
+        public readonly array $popularSlots,
+    ) {}
+}

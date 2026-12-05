@@ -22,6 +22,21 @@ final class UserTest extends TestCase
         $this->assertSame('hash', $user->getPasswordHash());
     }
 
+    public function testRegistrationDateIsKept(): void
+    {
+        $registeredAt = new \DateTimeImmutable('2026-05-01 10:00:00');
+        $user = User::register(
+            PersonName::create('Jean', 'Dupont'),
+            Email::fromString('client@test.com'),
+            PhoneNumber::fromString('0600000000'),
+            'hash',
+            $registeredAt,
+        );
+
+        $this->assertSame($registeredAt, $user->getCreatedAt());
+        $this->assertNotNull(self::register()->getCreatedAt(), 'par défaut : maintenant');
+    }
+
     public function testPromoteToAdminIsIdempotent(): void
     {
         $user = self::register();
