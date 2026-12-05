@@ -73,13 +73,6 @@ function useAuthState() {
         return () => setUnauthorizedHandler(null)
     }, [clearAuth, router])
 
-    useEffect(() => {
-        LEGACY_KEYS.forEach((key) => window.localStorage.removeItem(key))
-        checkAuthStatus()
-        // Une seule vérification au montage du provider
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [])
-
     // `auth: false` : vérification de session, un 401 veut juste dire « déconnecté » (pas de redirection)
     const fetchUserInfo = async (
         userId: number,
@@ -118,6 +111,13 @@ function useAuthState() {
             setAuthState(LOGGED_OUT)
         }
     }
+
+    useEffect(() => {
+        LEGACY_KEYS.forEach((key) => window.localStorage.removeItem(key))
+        checkAuthStatus()
+        // Une seule vérification au montage du provider
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
 
     // Déconnexion : seul le back peut supprimer le cookie HttpOnly (POST /api/logout). L'état local est vidé
     // même si l'appel échoue (réseau coupé) : le cookie expirera de lui-même.
