@@ -29,7 +29,8 @@ L'URL de l'API vient de `NEXT_PUBLIC_API_URL` (copier `.env.example` en `.env.lo
 
 - L'API exige un JWT sur `/api/*` (sauf login, inscription, `GET /api/booking/services` et `GET /api/booking/slots`) et `ROLE_ADMIN` sur `/admin/*`.
 - Le calendrier charge `GET /api/booking/slots` (créneaux pris, sans donnée client). Le back refuse un créneau qui chevauche (409) et prend toujours le client dans le JWT.
-- `admin/payments`, `admin/charts` : données simulées en dur.
+- `admin/payments` : données simulées en dur.
+- `admin/charts` (tableau de bord) lit `GET /admin/stats` (`useAdminStats`) : chiffres clés, graphiques chart.js (`src/components/admin/stats-charts.tsx`), prochaines réservations, créneaux populaires ; sélecteur 3 / 6 / 12 mois (6 mois = sans paramètres, défaut du back ; sinon `from`/`to` calculés en date locale, jamais `toISOString`). `revenue` toujours `null` (affiché « — ») ; « nouveaux clients » vaut 0 pour les comptes antérieurs à la date d'inscription.
 - `contact` envoie le formulaire à `POST /api/contact` (`useContactForm`) ; `admin/messages` lit `GET /admin/messages` et bascule lu / non lu par `PATCH /admin/messages/{id}` (`useAdminMessages`).
 - Réservations (`src/lib/bookings.ts`) : deux notions distinctes. `BookingStatus` (`pending` | `confirmed` | `cancelled`, champs `status` et `cancelledAt`) vient du back ; `BookingTiming` (`upcoming` | `past`, champ `timing`) est calculé côté front à partir de la date. Une réservation annulée reste dans les listes et n'est pas comptée dans « À venir » / « Passées ».
 - Annulation : le client passe par `POST /api/bookings/{id}/cancel` (`useUserBookings.cancelBooking`), l'admin par `DELETE /api/bookings/{id}` (`useAdminBookings`, 204 sans corps : la ligne passe à `cancelled` localement). `canCustomerCancel` (non annulée et début dans 48 h ou plus) ne sert qu'à afficher le bouton : le back reste la référence, afficher son message en cas de 409.
