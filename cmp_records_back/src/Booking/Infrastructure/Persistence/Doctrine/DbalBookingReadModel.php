@@ -5,6 +5,7 @@ namespace App\Booking\Infrastructure\Persistence\Doctrine;
 use App\Booking\Application\ReadModel\BookingReadModelInterface;
 use App\Booking\Application\ReadModel\BookingView;
 use App\Booking\Application\ReadModel\CustomerView;
+use App\Booking\Domain\Enum\BookingStatus;
 use App\Booking\Domain\Enum\ServiceType;
 use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Shared\Domain\ValueObject\UserId;
@@ -61,6 +62,9 @@ final class DbalBookingReadModel implements BookingReadModelInterface
             ->from('booking', 'b')
             ->where('b.start_at < :to')
             ->andWhere('b.end_at > :from')
+            // Une réservation annulée libère son créneau
+            ->andWhere('b.status <> :cancelled')
+            ->setParameter('cancelled', BookingStatus::CANCELLED->value)
             ->setParameter('from', $from, Types::DATETIME_IMMUTABLE)
             ->setParameter('to', $to, Types::DATETIME_IMMUTABLE)
             ->orderBy('b.start_at', 'ASC')
@@ -88,7 +92,7 @@ final class DbalBookingReadModel implements BookingReadModelInterface
     private function select(): QueryBuilder
     {
         return $this->connection->createQueryBuilder()
-            ->select('b.id', 'b.uuid', 'b.user_id', 'b.start_at', 'b.end_at', 'b.total_time', 'b.service', 'b.created_at', 'b.updated_at')
+            ->select('b.id', 'b.uuid', 'b.user_id', 'b.start_at', 'b.end_at', 'b.total_time', 'b.service', 'b.created_at', 'b.updated_at', 'b.status', 'b.cancelled_at')
             ->from('booking', 'b');
     }
 
@@ -117,6 +121,8 @@ final class DbalBookingReadModel implements BookingReadModelInterface
             service: ServiceType::from($row['service']),
             createdAt: new \DateTimeImmutable($row['created_at']),
             updatedAt: null === $row['updated_at'] ? null : new \DateTimeImmutable($row['updated_at']),
+            status: BookingStatus::from($row['status']),
+            cancelledAt: null === $row['cancelled_at'] ? null : new \DateTimeImmutable($row['cancelled_at']),
             customer: $customer,
         );
     }

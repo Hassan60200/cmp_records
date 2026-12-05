@@ -3,7 +3,10 @@
 namespace App\Tests\Unit\Booking\Domain;
 
 use App\Booking\Domain\Entity\Booking;
+use App\Booking\Domain\Enum\BookingStatus;
 use App\Booking\Domain\Enum\ServiceType;
+use App\Booking\Domain\Exception\BookingAlreadyCancelledException;
+use App\Booking\Domain\Exception\CancellationDeadlinePassedException;
 use App\Booking\Domain\Exception\InvalidBookingException;
 use App\Booking\Domain\Exception\ReminderAlreadySentException;
 use App\Booking\Domain\ValueObject\TimeSlot;
@@ -80,6 +83,134 @@ final class BookingTest extends TestCase
         $this->expectException(ReminderAlreadySentException::class);
 
         $booking->markReminderSent(new \DateTimeImmutable('2030-01-01 18:05:00'));
+    }
+
+    public function testANewBookingIsConfirmed(): void
+    {
+        $booking = self::tomorrowBooking();
+
+        $this->assertSame(BookingStatus::CONFIRMED, $booking->getStatus());
+        $this->assertFalse($booking->isCancelled());
+        $this->assertNull($booking->getCancelledAt());
+    }
+
+    public function testCustomerCanCancelMoreThan48HoursBefore(): void
+    {
+        $booking = self::bookingStartingAt('2030-06-10 14:00');
+        $now = new \DateTimeImmutable('2030-06-08 13:59');
+
+        $booking->cancelByCustomer($now);
+
+        $this->assertSame(BookingStatus::CANCELLED, $booking->getStatus());
+        $this->assertTrue($booking->isCancelled());
+        $this->assertSame($now, $booking->getCancelledAt());
+        $this->assertSame($now, $booking->getUpdatedAt());
+    }
+
+    public function testCustomerCanCancelExactly48HoursBefore(): void
+    {
+        $booking = self::bookingStartingAt('2030-06-10 14:00');
+
+        $booking->cancelByCustomer(new \DateTimeImmutable('2030-06-08 14:00'));
+
+        $this->assertTrue($booking->isCancelled());
+    }
+
+    public function testCustomerCannotCancelLessThan48HoursBefore(): void
+    {
+        $booking = self::bookingStartingAt('2030-06-10 14:00');
+
+        try {
+            $booking->cancelByCustomer(new \DateTimeImmutable('2030-06-08 14:01'));
+            $this->fail('CancellationDeadlinePassedException attendue');
+        } catch (CancellationDeadlinePassedException) {
+        }
+
+        $this->assertSame(BookingStatus::CONFIRMED, $booking->getStatus());
+        $this->assertNull($booking->getCancelledAt());
+    }
+
+    public function testCustomerCannotCancelAStartedOrPastSession(): void
+    {
+        $booking = self::bookingStartingAt('2030-06-10 14:00');
+
+        $this->expectException(CancellationDeadlinePassedException::class);
+
+        $booking->cancelByCustomer(new \DateTimeImmutable('2030-06-10 14:30'));
+    }
+
+    public function testTheDeadlineDoesNotDependOnTheTimezoneOfNow(): void
+    {
+        // 14:00 à Paris (UTC+2 en juin) = 12:00 UTC : 48 h avant, il est 12:00 UTC le 8 juin
+        $booking = self::bookingStartingAt('2030-06-10 14:00', 'Europe/Paris');
+
+        $booking->cancelByCustomer(new \DateTimeImmutable('2030-06-08 12:00', new \DateTimeZone('UTC')));
+
+        $this->assertTrue($booking->isCancelled());
+    }
+
+    public function testCustomerCannotCancelTwice(): void
+    {
+        $booking = self::bookingStartingAt('2030-06-10 14:00');
+        $booking->cancelByCustomer(new \DateTimeImmutable('2030-06-01 10:00'));
+
+        $this->expectException(BookingAlreadyCancelledException::class);
+
+        $booking->cancelByCustomer(new \DateTimeImmutable('2030-06-01 10:05'));
+    }
+
+    public function testAdminCanCancelAtAnyTime(): void
+    {
+        $booking = self::bookingStartingAt('2030-06-10 14:00');
+        // Séance déjà commencée : refusé au client, permis au studio
+        $now = new \DateTimeImmutable('2030-06-10 14:30');
+
+        $booking->cancelByAdmin($now);
+
+        $this->assertSame(BookingStatus::CANCELLED, $booking->getStatus());
+        $this->assertSame($now, $booking->getCancelledAt());
+    }
+
+    public function testAdminCancellationDefaultsToNow(): void
+    {
+        $booking = self::tomorrowBooking();
+        $before = new \DateTimeImmutable();
+
+        $booking->cancelByAdmin();
+
+        $this->assertGreaterThanOrEqual($before, $booking->getCancelledAt());
+    }
+
+    public function testAdminCannotCancelAnAlreadyCancelledBooking(): void
+    {
+        $booking = self::bookingStartingAt('2030-06-10 14:00');
+        $booking->cancelByCustomer(new \DateTimeImmutable('2030-06-01 10:00'));
+
+        try {
+            $booking->cancelByAdmin(new \DateTimeImmutable('2030-06-02 10:00'));
+            $this->fail('BookingAlreadyCancelledException attendue');
+        } catch (BookingAlreadyCancelledException) {
+        }
+
+        $this->assertEquals(new \DateTimeImmutable('2030-06-01 10:00'), $booking->getCancelledAt(), 'date de la première annulation conservée');
+    }
+
+    public function testCustomerCannotCancelABookingCancelledByTheStudio(): void
+    {
+        $booking = self::bookingStartingAt('2030-06-10 14:00');
+        $booking->cancelByAdmin(new \DateTimeImmutable('2030-06-01 10:00'));
+
+        $this->expectException(BookingAlreadyCancelledException::class);
+
+        $booking->cancelByCustomer(new \DateTimeImmutable('2030-06-01 11:00'));
+    }
+
+    private static function bookingStartingAt(string $start, ?string $timezone = null): Booking
+    {
+        $tz = null === $timezone ? null : new \DateTimeZone($timezone);
+        $startAt = new \DateTimeImmutable($start, $tz);
+
+        return Booking::create(UserId::fromInt(1), TimeSlot::create($startAt, $startAt->modify('+1 hour')), ServiceType::RECORDING);
     }
 
     private static function tomorrowBooking(): Booking

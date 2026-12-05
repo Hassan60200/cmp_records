@@ -3,7 +3,10 @@
 namespace App\Booking\Infrastructure\Http\EventSubscriber;
 
 use App\Booking\Application\Exception\BookingSlotLockUnavailableException;
+use App\Booking\Domain\Exception\BookingAlreadyCancelledException;
 use App\Booking\Domain\Exception\BookingNotFoundException;
+use App\Booking\Domain\Exception\BookingNotOwnedException;
+use App\Booking\Domain\Exception\CancellationDeadlinePassedException;
 use App\Booking\Domain\Exception\CustomerNotFoundException;
 use App\Booking\Domain\Exception\InvalidBookingException;
 use App\Booking\Domain\Exception\SlotAlreadyTakenException;
@@ -37,6 +40,12 @@ final class BookingExceptionSubscriber implements EventSubscriberInterface
                 Response::HTTP_SERVICE_UNAVAILABLE,
                 ['Retry-After' => '2'],
             ),
+            $exception instanceof BookingAlreadyCancelledException => new JsonResponse(['message' => 'Cette réservation est déjà annulée.'], Response::HTTP_CONFLICT),
+            $exception instanceof CancellationDeadlinePassedException => new JsonResponse(
+                ['message' => 'Une réservation ne peut plus être annulée à moins de 48 h du début de la séance. Contactez le studio.'],
+                Response::HTTP_CONFLICT,
+            ),
+            $exception instanceof BookingNotOwnedException => new JsonResponse(['message' => 'Access denied.'], Response::HTTP_FORBIDDEN),
             $exception instanceof BookingNotFoundException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_NOT_FOUND),
             default => null,
         };

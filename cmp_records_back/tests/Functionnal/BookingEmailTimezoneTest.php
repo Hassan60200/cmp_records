@@ -20,6 +20,7 @@ final class BookingEmailTimezoneTest extends KernelTestCase
     {
         yield 'confirmation' => ['emails/booking_confirmation.html.twig'];
         yield 'annulation' => ['emails/booking_cancellation.html.twig'];
+        yield 'confirmation d\'annulation' => ['emails/booking_cancellation_confirmation.html.twig'];
     }
 
     #[DataProvider('templates')]

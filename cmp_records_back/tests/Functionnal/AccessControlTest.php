@@ -127,6 +127,19 @@ final class AccessControlTest extends ApiTestCase
 
         $this->api('DELETE', '/api/bookings/'.$booking->getNumber(), $customer);
         $this->assertResponseStatusCodeSame(403);
+
+        $this->api('POST', '/api/bookings/'.$booking->getNumber().'/cancel', $customer);
+        $this->assertResponseStatusCodeSame(403);
+    }
+
+    public function testAnonymousCannotCancelABooking(): void
+    {
+        $customer = $this->createUser('client@test.com');
+        $booking = $this->createBooking($customer, '+7 days 10:00', '+7 days 11:00');
+
+        $this->api('POST', '/api/bookings/'.$booking->getNumber().'/cancel');
+
+        $this->assertResponseStatusCodeSame(401);
     }
 
     public function testOnlyAdminCanDeleteABooking(): void

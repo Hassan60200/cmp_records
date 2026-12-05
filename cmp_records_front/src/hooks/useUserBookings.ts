@@ -1,9 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { apiFetch } from "@/lib/api"
-import { formatDuration, getBookingStatus, getServiceLabel, parseApiDate, sortBookings } from "@/lib/bookings"
-import type { BookingStatus, ServiceKey } from "@/lib/bookings"
+import { apiFetch, readApiError } from "@/lib/api"
+import { formatDuration, getBookingTiming, getServiceLabel, parseApiDate, sortBookings } from "@/lib/bookings"
+import type { BookingStatus, BookingTiming, ServiceKey } from "@/lib/bookings"
 
 // Réponse brute de GET /api/bookings/user/{userId} (BookingController::listForUser)
 interface ApiUserBooking {
@@ -13,7 +13,17 @@ interface ApiUserBooking {
     totalTime: string // "HH:mm:ss"
     createdAt: string
     updatedAt: string | null
+    status: BookingStatus
+    cancelledAt: string | null // "YYYY-MM-DD HH:mm:ss"
     service: { name: ServiceKey } // nom du cas de l'enum ServiceType
+}
+
+// Réponse 200 de POST /api/bookings/{id}/cancel (BookingController::cancel)
+interface ApiCancelBookingResponse {
+    message: string
+    id: number
+    status: BookingStatus
+    cancelledAt: string // "YYYY-MM-DD HH:mm:ss"
 }
 
 export interface UserBooking {
@@ -25,7 +35,11 @@ export interface UserBooking {
     duration: string // "2h", "1h30"
     createdAt: Date
     status: BookingStatus
+    cancelledAt: Date | null
+    timing: BookingTiming
 }
+
+export type CancelResult = { ok: true } | { ok: false; message: string }
 
 const toUserBooking = (raw: ApiUserBooking, now: Date): UserBooking => {
     const endAt = parseApiDate(raw.endAt)
@@ -37,7 +51,9 @@ const toUserBooking = (raw: ApiUserBooking, now: Date): UserBooking => {
         endAt,
         duration: formatDuration(raw.totalTime),
         createdAt: parseApiDate(raw.createdAt),
-        status: getBookingStatus(endAt, now),
+        status: raw.status,
+        cancelledAt: raw.cancelledAt ? parseApiDate(raw.cancelledAt) : null,
+        timing: getBookingTiming(endAt, now),
     }
 }
 
@@ -69,7 +85,39 @@ export function useUserBookings(userId: number | null | undefined) {
         void refresh()
     }, [refresh])
 
-    const upcomingCount = bookings.filter((b) => b.status === "upcoming").length
+    /**
+     * Annulation par le client (POST /api/bookings/{id}/cancel). La réservation reste dans la liste avec son
+     * nouveau statut. En cas de refus (409 : déjà annulée ou à moins de 48 h), on renvoie le message du back.
+     */
+    const cancelBooking = useCallback(async (id: number): Promise<CancelResult> => {
+        try {
+            const res = await apiFetch(`/api/bookings/${id}/cancel`, { method: "POST" })
+            if (res.ok) {
+                const data = (await res.json()) as ApiCancelBookingResponse
+                setBookings((prev) =>
+                    prev.map((b) =>
+                        b.id === id ? { ...b, status: data.status, cancelledAt: parseApiDate(data.cancelledAt) } : b,
+                    ),
+                )
+                return { ok: true }
+            }
+            if (res.status === 409) {
+                return { ok: false, message: await readApiError(res, "Cette réservation ne peut plus être annulée.") }
+            }
+            if (res.status === 403) {
+                return { ok: false, message: "Vous ne pouvez annuler que vos propres réservations." }
+            }
+            if (res.status === 404) {
+                return { ok: false, message: "Cette réservation n'existe plus." }
+            }
+            throw new Error(`HTTP ${res.status}`)
+        } catch (err) {
+            console.error("Erreur lors de l'annulation :", err)
+            return { ok: false, message: "Impossible d'annuler la réservation. Réessayez plus tard." }
+        }
+    }, [])
 
-    return { bookings, upcomingCount, isLoading, error, refresh }
+    const upcomingCount = bookings.filter((b) => b.timing === "upcoming" && b.status !== "cancelled").length
+
+    return { bookings, upcomingCount, isLoading, error, refresh, cancelBooking }
 }

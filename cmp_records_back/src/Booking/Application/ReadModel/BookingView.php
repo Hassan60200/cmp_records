@@ -2,6 +2,7 @@
 
 namespace App\Booking\Application\ReadModel;
 
+use App\Booking\Domain\Enum\BookingStatus;
 use App\Booking\Domain\Enum\ServiceType;
 use Symfony\Component\Uid\Uuid;
 
@@ -20,6 +21,8 @@ final class BookingView
         public readonly ServiceType $service,
         public readonly \DateTimeImmutable $createdAt,
         public readonly ?\DateTimeImmutable $updatedAt,
+        public readonly BookingStatus $status,
+        public readonly ?\DateTimeImmutable $cancelledAt,
         public readonly ?CustomerView $customer = null,
     ) {}
 }

@@ -67,7 +67,6 @@ final class CreateBookingHandlerTest extends TestCase
             public function __construct(private readonly CreateBookingHandlerTest $test) {}
             public function save(Booking $booking): void { $this->test->log('save'); }
             public function findById(Uuid $id): ?Booking { return null; }
-            public function remove(Booking $booking): void {}
             public function findByUser(UserId $userId): array { return []; }
             public function isSlotTaken(TimeSlot $slot): bool { $this->test->log('isSlotTaken'); return $this->test->isSlotTaken(); }
             public function findAwaitingReminder(\DateTimeImmutable $from, \DateTimeImmutable $to): array { return []; }
@@ -77,6 +76,7 @@ final class CreateBookingHandlerTest extends TestCase
             public function __construct(private readonly CreateBookingHandlerTest $test) {}
             public function bookingConfirmed(Booking $booking): void { $this->test->log('notify'); }
             public function bookingCancelled(Booking $booking): void {}
+            public function bookingCancellationConfirmed(Booking $booking): void {}
             public function bookingReminder(Booking $booking): void {}
         };
 
