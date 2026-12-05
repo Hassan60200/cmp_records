@@ -37,6 +37,15 @@ export function DynamicNavbar() {
         { href: "/contact", label: "Contact", icon: Phone },
     ]
 
+    // Pages d'administration (il n'existe pas de page /admin)
+    const adminLinks = [
+        { href: "/admin/users", label: "Utilisateurs", icon: Users },
+        { href: "/admin/messages", label: "Messages", icon: MessageSquare },
+        { href: "/admin/bookings", label: "Réservations", icon: Calendar },
+        { href: "/admin/payments", label: "Paiements", icon: CreditCard },
+        { href: "/admin/charts", label: "Statistiques", icon: ChartColumn },
+    ]
+
     const getRoleIcon = () => {
         if (isAdmin()) return <Crown className="h-3 w-3 text-yellow-400" />
         if (isModerator()) return <UserCheck className="h-3 w-3 text-blue-400" />
@@ -242,17 +251,26 @@ export function DynamicNavbar() {
                                                 </Link>
                                             ))}
 
-                                            {/* Admin link for mobile - visible seulement si admin ou modérateur */}
+                                            {/* Liens admin pour mobile - visibles seulement si admin ou modérateur */}
                                             {isAuthenticated && (isAdmin() || isModerator()) && (
-                                                <Link
-                                                    href="/admin"
-                                                    onClick={closeMobileMenu}
-                                                    className="flex items-center space-x-3 text-gray-300 hover:text-yellow-400 transition-colors duration-200 p-2 rounded-lg hover:bg-gray-800"
-                                                >
-                                                    <Shield className="h-5 w-5" />
-                                                    <span>Administration</span>
-                                                    {getRoleIcon()}
-                                                </Link>
+                                                <div className="pt-4 border-t border-gray-700 space-y-1">
+                                                    <div className="flex items-center space-x-2 px-2 pb-1 text-sm font-medium text-gray-400">
+                                                        <Shield className="h-4 w-4" />
+                                                        <span>Administration</span>
+                                                        {getRoleIcon()}
+                                                    </div>
+                                                    {adminLinks.map((link) => (
+                                                        <Link
+                                                            key={link.href}
+                                                            href={link.href}
+                                                            onClick={closeMobileMenu}
+                                                            className="flex items-center space-x-3 text-gray-300 hover:text-yellow-400 transition-colors duration-200 p-2 rounded-lg hover:bg-gray-800"
+                                                        >
+                                                            <link.icon className="h-5 w-5" />
+                                                            <span>{link.label}</span>
+                                                        </Link>
+                                                    ))}
+                                                </div>
                                             )}
                                         </div>
                                     </div>
