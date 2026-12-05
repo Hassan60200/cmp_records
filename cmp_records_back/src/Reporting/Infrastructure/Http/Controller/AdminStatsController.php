@@ -1,0 +1,114 @@
+<?php
+
+namespace App\Reporting\Infrastructure\Http\Controller;
+
+use App\Booking\Infrastructure\Clock\StudioClock;
+use App\Reporting\Application\Query\GetDashboardStats\GetDashboardStatsHandler;
+use App\Reporting\Application\Query\GetDashboardStats\GetDashboardStatsQuery;
+use App\Reporting\Application\ReadModel\DashboardStats;
+use App\Reporting\Application\ReadModel\PopularSlot;
+use App\Reporting\Application\ReadModel\ServiceFigures;
+use App\Reporting\Application\ReadModel\UpcomingBooking;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+
+/**
+ * Statistiques du tableau de bord admin : GET /admin/stats?from=YYYY-MM-DD&to=YYYY-MM-DD (bornes incluses,
+ * heure de Paris). Format invalide → 400 ici ; début après la fin ou plage de plus d'un an → 400 via
+ * ReportingExceptionSubscriber.
+ */
+#[IsGranted('ROLE_ADMIN')]
+final class AdminStatsController extends AbstractController
+{
+    #[Route('/admin/stats', name: 'admin_stats', methods: ['GET'])]
+    public function __invoke(Request $request, GetDashboardStatsHandler $getStats, StudioClock $clock): JsonResponse
+    {
+        $query = $request->query->all();
+        $timezone = new \DateTimeZone(StudioClock::TIMEZONE);
+
+        $dates = [];
+        foreach (['from', 'to'] as $param) {
+            $value = $query[$param] ?? null;
+            if (null === $value || '' === $value) {
+                $dates[$param] = null;
+
+                continue;
+            }
+            $date = \is_string($value) ? \DateTimeImmutable::createFromFormat('!Y-m-d', $value, $timezone) : false;
+            // Le double contrôle rejette les dates inexistantes que PHP « corrige » (2026-02-30 → 2026-03-02)
+            if (false === $date || $date->format('Y-m-d') !== $value) {
+                return new JsonResponse(
+                    ['message' => sprintf('Le paramètre "%s" doit être une date au format AAAA-MM-JJ.', $param)],
+                    Response::HTTP_BAD_REQUEST,
+                );
+            }
+            $dates[$param] = $date;
+        }
+
+        $response = new JsonResponse();
+        // Heures et taux restent des décimaux même ronds (3.0 et non 3)
+        $response->setEncodingOptions(JsonResponse::DEFAULT_ENCODING_OPTIONS | \JSON_PRESERVE_ZERO_FRACTION);
+
+        return $response->setData(self::toArray($getStats(new GetDashboardStatsQuery($dates['from'], $dates['to'], $clock->now()))));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function toArray(DashboardStats $stats): array
+    {
+        return [
+            'period' => [
+                'from' => $stats->period->from()->format('Y-m-d'),
+                'to' => $stats->period->to()->format('Y-m-d'),
+                'timezone' => StudioClock::TIMEZONE,
+            ],
+            'totals' => [
+                'confirmedBookings' => $stats->confirmed,
+                'cancelledBookings' => $stats->cancelled,
+                'pendingBookings' => $stats->pending,
+                'cancellationRate' => $stats->cancellationRate,
+                'bookedHours' => self::hours($stats->confirmedMinutes),
+                'newCustomers' => $stats->newCustomers,
+                'unreadMessages' => $stats->unreadMessages,
+                // Pas encore de prix dans le modèle : place réservée pour le chiffre d'affaires
+                'revenue' => null,
+            ],
+            'monthly' => array_map(static fn (array $m): array => [
+                'month' => $m['month'],
+                'confirmedBookings' => $m['confirmed'],
+                'cancelledBookings' => $m['cancelled'],
+                'newCustomers' => $m['newCustomers'],
+                'bookedHours' => self::hours($m['confirmedMinutes']),
+                'revenue' => null,
+            ], $stats->monthly),
+            'services' => array_map(static fn (ServiceFigures $s): array => [
+                'service' => $s->service,
+                'confirmedBookings' => $s->confirmed,
+                'bookedHours' => self::hours($s->confirmedMinutes),
+            ], $stats->services),
+            'upcomingBookings' => array_map(static fn (UpcomingBooking $b): array => [
+                'id' => $b->number,
+                'startAt' => $b->startAt->format('Y-m-d H:i:s'),
+                'endAt' => $b->endAt->format('Y-m-d H:i:s'),
+                'service' => $b->service,
+                'customerName' => trim($b->customerFirstName.' '.$b->customerLastName),
+            ], $stats->upcoming),
+            'popularSlots' => array_map(static fn (PopularSlot $s): array => [
+                'dayOfWeek' => $s->dayOfWeek,
+                'startHour' => $s->startHour,
+                'endHour' => $s->startHour + 1,
+                'confirmedBookings' => $s->confirmed,
+            ], $stats->popularSlots),
+        ];
+    }
+
+    private static function hours(int $minutes): float
+    {
+        return round($minutes / 60, 2);
+    }
+}

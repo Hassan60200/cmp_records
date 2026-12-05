@@ -36,12 +36,20 @@ class User
     /** Empreinte SHA-256 du jeton de réinitialisation (jamais le jeton en clair) */
     private ?string $resetTokenHash = null;
     private ?\DateTimeImmutable $resetTokenExpireAt = null;
+    /**
+     * Date d'inscription. Null pour les comptes créés avant l'ajout de la colonne (Version20261205131405) :
+     * leur date d'inscription est inconnue.
+     *
+     * @phpstan-ignore property.unusedType (NULL est hydraté par Doctrine pour les comptes antérieurs)
+     */
+    private ?\DateTimeImmutable $createdAt;
 
     /**
      * @param list<string> $roles
      */
-    private function __construct(PersonName $name, Email $email, PhoneNumber $cellPhone, string $passwordHash, array $roles)
+    private function __construct(PersonName $name, Email $email, PhoneNumber $cellPhone, string $passwordHash, array $roles, \DateTimeImmutable $createdAt)
     {
+        $this->createdAt = $createdAt;
         $this->firstName = $name->firstName();
         $this->lastName = $name->lastName();
         $this->email = $email->toString();
@@ -53,9 +61,14 @@ class User
     /**
      * Inscription d'un client. L'unicité de l'e-mail est vérifiée par le cas d'usage (elle dépend des autres comptes).
      */
-    public static function register(PersonName $name, Email $email, PhoneNumber $cellPhone, string $passwordHash): self
-    {
-        return new self($name, $email, $cellPhone, $passwordHash, [self::ROLE_CUSTOMER]);
+    public static function register(
+        PersonName $name,
+        Email $email,
+        PhoneNumber $cellPhone,
+        string $passwordHash,
+        ?\DateTimeImmutable $registeredAt = null,
+    ): self {
+        return new self($name, $email, $cellPhone, $passwordHash, [self::ROLE_CUSTOMER], $registeredAt ?? new \DateTimeImmutable());
     }
 
     public function promoteToAdmin(): void
@@ -137,6 +150,7 @@ class User
     public function getPasswordHash(): string { return $this->password; }
     public function getResetTokenHash(): ?string { return $this->resetTokenHash; }
     public function getResetTokenExpireAt(): ?\DateTimeImmutable { return $this->resetTokenExpireAt; }
+    public function getCreatedAt(): ?\DateTimeImmutable { return $this->createdAt; }
 
     /**
      * Rôles stockés, plus ROLE_USER toujours présent.
