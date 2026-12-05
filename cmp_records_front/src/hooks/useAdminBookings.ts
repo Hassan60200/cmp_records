@@ -1,9 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { apiFetch } from "@/lib/api"
-import { formatDuration, getBookingStatus, getServiceLabel, parseApiDate, sortBookings } from "@/lib/bookings"
-import type { BookingStatus } from "@/lib/bookings"
+import { apiFetch, readApiError } from "@/lib/api"
+import { formatDuration, getBookingTiming, getServiceLabel, parseApiDate, sortBookings } from "@/lib/bookings"
+import type { BookingStatus, BookingTiming } from "@/lib/bookings"
 
 // Réponse brute de GET /admin/bookings (AdminBookingController)
 interface ApiAdminBooking {
@@ -12,6 +12,8 @@ interface ApiAdminBooking {
     endAt: string
     totalTime: string | null
     createdAt: string
+    status: BookingStatus
+    cancelledAt: string | null // "YYYY-MM-DD HH:mm:ss"
     // Tous les champs sont null si le client a été supprimé
     user: {
         id: number | null
@@ -35,6 +37,8 @@ export interface AdminBooking {
     duration: string
     createdAt: Date
     status: BookingStatus
+    cancelledAt: Date | null
+    timing: BookingTiming
 }
 
 const toAdminBooking = (raw: ApiAdminBooking, now: Date): AdminBooking => {
@@ -49,7 +53,9 @@ const toAdminBooking = (raw: ApiAdminBooking, now: Date): AdminBooking => {
         endAt,
         duration: formatDuration(raw.totalTime),
         createdAt: parseApiDate(raw.createdAt),
-        status: getBookingStatus(endAt, now),
+        status: raw.status,
+        cancelledAt: raw.cancelledAt ? parseApiDate(raw.cancelledAt) : null,
+        timing: getBookingTiming(endAt, now),
     }
 }
 
@@ -80,16 +86,29 @@ export function useAdminBookings() {
         void refresh()
     }, [refresh])
 
-    /** Annule (supprime) une réservation ; le back prévient le client par e-mail si la séance est à venir. */
+    /**
+     * Annulation par le studio (DELETE /api/bookings/{id}, annulation logique, 204) : la réservation reste
+     * dans la liste avec le statut "cancelled". Le back prévient le client par e-mail si la séance n'a pas commencé.
+     */
     const cancelBooking = useCallback(async (id: number): Promise<{ ok: true } | { ok: false; message: string }> => {
+        const markCancelled = (cancelledAt: Date | null) =>
+            setBookings((prev) =>
+                prev.map((b) => (b.id === id ? { ...b, status: "cancelled", cancelledAt: cancelledAt ?? b.cancelledAt } : b)),
+            )
         try {
             const res = await apiFetch(`/api/bookings/${id}`, { method: "DELETE" })
             if (res.status === 404) {
                 setBookings((prev) => prev.filter((b) => b.id !== id))
                 return { ok: false, message: "Cette réservation n'existe plus." }
             }
+            if (res.status === 409) {
+                // Seul cas de 409 côté admin : réservation déjà annulée (par le client entre-temps, par exemple)
+                markCancelled(null)
+                return { ok: false, message: await readApiError(res, "Cette réservation est déjà annulée.") }
+            }
             if (!res.ok) throw new Error(`HTTP ${res.status}`)
-            setBookings((prev) => prev.filter((b) => b.id !== id))
+            // 204 sans corps : date d'annulation approximée côté navigateur
+            markCancelled(new Date())
             return { ok: true }
         } catch (err) {
             console.error("Erreur lors de l'annulation :", err)
@@ -97,7 +116,18 @@ export function useAdminBookings() {
         }
     }, [])
 
-    const upcomingCount = bookings.filter((b) => b.status === "upcoming").length
+    const active = bookings.filter((b) => b.status !== "cancelled")
+    const upcomingCount = active.filter((b) => b.timing === "upcoming").length
+    const cancelledCount = bookings.length - active.length
 
-    return { bookings, upcomingCount, pastCount: bookings.length - upcomingCount, isLoading, error, refresh, cancelBooking }
+    return {
+        bookings,
+        upcomingCount,
+        pastCount: active.length - upcomingCount,
+        cancelledCount,
+        isLoading,
+        error,
+        refresh,
+        cancelBooking,
+    }
 }

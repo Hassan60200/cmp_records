@@ -10,6 +10,16 @@ import {Badge} from "@/components/ui/badge"
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table"
 import {Tabs, TabsContent, TabsList, TabsTrigger} from "@/components/ui/tabs"
 import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import {
     User,
     Calendar,
     Edit,
@@ -23,12 +33,20 @@ import {
     AlertCircle,
     Loader2,
     Phone,
+    XCircle,
 } from "lucide-react"
 import {useAuth} from "@/hooks/useAuth"
 import type {ProfileUpdate} from "@/hooks/useAuth"
 import {useUserBookings} from "@/hooks/useUserBookings"
 import type {UserBooking} from "@/hooks/useUserBookings"
-import {STATUS_BADGES, dateFormatter, shortDateFormatter, timeFormatter} from "@/lib/bookings"
+import {
+    BOOKING_STATUS_BADGES,
+    TIMING_BADGES,
+    canCustomerCancel,
+    dateFormatter,
+    shortDateFormatter,
+    timeFormatter,
+} from "@/lib/bookings"
 
 const getServiceIcon = (service: UserBooking["service"]) => {
     switch (service) {
@@ -58,7 +76,17 @@ export default function ProfilePage() {
         getRoleDisplayName,
         updateProfile,
     } = useAuth()
-    const {bookings, upcomingCount, isLoading: bookingsLoading, error: bookingsError} = useUserBookings(user?.id)
+    const {
+        bookings,
+        upcomingCount,
+        isLoading: bookingsLoading,
+        error: bookingsError,
+        cancelBooking,
+    } = useUserBookings(user?.id)
+    const [toCancel, setToCancel] = useState<UserBooking | null>(null)
+    const [isCancelling, setIsCancelling] = useState(false)
+    const [cancelError, setCancelError] = useState<string | null>(null)
+    const [bookingMessage, setBookingMessage] = useState<string | null>(null)
     const [isEditing, setIsEditing] = useState(false)
     const [isSaving, setIsSaving] = useState(false)
     const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
@@ -97,6 +125,33 @@ export default function ProfilePage() {
             setMessage({type: "error", text: result.message})
         }
         setIsSaving(false)
+    }
+
+    const openCancelDialog = (booking: UserBooking) => {
+        setCancelError(null)
+        setBookingMessage(null)
+        setToCancel(booking)
+    }
+
+    const closeCancelDialog = () => {
+        if (isCancelling) return
+        setToCancel(null)
+        setCancelError(null)
+    }
+
+    // En cas d'échec (ex. 409 du back), la fenêtre reste ouverte et affiche le message du back
+    const confirmCancel = async () => {
+        if (!toCancel) return
+        setIsCancelling(true)
+        setCancelError(null)
+        const result = await cancelBooking(toCancel.id)
+        setIsCancelling(false)
+        if (result.ok) {
+            setBookingMessage(`Votre réservation #${toCancel.id} a bien été annulée.`)
+            setToCancel(null)
+        } else {
+            setCancelError(result.message)
+        }
     }
 
     if (authLoading || !user) {
@@ -315,6 +370,19 @@ export default function ProfilePage() {
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
+                                {bookingMessage && (
+                                    <div
+                                        role="status"
+                                        className="mb-4 p-4 rounded-lg border bg-green-900/50 border-green-700 text-green-200 flex items-center"
+                                    >
+                                        <CheckCircle className="h-5 w-5 mr-2" aria-hidden="true"/>
+                                        {bookingMessage}
+                                    </div>
+                                )}
+                                <p className="mb-4 text-sm text-gray-400">
+                                    Vous pouvez annuler une réservation jusqu&apos;à 48 h avant le début de la séance.
+                                    Au-delà, contactez le studio.
+                                </p>
                                 <div className="rounded-lg border border-gray-700 overflow-hidden">
                                     <Table>
                                         <TableHeader>
@@ -324,31 +392,34 @@ export default function ProfilePage() {
                                                 <TableHead className="text-gray-300">Durée</TableHead>
                                                 <TableHead className="text-gray-300">Statut</TableHead>
                                                 <TableHead className="text-gray-300">Réservé le</TableHead>
+                                                <TableHead className="text-gray-300">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
                                             {bookingsLoading ? (
                                                 <TableRow>
-                                                    <TableCell colSpan={5} className="text-center text-gray-400 py-6">
+                                                    <TableCell colSpan={6} className="text-center text-gray-400 py-6">
                                                         <Loader2 className="inline mr-2 h-4 w-4 animate-spin"/>
                                                         Chargement de vos réservations…
                                                     </TableCell>
                                                 </TableRow>
                                             ) : bookingsError ? (
                                                 <TableRow>
-                                                    <TableCell colSpan={5} className="text-center text-red-400 py-6">
+                                                    <TableCell colSpan={6} className="text-center text-red-400 py-6">
                                                         {bookingsError}
                                                     </TableCell>
                                                 </TableRow>
                                             ) : bookings.length === 0 ? (
                                                 <TableRow>
-                                                    <TableCell colSpan={5} className="text-center text-gray-400 py-6">
+                                                    <TableCell colSpan={6} className="text-center text-gray-400 py-6">
                                                         Aucune réservation pour le moment.
                                                     </TableCell>
                                                 </TableRow>
                                             ) : (
                                                 bookings.map((booking) => {
-                                                    const badge = STATUS_BADGES[booking.status]
+                                                    const statusBadge = BOOKING_STATUS_BADGES[booking.status]
+                                                    const timingBadge = TIMING_BADGES[booking.timing]
+                                                    const isCancelled = booking.status === "cancelled"
 
                                                     return (
                                                         <TableRow key={booking.id}
@@ -377,10 +448,34 @@ export default function ProfilePage() {
                                                             <TableCell
                                                                 className="text-gray-300">{booking.duration}</TableCell>
                                                             <TableCell>
-                                                                <Badge className={badge.className}>{badge.label}</Badge>
+                                                                <div className="flex flex-wrap gap-1">
+                                                                    <Badge className={statusBadge.className}>{statusBadge.label}</Badge>
+                                                                    {!isCancelled && (
+                                                                        <Badge className={timingBadge.className}>{timingBadge.label}</Badge>
+                                                                    )}
+                                                                </div>
+                                                                {booking.cancelledAt && (
+                                                                    <div className="text-xs text-gray-500 mt-1">
+                                                                        le {shortDateFormatter.format(booking.cancelledAt)}
+                                                                    </div>
+                                                                )}
                                                             </TableCell>
                                                             <TableCell
                                                                 className="text-gray-300">{shortDateFormatter.format(booking.createdAt)}</TableCell>
+                                                            <TableCell>
+                                                                {canCustomerCancel(booking) && (
+                                                                    <Button
+                                                                        size="sm"
+                                                                        variant="outline"
+                                                                        onClick={() => openCancelDialog(booking)}
+                                                                        aria-label={`Annuler la réservation #${booking.id}`}
+                                                                        className="border-red-600 text-red-400 hover:bg-red-900/50 hover:text-red-300 bg-transparent"
+                                                                    >
+                                                                        <XCircle className="mr-1 h-3 w-3" aria-hidden="true"/>
+                                                                        Annuler
+                                                                    </Button>
+                                                                )}
+                                                            </TableCell>
                                                         </TableRow>
                                                     )
                                                 })
@@ -401,6 +496,55 @@ export default function ProfilePage() {
                         </Card>
                     </TabsContent>
                 </Tabs>
+
+                {/* Confirmation d'annulation */}
+                <AlertDialog open={toCancel !== null} onOpenChange={(open) => !open && closeCancelDialog()}>
+                    <AlertDialogContent className="bg-gray-900 border-gray-700 text-white">
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Annuler la réservation #{toCancel?.id} ?</AlertDialogTitle>
+                            <AlertDialogDescription className="text-gray-400">
+                                {toCancel && (
+                                    <>
+                                        {toCancel.serviceLabel}, le {dateFormatter.format(toCancel.startAt)} de{" "}
+                                        {timeFormatter.format(toCancel.startAt)} à {timeFormatter.format(toCancel.endAt)}.
+                                        <br/>
+                                        Le créneau sera libéré. Cette action est irréversible.
+                                    </>
+                                )}
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        {cancelError && (
+                            <div
+                                role="alert"
+                                className="p-3 rounded-lg border bg-red-900/50 border-red-700 text-red-200 text-sm flex items-start"
+                            >
+                                <AlertCircle className="h-4 w-4 mr-2 mt-0.5 shrink-0" aria-hidden="true"/>
+                                {cancelError}
+                            </div>
+                        )}
+                        <AlertDialogFooter>
+                            <AlertDialogCancel
+                                disabled={isCancelling}
+                                className="border-gray-600 text-gray-300 hover:bg-gray-800 bg-transparent"
+                            >
+                                {cancelError ? "Fermer" : "Retour"}
+                            </AlertDialogCancel>
+                            {!cancelError && (
+                                <AlertDialogAction
+                                    disabled={isCancelling}
+                                    onClick={(e) => {
+                                        e.preventDefault() // garder la fenêtre ouverte pendant l'appel
+                                        void confirmCancel()
+                                    }}
+                                    className="bg-red-600 text-white hover:bg-red-700"
+                                >
+                                    {isCancelling && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true"/>}
+                                    Annuler la réservation
+                                </AlertDialogAction>
+                            )}
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
             </div>
         </div>
     )
