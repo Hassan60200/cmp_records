@@ -7,8 +7,13 @@ import { Footer } from "@/components/layout/footer";
 import { AuthProvider } from "@/hooks/useAuth";
 import { HideOnAdmin } from "@/components/layout/hide-on-admin";
 
+// Chaque page publique précise son titre (« <titre> | CMP Records ») et sa description : les pages client
+// ("use client") le font dans un layout.tsx serveur de leur segment, qui ne change rien à leur comportement.
 export const metadata: Metadata = {
-    title: "CMP Records - Studio de Rap Professionnel",
+    title: {
+        default: "CMP Records - Studio de Rap Professionnel",
+        template: "%s | CMP Records",
+    },
     description:
         "Studio d'enregistrement professionnel spécialisé dans le rap. Enregistrement, mixage, mastering et production musicale de haute qualité.",
     keywords: "studio rap, enregistrement, mixage, mastering, production musicale, Paris",
