@@ -21,4 +21,10 @@ interface UserNotifierInterface
      * Confirme que le mot de passe a été changé.
      */
     public function passwordWasReset(User $user): void;
+
+    /**
+     * Confirme au client le changement de mot de passe fait depuis son espace.
+     * Ne lève pas d'exception : le mot de passe est déjà changé.
+     */
+    public function passwordChanged(User $user): void;
 }

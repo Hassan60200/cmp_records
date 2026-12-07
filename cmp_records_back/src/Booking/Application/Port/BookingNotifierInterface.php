@@ -25,6 +25,12 @@ interface BookingNotifierInterface
     public function bookingCancellationConfirmed(Booking $booking): void;
 
     /**
+     * Confirme au client l'annulation d'une séance à venir, conséquence de la suppression de son compte.
+     * Appelée avant l'effacement de l'adresse. Un échec d'envoi ne doit pas faire échouer la suppression.
+     */
+    public function bookingCancelledAfterAccountDeletion(Booking $booking): void;
+
+    /**
      * Rappelle au client sa séance du lendemain.
      * Contrairement aux méthodes ci-dessus, un échec d'envoi est remonté (exception) : l'appelant
      * ne marque alors pas le rappel comme envoyé, pour le retenter au passage suivant.

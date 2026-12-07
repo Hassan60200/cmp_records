@@ -17,10 +17,12 @@ use Twig\Environment;
  * E-mails de réservation envoyés au client :
  * - confirmation (templates/emails/booking_confirmation.html.twig) ;
  * - annulation par le studio (templates/emails/booking_cancellation.html.twig) ;
- * - confirmation d'une annulation demandée par le client (templates/emails/booking_cancellation_confirmation.html.twig) ;
+ * - confirmation d'une annulation demandée par le client (templates/emails/booking_cancellation_confirmation.html.twig),
+ *   y compris l'annulation des séances à venir lors de la suppression de son compte (même template, variable accountDeleted) ;
  * - rappel de la veille (templates/emails/booking_reminder.html.twig) : ici un échec est remonté à l'appelant,
  *   qui retentera l'envoi au passage suivant.
  * Le client est lu dans le contexte User (adaptateur d'Infrastructure : le domaine Booking n'en dépend pas).
+ * Aucun e-mail n'est envoyé à un compte supprimé (adresse anonymisée).
  */
 final class MailerBookingNotifier implements BookingNotifierInterface
 {
@@ -60,10 +62,24 @@ final class MailerBookingNotifier implements BookingNotifierInterface
         );
     }
 
+    public function bookingCancelledAfterAccountDeletion(Booking $booking): void
+    {
+        $this->send(
+            $booking,
+            'emails/booking_cancellation_confirmation.html.twig',
+            sprintf('Confirmation de l\'annulation de votre réservation #%d - Studio d\'enregistrement', $booking->getNumber()),
+            ['accountDeleted' => true],
+        );
+    }
+
     public function bookingReminder(Booking $booking): void
     {
         $user = $this->users->findById($booking->getUserId())
             ?? throw new \RuntimeException(sprintf('Customer #%d of booking #%d not found.', $booking->getUserId()->toInt(), $booking->getNumber()));
+        if ($user->isDeleted()) {
+            // Ses séances à venir ont été annulées avec le compte : rien à rappeler, et plus d'adresse réelle
+            return;
+        }
 
         $this->doSend(
             $booking,
@@ -73,15 +89,18 @@ final class MailerBookingNotifier implements BookingNotifierInterface
         );
     }
 
-    private function send(Booking $booking, string $template, string $subject): void
+    /**
+     * @param array<string, mixed> $context
+     */
+    private function send(Booking $booking, string $template, string $subject, array $context = []): void
     {
         try {
             $user = $this->users->findById($booking->getUserId());
-            if (null === $user) {
+            if (null === $user || $user->isDeleted()) {
                 return;
             }
 
-            $this->doSend($booking, $user, $template, $subject);
+            $this->doSend($booking, $user, $template, $subject, $context);
         } catch (\Throwable $e) {
             // La réservation est enregistrée / annulée : un e-mail qui ne part pas ne doit pas faire échouer l'opération
             $this->logger->error('Failed to send booking email ({template}): {message}', [
@@ -93,9 +112,12 @@ final class MailerBookingNotifier implements BookingNotifierInterface
         }
     }
 
-    private function doSend(Booking $booking, User $user, string $template, string $subject): void
+    /**
+     * @param array<string, mixed> $context
+     */
+    private function doSend(Booking $booking, User $user, string $template, string $subject, array $context = []): void
     {
-        $html = $this->twig->render($template, [
+        $html = $this->twig->render($template, $context + [
             'user' => $user,
             'booking' => [
                 'id' => $booking->getNumber(),

@@ -3,6 +3,7 @@
 namespace App\User\Application\Command\RegisterUser;
 
 use App\Shared\Domain\ValueObject\UserId;
+use App\User\Application\Policy\PasswordPolicy;
 use App\User\Application\Port\PasswordHasherInterface;
 use App\User\Application\Port\UserNotifierInterface;
 use App\User\Domain\Entity\User;
@@ -27,9 +28,7 @@ final class RegisterUserHandler
      */
     public function __invoke(RegisterUserCommand $command): UserId
     {
-        if ('' === $command->plainPassword) {
-            throw new InvalidUserDataException('"password" must not be blank.');
-        }
+        PasswordPolicy::assertAcceptable($command->plainPassword);
 
         $email = Email::fromString($command->email);
         if (null !== $this->users->findByEmail($email)) {

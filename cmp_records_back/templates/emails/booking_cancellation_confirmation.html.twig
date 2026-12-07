@@ -78,7 +78,11 @@
 <div class="content">
     <h2>Bonjour {{ user.firstName }},</h2>
 
+    {% if accountDeleted|default(false) %}
+    <p>Suite à la <strong>suppression de votre compte</strong>, effectuée à votre demande{% if booking.cancelledAt is defined and booking.cancelledAt %} le {{ booking.cancelledAt|date('d/m/Y à H:i', false) }}{% endif %}, nous vous confirmons l'<strong>annulation</strong> de votre réservation ci-dessous.</p>
+    {% else %}
     <p>Nous vous confirmons l'<strong>annulation</strong> de votre réservation ci-dessous, effectuée à votre demande{% if booking.cancelledAt is defined and booking.cancelledAt %} le {{ booking.cancelledAt|date('d/m/Y à H:i', false) }}{% endif %}.</p>
+    {% endif %}
 
     <div class="booking-details">
         <h3>Réservation annulée</h3>
@@ -104,7 +108,11 @@
         </div>
     </div>
 
+    {% if accountDeleted|default(false) %}
+    <p>Vos données personnelles ont été effacées. Vous pourrez créer un nouveau compte à tout moment pour réserver une séance.</p>
+    {% else %}
     <p>Le créneau est de nouveau libre. Vous pouvez réserver une autre séance à tout moment depuis notre site.</p>
+    {% endif %}
 
     <p>Si vous n'êtes pas à l'origine de cette annulation, contactez-nous au plus vite.</p>
 

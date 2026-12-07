@@ -81,6 +81,19 @@ final class MailerBookingNotifierTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    public function testNothingIsSentToADeletedAccount(): void
+    {
+        $customer = self::customer();
+        (new \ReflectionProperty(User::class, 'id'))->setValue($customer, 1);
+        $customer->deleteAccount(new \DateTimeImmutable());
+
+        // Ni rappel (pas d'exception : rien à retenter), ni autre e-mail : l'adresse n'est plus réelle
+        $this->notifier(self::failingMailer(), $customer)->bookingReminder(self::booking());
+        $this->notifier(self::failingMailer(), $customer)->bookingCancelledAfterAccountDeletion(self::booking());
+
+        $this->addToAssertionCount(1);
+    }
+
     private function notifier(MailerInterface $mailer, ?User $customer): MailerBookingNotifier
     {
         $users = new class($customer) implements UserRepositoryInterface {

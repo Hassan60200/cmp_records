@@ -11,6 +11,7 @@ use App\Contact\Domain\Entity\ContactMessage;
 use App\Contact\Domain\Exception\ContactMessageNotFoundException;
 use App\Contact\Domain\Exception\InvalidContactMessageException;
 use App\Contact\Domain\Repository\ContactMessageRepositoryInterface;
+use App\Contact\Domain\ValueObject\SenderEmail;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
 
@@ -111,6 +112,15 @@ final class SendContactMessageHandlerTest extends TestCase
             public function findAllNewestFirst(): array
             {
                 return [];
+            }
+
+            public function findBySenderEmail(SenderEmail $email): array
+            {
+                return [];
+            }
+
+            public function remove(ContactMessage $message): void
+            {
             }
         };
     }
