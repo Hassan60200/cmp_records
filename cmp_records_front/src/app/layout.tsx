@@ -1,9 +1,9 @@
 import type React from "react"
 import type { Metadata } from "next"
 import "./globals.css"
-import {DynamicNavbar} from "@/app/components/navbar/page";
-import Footer from "@/app/components/footer/page";
-// import AlertPage from "@/app/components/alert/page";
+import { DynamicNavbar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
+// import { DemoDataAlert } from "@/components/layout/demo-data-alert";
 import { AuthProvider } from "@/hooks/useAuth";
 import { HideOnAdmin } from "@/components/layout/hide-on-admin";
 
@@ -28,7 +28,7 @@ export default function RootLayout({
             <HideOnAdmin>
                 <DynamicNavbar />
             </HideOnAdmin>
-            {/*<AlertPage />*/}
+            {/*<DemoDataAlert />*/}
             {children}
             <HideOnAdmin>
                 <Footer />

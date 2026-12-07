@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export default function Footer() {
+export function Footer() {
     return (
         <footer className="bg-black border-t border-gray-800 py-12 px-4">
             <div className="container mx-auto">

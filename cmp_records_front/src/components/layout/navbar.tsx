@@ -308,6 +308,3 @@ export function DynamicNavbar() {
         </nav>
     )
 }
-
-// Next.js exige un export par défaut pour tout page.tsx (fichier rangé à tort comme une route).
-export default DynamicNavbar
