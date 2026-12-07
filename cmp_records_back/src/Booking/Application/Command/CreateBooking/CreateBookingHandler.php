@@ -8,7 +8,11 @@ use App\Booking\Application\Port\BookingSlotLockInterface;
 use App\Booking\Domain\Entity\Booking;
 use App\Booking\Domain\Exception\InvalidBookingException;
 use App\Booking\Domain\Exception\SlotAlreadyTakenException;
+use App\Booking\Domain\Exception\SlotNotBookableException;
+use App\Booking\Domain\Policy\BookableSlotPolicy;
 use App\Booking\Domain\Repository\BookingRepositoryInterface;
+use App\Booking\Domain\Repository\OpeningHoursRepositoryInterface;
+use App\Booking\Domain\Repository\StudioClosureRepositoryInterface;
 use App\Booking\Domain\ValueObject\TimeSlot;
 
 final class CreateBookingHandler
@@ -17,10 +21,14 @@ final class CreateBookingHandler
         private readonly BookingRepositoryInterface $repository,
         private readonly BookingNotifierInterface $notifier,
         private readonly BookingSlotLockInterface $lock,
+        private readonly OpeningHoursRepositoryInterface $openingHours,
+        private readonly StudioClosureRepositoryInterface $closures,
+        private readonly BookableSlotPolicy $policy,
     ) {}
 
     /**
      * @throws InvalidBookingException si le créneau est invalide ou passé
+     * @throws SlotNotBookableException hors grille de 30 min, hors horaires d'ouverture ou sur une fermeture
      * @throws SlotAlreadyTakenException si le créneau chevauche une réservation existante
      * @throws BookingSlotLockUnavailableException si le verrou n'a pas été obtenu à temps
      */
@@ -32,6 +40,13 @@ final class CreateBookingHandler
             userId: $command->userId,
             slot: $slot,
             service: $command->service,
+        );
+
+        // Horaires et fermetures : contrôlés avant le verrou (refus en 400, sans bloquer les autres réservations)
+        $this->policy->assertBookable(
+            $slot,
+            $this->openingHours->get(),
+            $this->closures->findOverlapping($slot->getStartAt(), $slot->getEndAt()),
         );
 
         // Contrôle de chevauchement et insertion sous verrou : deux demandes simultanées sur le même créneau
