@@ -370,5 +370,5 @@ export function DynamicNavbar() {
     )
 }
 
-// Next 15.5 exige un export par défaut pour tout page.tsx (fichier rangé à tort comme une route).
+// Next.js exige un export par défaut pour tout page.tsx (fichier rangé à tort comme une route).
 export default DynamicNavbar
