@@ -3,7 +3,7 @@
 import { useId, useState } from "react"
 import Link from "next/link"
 import type { ReactNode } from "react"
-import { AlertCircle, Calendar, CalendarPlus, CheckCircle, Clock, Headphones, Loader2, Mic, Music, XCircle } from "lucide-react"
+import { AlertCircle, Calendar, CalendarCheck, CalendarPlus, CheckCircle, Clock, Headphones, Loader2, Mic, Music, XCircle } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CancelBookingDialog } from "@/components/account/cancel-booking-dialog"
@@ -13,11 +13,14 @@ import type { UserBooking } from "@/hooks/useUserBookings"
 import {
     BOOKING_STATUS_BADGES,
     TIMING_BADGES,
+    canAddToCalendar,
     canCustomerCancel,
     dateFormatter,
     shortDateFormatter,
     timeFormatter,
 } from "@/lib/bookings"
+import { buildBookingIcs, bookingIcsFileName } from "@/lib/ics"
+import { downloadTextFile } from "@/lib/download"
 
 const SERVICE_ICONS: Record<UserBooking["service"], ReactNode> = {
     RECORDING: <Mic className="h-4 w-4" aria-hidden="true" />,
@@ -33,9 +36,31 @@ export function AccountBookings() {
     const [isCancelling, setIsCancelling] = useState(false)
     const [cancelError, setCancelError] = useState<string | null>(null)
     const [successMessage, setSuccessMessage] = useState<string | null>(null)
+    const [calendarError, setCalendarError] = useState<string | null>(null)
 
     const upcoming = bookings.filter((b) => b.timing === "upcoming")
     const past = bookings.filter((b) => b.timing === "past")
+
+    // Fichier .ics généré dans le navigateur (aucun appel réseau)
+    const addToCalendar = (booking: UserBooking) => {
+        setCalendarError(null)
+        try {
+            const content = buildBookingIcs(
+                {
+                    bookingId: booking.id,
+                    serviceLabel: booking.serviceLabel,
+                    start: booking.startAtWallClock,
+                    end: booking.endAtWallClock,
+                    description: `Réservation #${booking.id} : ${booking.serviceLabel} (${booking.duration}) au studio CMP Records.`,
+                },
+                new Date(),
+            )
+            downloadTextFile(content, bookingIcsFileName(booking.id), "text/calendar;charset=utf-8")
+        } catch (err) {
+            console.error("Erreur de génération du fichier d'agenda :", err)
+            setCalendarError("Impossible de générer le fichier d'agenda pour cette réservation.")
+        }
+    }
 
     const openCancelDialog = (booking: UserBooking) => {
         setCancelError(null)
@@ -91,6 +116,16 @@ export function AccountBookings() {
                 </div>
             )}
 
+            {calendarError && (
+                <div
+                    role="alert"
+                    className="flex items-center rounded-lg border border-red-700 bg-red-900/50 p-4 text-red-200"
+                >
+                    <AlertCircle className="mr-2 h-5 w-5" aria-hidden="true" />
+                    {calendarError}
+                </div>
+            )}
+
             {isLoading ? (
                 <p className="flex items-center text-gray-400" role="status">
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
@@ -119,12 +154,14 @@ export function AccountBookings() {
                         emptyText="Aucune séance à venir."
                         bookings={upcoming}
                         onCancel={openCancelDialog}
+                        onAddToCalendar={addToCalendar}
                     />
                     <BookingSection
                         title="Passées"
                         emptyText="Aucune séance passée."
                         bookings={past}
                         onCancel={openCancelDialog}
+                        onAddToCalendar={addToCalendar}
                     />
                 </>
             )}
@@ -145,9 +182,10 @@ interface BookingSectionProps {
     emptyText: string
     bookings: UserBooking[]
     onCancel: (booking: UserBooking) => void
+    onAddToCalendar: (booking: UserBooking) => void
 }
 
-function BookingSection({ title, emptyText, bookings, onCancel }: BookingSectionProps) {
+function BookingSection({ title, emptyText, bookings, onCancel, onAddToCalendar }: BookingSectionProps) {
     const headingId = useId()
     return (
         <section aria-labelledby={headingId} className="space-y-3">
@@ -162,7 +200,7 @@ function BookingSection({ title, emptyText, bookings, onCancel }: BookingSection
                 <ul className="space-y-3">
                     {bookings.map((booking) => (
                         <li key={booking.id}>
-                            <BookingCard booking={booking} onCancel={onCancel} />
+                            <BookingCard booking={booking} onCancel={onCancel} onAddToCalendar={onAddToCalendar} />
                         </li>
                     ))}
                 </ul>
@@ -171,7 +209,13 @@ function BookingSection({ title, emptyText, bookings, onCancel }: BookingSection
     )
 }
 
-function BookingCard({ booking, onCancel }: { booking: UserBooking; onCancel: (booking: UserBooking) => void }) {
+interface BookingCardProps {
+    booking: UserBooking
+    onCancel: (booking: UserBooking) => void
+    onAddToCalendar: (booking: UserBooking) => void
+}
+
+function BookingCard({ booking, onCancel, onAddToCalendar }: BookingCardProps) {
     const statusBadge = BOOKING_STATUS_BADGES[booking.status]
     const timingBadge = TIMING_BADGES[booking.timing]
     const isCancelled = booking.status === "cancelled"
@@ -205,6 +249,18 @@ function BookingCard({ booking, onCancel }: { booking: UserBooking; onCancel: (b
                 </div>
             </div>
             <div className="flex flex-wrap gap-2 sm:justify-end">
+                {canAddToCalendar(booking) && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => onAddToCalendar(booking)}
+                        aria-label={`Ajouter la réservation #${booking.id} à mon agenda (fichier .ics)`}
+                        className="border-yellow-400/60 bg-transparent text-yellow-400 hover:bg-yellow-400/10 hover:text-yellow-300"
+                    >
+                        <CalendarCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                        Ajouter à mon agenda
+                    </Button>
+                )}
                 {canCustomerCancel(booking) && (
                     <Button
                         size="sm"

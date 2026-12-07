@@ -32,6 +32,9 @@ export interface UserBooking {
     serviceLabel: string
     startAt: Date
     endAt: Date
+    // Heures murales du studio telles que renvoyées par le back ("YYYY-MM-DD HH:mm:ss"), pour l'export .ics
+    startAtWallClock: string
+    endAtWallClock: string
     duration: string // "2h", "1h30"
     createdAt: Date
     status: BookingStatus
@@ -49,6 +52,8 @@ const toUserBooking = (raw: ApiUserBooking, now: Date): UserBooking => {
         serviceLabel: getServiceLabel(raw.service.name),
         startAt: parseApiDate(raw.startAt),
         endAt,
+        startAtWallClock: raw.startAt,
+        endAtWallClock: raw.endAt,
         duration: formatDuration(raw.totalTime),
         createdAt: parseApiDate(raw.createdAt),
         status: raw.status,

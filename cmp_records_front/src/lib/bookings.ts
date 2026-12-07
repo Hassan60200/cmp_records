@@ -59,6 +59,10 @@ export const CUSTOMER_CANCELLATION_NOTICE_MS = 48 * 60 * 60 * 1000
 export const canCustomerCancel = (booking: { status: BookingStatus; startAt: Date }, now: Date = new Date()): boolean =>
     booking.status !== "cancelled" && +booking.startAt - +now >= CUSTOMER_CANCELLATION_NOTICE_MS
 
+/** « Ajouter à mon agenda » : réservation non annulée dont la séance n'a pas encore commencé. */
+export const canAddToCalendar = (booking: { status: BookingStatus; startAt: Date }, now: Date = new Date()): boolean =>
+    booking.status !== "cancelled" && +booking.startAt > +now
+
 /** À venir d'abord (la plus proche en tête), puis passées (la plus récente en tête). */
 export function sortBookings<T extends { startAt: Date; timing: BookingTiming }>(bookings: T[]): T[] {
     const upcoming = bookings.filter((b) => b.timing === "upcoming").sort((a, b) => +a.startAt - +b.startAt)
