@@ -33,5 +33,13 @@ interface BookingReadModelInterface
      */
     public function findBusySlots(\DateTimeImmutable $from, \DateTimeImmutable $to): array;
 
+    /**
+     * Réservations confirmées qui chevauchent [from, to[ (start < to ET end > from), avec le client renseigné,
+     * triées par début (réservations touchées par une fermeture du studio).
+     *
+     * @return list<BookingView>
+     */
+    public function findConfirmedOverlapping(\DateTimeImmutable $from, \DateTimeImmutable $to): array;
+
     public function customerExists(UserId $userId): bool;
 }

@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { Badge } from "@/components/ui/badge"
-import { Menu, User, LogOut, Settings, Calendar, Shield, Phone, Home, Loader2, Crown, UserCheck, ChevronDown, Users, MessageSquare ,CreditCard, ChartColumn  } from "lucide-react"
+import { Menu, User, LogOut, Settings, Calendar, Shield, Phone, Home, Loader2, Crown, UserCheck, ChevronDown, Users, MessageSquare ,CreditCard, ChartColumn, Clock } from "lucide-react"
 import { useAuth } from "@/hooks/useAuth"
 
 export function DynamicNavbar() {
@@ -42,6 +42,7 @@ export function DynamicNavbar() {
         { href: "/admin/users", label: "Utilisateurs", icon: Users },
         { href: "/admin/messages", label: "Messages", icon: MessageSquare },
         { href: "/admin/bookings", label: "Réservations", icon: Calendar },
+        { href: "/admin/availability", label: "Horaires et fermetures", icon: Clock },
         { href: "/admin/payments", label: "Paiements", icon: CreditCard },
         { href: "/admin/charts", label: "Statistiques", icon: ChartColumn },
     ]
@@ -127,6 +128,14 @@ export function DynamicNavbar() {
                                                 <Link href="/admin/bookings" className="flex items-center w-full">
                                                     <Calendar className="mr-2 h-4 w-4"/>
                                                     Réservations
+                                                </Link>
+                                            </DropdownMenuItem>
+
+                                            <DropdownMenuItem
+                                                className="text-gray-300 hover:bg-gray-700 hover:text-yellow-400 focus:bg-gray-700 focus:text-yellow-400">
+                                                <Link href="/admin/availability" className="flex items-center w-full">
+                                                    <Clock className="mr-2 h-4 w-4"/>
+                                                    Horaires et fermetures
                                                 </Link>
                                             </DropdownMenuItem>
 

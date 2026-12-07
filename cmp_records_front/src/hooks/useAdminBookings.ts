@@ -59,6 +59,28 @@ const toAdminBooking = (raw: ApiAdminBooking, now: Date): AdminBooking => {
     }
 }
 
+export type AdminCancellationResult =
+    | { outcome: "cancelled" }
+    | { outcome: "alreadyCancelled" | "notFound" | "error"; message: string }
+
+/**
+ * Annulation par le studio : DELETE /api/bookings/{id} (annulation logique, 204 sans corps).
+ * 409 = déjà annulée (seul cas de 409 côté admin, par le client entre-temps par exemple), 404 = inconnue.
+ */
+export async function requestAdminCancellation(id: number): Promise<AdminCancellationResult> {
+    try {
+        const res = await apiFetch(`/api/bookings/${id}`, { method: "DELETE" })
+        if (res.status === 404) return { outcome: "notFound", message: "Cette réservation n'existe plus." }
+        if (res.status === 409)
+            return { outcome: "alreadyCancelled", message: await readApiError(res, "Cette réservation est déjà annulée.") }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return { outcome: "cancelled" }
+    } catch (err) {
+        console.error("Erreur lors de l'annulation :", err)
+        return { outcome: "error", message: "Impossible d'annuler la réservation. Réessayez." }
+    }
+}
+
 /** Toutes les réservations (admin), à venir d'abord. */
 export function useAdminBookings() {
     const [bookings, setBookings] = useState<AdminBooking[]>([])
@@ -95,25 +117,12 @@ export function useAdminBookings() {
             setBookings((prev) =>
                 prev.map((b) => (b.id === id ? { ...b, status: "cancelled", cancelledAt: cancelledAt ?? b.cancelledAt } : b)),
             )
-        try {
-            const res = await apiFetch(`/api/bookings/${id}`, { method: "DELETE" })
-            if (res.status === 404) {
-                setBookings((prev) => prev.filter((b) => b.id !== id))
-                return { ok: false, message: "Cette réservation n'existe plus." }
-            }
-            if (res.status === 409) {
-                // Seul cas de 409 côté admin : réservation déjà annulée (par le client entre-temps, par exemple)
-                markCancelled(null)
-                return { ok: false, message: await readApiError(res, "Cette réservation est déjà annulée.") }
-            }
-            if (!res.ok) throw new Error(`HTTP ${res.status}`)
-            // 204 sans corps : date d'annulation approximée côté navigateur
-            markCancelled(new Date())
-            return { ok: true }
-        } catch (err) {
-            console.error("Erreur lors de l'annulation :", err)
-            return { ok: false, message: "Impossible d'annuler la réservation. Réessayez." }
-        }
+        const result = await requestAdminCancellation(id)
+        if (result.outcome === "notFound") setBookings((prev) => prev.filter((b) => b.id !== id))
+        // 204 sans corps : date d'annulation approximée côté navigateur
+        else if (result.outcome === "cancelled") markCancelled(new Date())
+        else if (result.outcome === "alreadyCancelled") markCancelled(null)
+        return result.outcome === "cancelled" ? { ok: true } : { ok: false, message: result.message }
     }, [])
 
     const active = bookings.filter((b) => b.status !== "cancelled")

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Fermetures exceptionnelles du studio, table `studio_closure` (Version20261207125258) : clé primaire UUID v4,
+    période [start_at, end_at[ en heure murale du studio (comme booking.start_at/end_at), index pour la recherche
+    des fermetures qui chevauchent un créneau.
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                          https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Booking\Domain\Entity\StudioClosure" table="studio_closure">
+        <indexes>
+            <index name="IDX_STUDIO_CLOSURE_PERIOD" columns="start_at,end_at"/>
+        </indexes>
+
+        <id name="id" type="uuid" column="id"/>
+
+        <field name="startAt" type="datetime_immutable" column="start_at"/>
+        <field name="endAt" type="datetime_immutable" column="end_at"/>
+        <field name="allDay" type="boolean" column="all_day"/>
+        <field name="reason" type="string" column="reason" length="30" enum-type="App\Booking\Domain\Enum\ClosureReason"/>
+        <field name="comment" type="string" column="comment" length="255" nullable="true"/>
+        <field name="createdAt" type="datetime_immutable" column="created_at"/>
+    </entity>
+</doctrine-mapping>

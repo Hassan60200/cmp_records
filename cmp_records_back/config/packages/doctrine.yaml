@@ -10,6 +10,8 @@ doctrine:
         use_savepoints: true
         types:
             user_id: App\Shared\Infrastructure\Persistence\Doctrine\Type\UserIdType
+            # Heure "HH:MM" des horaires d'ouverture du studio (24:00 = minuit)
+            time_of_day: App\Booking\Infrastructure\Persistence\Doctrine\Type\TimeOfDayType
     orm:
         auto_generate_proxy_classes: true
         enable_lazy_ghost_objects: true

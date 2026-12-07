@@ -17,7 +17,14 @@ export default function BookingPage() {
                 <BookingMessages error={booking.error} success={booking.success} />
 
                 <div className="grid lg:grid-cols-2 gap-12">
-                    <BookingCalendar events={booking.calendarEvents} onDateSelect={booking.handleDateSelect} />
+                    <BookingCalendar
+                        events={booking.calendarEvents}
+                        availability={booking.availability}
+                        isLoadingAvailability={booking.isLoadingAvailability}
+                        availabilityError={booking.availabilityError}
+                        onDateSelect={booking.handleDateSelect}
+                        isSelectionAllowed={booking.isCalendarSelectionAllowed}
+                    />
 
                     <BookingForm isAuthenticated={isAuthenticated} user={user} booking={booking} />
                 </div>

@@ -79,6 +79,25 @@ final class DbalBookingReadModel implements BookingReadModelInterface
         );
     }
 
+    public function findConfirmedOverlapping(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        $rows = $this->select()
+            ->addSelect('u.first_name AS customer_first_name', 'u.last_name AS customer_last_name', 'u.email AS customer_email')
+            ->innerJoin('b', 'users', 'u', 'u.id = b.user_id')
+            ->where('b.start_at < :to')
+            ->andWhere('b.end_at > :from')
+            ->andWhere('b.status = :confirmed')
+            ->setParameter('confirmed', BookingStatus::CONFIRMED->value)
+            // Heures murales du studio : DBAL écrit "Y-m-d H:i:s" de l'objet, sans conversion de fuseau
+            ->setParameter('from', $from, Types::DATETIME_IMMUTABLE)
+            ->setParameter('to', $to, Types::DATETIME_IMMUTABLE)
+            ->orderBy('b.start_at', 'ASC')
+            ->addOrderBy('b.id', 'ASC')
+            ->fetchAllAssociative();
+
+        return array_map($this->toView(...), $rows);
+    }
+
     public function customerExists(UserId $userId): bool
     {
         return false !== $this->connection->createQueryBuilder()

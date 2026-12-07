@@ -8,8 +8,13 @@ use App\Booking\Domain\Exception\BookingNotFoundException;
 use App\Booking\Domain\Exception\BookingNotOwnedException;
 use App\Booking\Domain\Exception\CancellationDeadlinePassedException;
 use App\Booking\Domain\Exception\CustomerNotFoundException;
+use App\Booking\Domain\Exception\InvalidAvailabilityPeriodException;
 use App\Booking\Domain\Exception\InvalidBookingException;
+use App\Booking\Domain\Exception\InvalidOpeningHoursException;
+use App\Booking\Domain\Exception\InvalidStudioClosureException;
 use App\Booking\Domain\Exception\SlotAlreadyTakenException;
+use App\Booking\Domain\Exception\SlotNotBookableException;
+use App\Booking\Domain\Exception\StudioClosureNotFoundException;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -33,6 +38,12 @@ final class BookingExceptionSubscriber implements EventSubscriberInterface
 
         $response = match (true) {
             $exception instanceof SlotAlreadyTakenException => new JsonResponse(['message' => 'Ce créneau est déjà réservé.'], Response::HTTP_CONFLICT),
+            // Horaires, fermetures et grille de 30 min : messages en français destinés à l'utilisateur
+            $exception instanceof SlotNotBookableException,
+            $exception instanceof InvalidOpeningHoursException,
+            $exception instanceof InvalidStudioClosureException,
+            $exception instanceof InvalidAvailabilityPeriodException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_BAD_REQUEST),
+            $exception instanceof StudioClosureNotFoundException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_NOT_FOUND),
             $exception instanceof InvalidBookingException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_BAD_REQUEST),
             $exception instanceof CustomerNotFoundException => new JsonResponse(['error' => $exception->getMessage()], Response::HTTP_NOT_FOUND),
             $exception instanceof BookingSlotLockUnavailableException => new JsonResponse(

@@ -9,9 +9,15 @@ use App\Booking\Application\Port\BookingNotifierInterface;
 use App\Booking\Application\Port\BookingSlotLockInterface;
 use App\Booking\Domain\Entity\Booking;
 use App\Booking\Domain\Enum\ServiceType;
+use App\Booking\Domain\Entity\StudioClosure;
 use App\Booking\Domain\Exception\SlotAlreadyTakenException;
+use App\Booking\Domain\Exception\SlotNotBookableException;
+use App\Booking\Domain\Policy\BookableSlotPolicy;
 use App\Booking\Domain\Repository\BookingRepositoryInterface;
+use App\Booking\Domain\Repository\OpeningHoursRepositoryInterface;
+use App\Booking\Domain\Repository\StudioClosureRepositoryInterface;
 use App\Booking\Domain\ValueObject\TimeSlot;
+use App\Booking\Domain\ValueObject\WeeklyOpeningHours;
 use App\Shared\Domain\ValueObject\UserId;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
@@ -44,6 +50,22 @@ final class CreateBookingHandlerTest extends TestCase
         }
 
         $this->assertSame(['lock:start', 'isSlotTaken', 'lock:rollback'], $this->journal);
+    }
+
+    public function testSlotOutsideOpeningHoursIsRefusedBeforeTakingTheLock(): void
+    {
+        $this->expectException(SlotNotBookableException::class);
+
+        try {
+            $this->handler()(new CreateBookingCommand(
+                UserId::fromInt(1),
+                new \DateTimeImmutable('+1 day 07:00'),
+                new \DateTimeImmutable('+1 day 08:00'),
+                ServiceType::RECORDING,
+            ));
+        } finally {
+            $this->assertSame([], $this->journal);
+        }
     }
 
     public function testUnavailableLockPreventsTheBooking(): void
@@ -100,7 +122,20 @@ final class CreateBookingHandlerTest extends TestCase
             }
         };
 
-        return new CreateBookingHandler($repository, $notifier, $lock);
+        // Horaires par défaut (09:00-22:00 tous les jours), aucune fermeture
+        $openingHours = new class implements OpeningHoursRepositoryInterface {
+            public function get(): WeeklyOpeningHours { return WeeklyOpeningHours::byDefault(); }
+            public function save(WeeklyOpeningHours $openingHours): void {}
+        };
+        $closures = new class implements StudioClosureRepositoryInterface {
+            public function save(StudioClosure $closure): void {}
+            public function remove(StudioClosure $closure): void {}
+            public function findById(Uuid $id): ?StudioClosure { return null; }
+            public function findOverlapping(\DateTimeImmutable $start, \DateTimeImmutable $end): array { return []; }
+            public function findAll(): array { return []; }
+        };
+
+        return new CreateBookingHandler($repository, $notifier, $lock, $openingHours, $closures, new BookableSlotPolicy());
     }
 
     public function log(string $entry): void
