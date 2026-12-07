@@ -89,6 +89,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Next.js 16 exige Node.js >= 20.9 ; même version majeure que l'image node:22 du docker-compose
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -101,7 +102,9 @@ jobs:
       - name: Audit dependencies
         run: npm audit --audit-level=high --omit=dev
 
-      - name: Lint
+      # `next lint` n'existe plus depuis Next.js 16 et `next build` ne lance plus le lint :
+      # `npm run lint` appelle directement la CLI ESLint (config flat eslint.config.mjs)
+      - name: Lint (ESLint CLI)
         run: npm run lint
 
       - name: Typecheck

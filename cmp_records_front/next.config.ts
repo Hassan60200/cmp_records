@@ -1,10 +1,7 @@
 import type { NextConfig } from "next";
 
-/** @type {import('next').NextConfig} */
-const nextConfig = {
-    experimental: {
-        optimizePackageImports: ['lucide-react']
-    },
+// lucide-react fait partie des paquets optimisés par défaut (optimizePackageImports) : rien à déclarer.
+const nextConfig: NextConfig = {
     compiler: {
         removeConsole: process.env.NODE_ENV === 'production'
     }
