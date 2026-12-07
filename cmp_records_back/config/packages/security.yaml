@@ -40,7 +40,8 @@ security:
         - { path: '^/api/logout$', roles: PUBLIC_ACCESS, methods: [ POST ] }
         - { path: '^/(forgot|reset)/password$', roles: PUBLIC_ACCESS }
         - { path: '^/verify/', roles: PUBLIC_ACCESS }
-        - { path: '^/api/booking/(services|slots)$', roles: PUBLIC_ACCESS, methods: [ GET ] }
+        # Calendrier public : services, créneaux pris, horaires et fermetures du studio
+        - { path: '^/api/booking/(services|slots|availability)$', roles: PUBLIC_ACCESS, methods: [ GET ] }
         # Formulaire de contact (limité par IP : RateLimitSubscriber)
         - { path: '^/api/contact$', roles: PUBLIC_ACCESS, methods: [ POST ] }
         # Administration
