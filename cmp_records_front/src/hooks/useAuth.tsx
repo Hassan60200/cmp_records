@@ -1,6 +1,7 @@
 "use client"
 
 import { apiFetch, setUnauthorizedHandler } from "@/lib/api"
+import { rememberAccountDeleted } from "@/lib/account-deleted-notice"
 import { createContext, useContext, useState, useEffect, useCallback } from "react"
 import type { ReactNode } from "react"
 import { useRouter } from "next/navigation"
@@ -133,6 +134,23 @@ function useAuthState() {
         window.location.href = "/"
     }
 
+    /**
+     * Fin de session après suppression du compte (DELETE /api/me → 204) : le back a déjà expiré le cookie BEARER,
+     * POST /api/logout serait inutile. Même nettoyage que `logout` (userId effacé, rechargement complet vers
+     * l'accueil, qui repart d'un état déconnecté), avec deux différences voulues :
+     * - le gestionnaire de 401 est retiré d'abord : une requête encore en vol qui reviendrait en 401 ne doit pas
+     *   rediriger vers /login pendant la transition ;
+     * - l'état React n'est pas remis à « déconnecté » avant de partir : AccountShell redirigerait alors vers /login
+     *   en concurrence avec le rechargement. Cet état disparaît avec le rechargement.
+     */
+    const endSessionAfterAccountDeletion = (): void => {
+        setUnauthorizedHandler(null)
+        window.localStorage.removeItem(USER_ID_KEY)
+        rememberAccountDeleted()
+        // replace : le retour arrière ne ramène pas sur la page de sécurité d'un compte qui n'existe plus
+        window.location.replace("/")
+    }
+
     // Appelé après POST /api/login réussi (cookie déjà posé par le back) avec l'utilisateur de la réponse
     const login = async (user: User): Promise<void> => {
         window.localStorage.setItem(USER_ID_KEY, user.id.toString())
@@ -249,6 +267,7 @@ function useAuthState() {
     return {
         ...authState,
         logout,
+        endSessionAfterAccountDeletion,
         login,
         checkAuthStatus,
         updateUserInfo,

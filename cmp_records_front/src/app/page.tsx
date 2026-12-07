@@ -4,6 +4,7 @@ import Image from "next/image"
 import {Music, Mic, Headphones} from "lucide-react"
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card"
 import {Badge} from "@/components/ui/badge"
+import { AccountDeletedNotice } from "@/components/account/account-deleted-notice"
 
 // Accueil : titre complet, sans le suffixe du modèle
 export const metadata: Metadata = {
@@ -15,6 +16,7 @@ export const metadata: Metadata = {
 export default function HomePage() {
     return (
         <div className="min-h-screen bg-black text-white">
+            <AccountDeletedNotice />
             <section className="relative py-20 px-4 text-center overflow-hidden">
                 <div className="container mx-auto relative z-10">
                     <div
