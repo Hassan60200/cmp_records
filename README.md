@@ -45,7 +45,7 @@ Le studio propose trois services :
 | Dossier | Rôle | Stack |
 |---|---|---|
 | [`cmp_records_back/`](cmp_records_back) | API | Symfony 7.3, PHP ≥ 8.2, API Platform, Doctrine ORM 3, MySQL 8, Lexik JWT, Mailer, Messenger, PHPUnit 11, PHPStan |
-| [`cmp_records_front/`](cmp_records_front) | Interface | Next.js 15 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, shadcn/ui, FullCalendar, Chart.js |
+| [`cmp_records_front/`](cmp_records_front) | Interface | Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, shadcn/ui, FullCalendar, Chart.js |
 
 En développement, tout tourne sous Docker Compose : `php` (PHP 8.3 + Composer), `database` (MySQL 8), `front` (Node 22) et `mailer` (Mailpit, qui capture les e-mails).
 
@@ -177,7 +177,7 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) tourne à cha
 | Job | Étapes |
 |---|---|
 | **Back** (PHP 8.3, MySQL 8) | `composer install`, génération des clés JWT, migrations, `doctrine:schema:validate`, PHPUnit, PHPStan |
-| **Front** (Node 22) | `npm ci`, `npm audit` (niveau high), lint, typecheck, build |
+| **Front** (Node 22) | `npm ci`, `npm audit` (niveau high, dépendances de production), lint (CLI ESLint), typecheck, build |
 
 ## Sécurité
 
