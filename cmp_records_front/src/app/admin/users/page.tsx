@@ -63,7 +63,6 @@ export default function UsersPage() {
             {/* Header */}
             <div className="flex items-center justify-center mt-5">
                 <div>
-                    <h1 className="text-3xl font-bold text-white">Gestion des utilisateurs</h1>
                     <p className="text-gray-400 mt-2">Gérez les comptes utilisateurs de votre plateforme</p>
                 </div>
             </div>

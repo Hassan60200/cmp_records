@@ -109,7 +109,6 @@ export default function AvailabilityPage() {
     return (
         <div className="space-y-6">
             <div>
-                <h1 className="text-3xl font-bold text-white">Horaires et fermetures</h1>
                 <p className="text-gray-400 mt-2">
                     Jours et heures d&apos;ouverture du studio, fermetures exceptionnelles (heure de Paris)
                 </p>

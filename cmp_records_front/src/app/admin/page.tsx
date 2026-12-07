@@ -231,7 +231,6 @@ export default function AdminDashboardPage() {
         <div className="space-y-6 p-4 md:p-6">
             <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between mt-5">
                 <div>
-                    <h1 className="text-3xl font-bold text-white">Tableau de bord</h1>
                     <p className="text-gray-400 mt-2">
                         {stats
                             ? `Du ${formatDay(stats.period.from)} au ${formatDay(stats.period.to)}`
