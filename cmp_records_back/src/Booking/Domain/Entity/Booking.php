@@ -5,9 +5,11 @@ namespace App\Booking\Domain\Entity;
 use App\Booking\Domain\Enum\BookingStatus;
 use App\Booking\Domain\Enum\ServiceType;
 use App\Booking\Domain\Exception\BookingAlreadyCancelledException;
+use App\Booking\Domain\Exception\BookingAlreadyStartedException;
 use App\Booking\Domain\Exception\CancellationDeadlinePassedException;
 use App\Booking\Domain\Exception\InvalidBookingException;
 use App\Booking\Domain\Exception\ReminderAlreadySentException;
+use App\Booking\Domain\ValueObject\StudioWallClock;
 use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Shared\Domain\ValueObject\UserId;
 use Symfony\Component\Uid\Uuid;
@@ -112,6 +114,37 @@ class Booking
         $this->assertNotCancelled();
 
         $this->cancel($now ?? new \DateTimeImmutable());
+    }
+
+    /**
+     * Annulation parce que le client a supprimé son compte : toutes ses séances **à venir** sont annulées,
+     * y compris à moins de 48 h du début. Ce n'est pas une exception à la règle de cancelByCustomer
+     * (qui protège le planning du studio contre les désistements tardifs) mais un autre motif : le client
+     * exerce son droit à l'effacement, et une réservation ne peut pas rester active sans client joignable.
+     * Une séance commencée ou passée n'est pas annulée : elle reste dans l'historique (anonymisée).
+     *
+     * @param \DateTimeImmutable $now heure courante du studio (heure murale Europe/Paris)
+     *
+     * @throws BookingAlreadyCancelledException si la réservation est déjà annulée
+     * @throws BookingAlreadyStartedException si la séance a commencé ou est passée
+     */
+    public function cancelBecauseAccountDeleted(\DateTimeImmutable $now): void
+    {
+        $this->assertNotCancelled();
+        if (!$this->isUpcoming($now)) {
+            throw new BookingAlreadyStartedException();
+        }
+
+        $this->cancel($now);
+    }
+
+    /**
+     * Vrai si la séance n'a pas encore commencé. Comparaison en heures murales du studio (StudioWallClock) :
+     * le début est stocké sans fuseau, $now doit être l'heure courante du studio (Europe/Paris).
+     */
+    public function isUpcoming(\DateTimeImmutable $now): bool
+    {
+        return StudioWallClock::normalize($this->slot->getStartAt()) > StudioWallClock::normalize($now);
     }
 
     public function isReminderSent(): bool
