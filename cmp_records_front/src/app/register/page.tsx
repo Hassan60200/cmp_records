@@ -10,8 +10,9 @@ import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/compo
 import {Input} from "@/components/ui/input"
 import {Label} from "@/components/ui/label"
 import {Eye, EyeOff, User, Loader2} from "lucide-react"
-import {useState} from "react"
+import {useRef, useState} from "react"
 import {redirect} from "next/navigation";
+import {PrivacyPolicyLink} from "@/components/legal/privacy-policy-link"
 
 export default function RegisterPage() {
     const [email, setEmail] = useState("")
@@ -25,11 +26,17 @@ export default function RegisterPage() {
     const [showPassword, setShowPassword] = useState(false)
     const [showConfirmPassword, setShowConfirmPassword] = useState(false)
     const [isLoading, setIsLoading] = useState(false)
+    // Case « J'ai lu la politique de confidentialité » : obligatoire, jamais pré-cochée.
+    // Non transmise au back, qui n'enregistre pas cette acceptation.
+    const [privacyAccepted, setPrivacyAccepted] = useState(false)
+    const [privacyError, setPrivacyError] = useState<string | null>(null)
+    const privacyCheckboxRef = useRef<HTMLInputElement>(null)
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         setError("")
         setMessage(null)
+        setPrivacyError(null)
 
         // Validation côté client
         if (!email || !firstName || !lastName || !cellPhone || !password) {
@@ -39,6 +46,12 @@ export default function RegisterPage() {
 
         if (password !== confirmPassword) {
             setError("Les mots de passe ne correspondent pas")
+            return
+        }
+
+        if (!privacyAccepted) {
+            setPrivacyError("Veuillez confirmer avoir lu la politique de confidentialité.")
+            privacyCheckboxRef.current?.focus()
             return
         }
 
@@ -59,6 +72,7 @@ export default function RegisterPage() {
                 setFirstName("")
                 setLastName("")
                 setCellPhone("")
+                setPrivacyAccepted(false)
                 setTimeout(() => {
                     redirect("/login")
                 }, 2000)
@@ -209,6 +223,34 @@ export default function RegisterPage() {
                                     </button>
                                 </div>
                             </div>
+
+                            <div className="space-y-2">
+                                <div className="flex items-start gap-3">
+                                    <input
+                                        ref={privacyCheckboxRef}
+                                        id="privacyAccepted"
+                                        type="checkbox"
+                                        checked={privacyAccepted}
+                                        onChange={(e) => {
+                                            setPrivacyAccepted(e.target.checked)
+                                            if (e.target.checked) setPrivacyError(null)
+                                        }}
+                                        aria-required="true"
+                                        aria-invalid={privacyError ? true : undefined}
+                                        aria-describedby={privacyError ? "privacyAccepted-error" : undefined}
+                                        className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-yellow-400 outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900"
+                                    />
+                                    <Label htmlFor="privacyAccepted" className="block text-sm leading-relaxed font-normal text-gray-300">
+                                        J&apos;ai lu la <PrivacyPolicyLink /> *
+                                    </Label>
+                                </div>
+                                {privacyError && (
+                                    <p id="privacyAccepted-error" role="alert" className="text-sm text-red-300">
+                                        {privacyError}
+                                    </p>
+                                )}
+                            </div>
+
                             <Button
                                 type="submit"
                                 className="w-full bg-yellow-400 text-black hover:bg-yellow-500 font-semibold"

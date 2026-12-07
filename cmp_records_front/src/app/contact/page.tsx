@@ -28,6 +28,7 @@ import {
 import { useState } from "react"
 import { useContactForm } from "@/hooks/useContactForm"
 import { CONTACT_SUBJECTS } from "@/lib/contact"
+import { PrivacyPolicyLink } from "@/components/legal/privacy-policy-link"
 
 export default function ContactPage() {
     const [name, setName] = useState("")
@@ -184,6 +185,11 @@ export default function ContactPage() {
                                                 required
                                             />
                                         </div>
+
+                                        <p className="text-sm text-gray-400">
+                                            Vos données sont utilisées uniquement pour répondre à votre message. En savoir
+                                            plus : <PrivacyPolicyLink />.
+                                        </p>
 
                                         <Button
                                             type="submit"
