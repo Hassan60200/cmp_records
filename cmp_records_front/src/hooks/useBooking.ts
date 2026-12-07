@@ -1,9 +1,22 @@
 "use client"
 
-import { apiFetch } from "@/lib/api"
+import { apiFetch, readApiError } from "@/lib/api"
 import { useState, useEffect, useMemo } from "react"
 import { useAuth } from "@/hooks/useAuth"
 import type { DateSelectArg } from "@fullcalendar/core"
+import {
+    availableEndTimes,
+    availableStartTimes,
+    closedDayMessage,
+    formatWallDateTime,
+    fromMinutes,
+    intervalsForDay,
+    minutesFromDayStart,
+    slotUnavailableReason,
+    studioNow,
+    toMinutes,
+} from "@/lib/studio-availability"
+import type { StudioAvailability } from "@/lib/studio-availability"
 
 // Types
 export interface Service {
@@ -32,18 +45,8 @@ export interface CalendarEvent {
     textColor: string
 }
 
-type HHmm = string // "HH:mm"
+type HHmm = string // "HH:mm" ("24:00" possible en heure de fin : minuit)
 
-// -- Helpers temps
-const toMinutes = (hhmm: string): number => {
-    const [h, m] = hhmm.split(":").map(Number)
-    return h * 60 + m
-}
-const fromMinutes = (min: number): HHmm => {
-    const h = Math.floor(min / 60)
-    const m = min % 60
-    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`
-}
 // accepte "90", "01:30", "1h30", "60m", "2h"
 const durationToMinutes = (raw: string): number => {
     if (!raw) return 0
@@ -54,23 +57,13 @@ const durationToMinutes = (raw: string): number => {
     const m = /(\d+)\s*m/.exec(s)?.[1]
     return (h ? parseInt(h, 10) * 60 : 0) + (m ? parseInt(m, 10) : 0)
 }
-const isOverlap = (aStart: Date, aEnd: Date, bStart: Date, bEnd: Date) =>
-    aStart < bEnd && bStart < aEnd
 
-// fabrique des créneaux HH:mm
-const buildTimeSlots = (start: HHmm, end: HHmm, stepMin = 30): HHmm[] => {
-    const slots: HHmm[] = []
-    for (let m = toMinutes(start); m <= toMinutes(end); m += stepMin) {
-        slots.push(fromMinutes(m))
-    }
-    return slots
-}
+// string envoyée à l'API : "YYYY-MM-DDTHH:mm:00" (sans Z, sans offset) ; 24:00 devient le lendemain 00:00
+const formatForApi = (dateISO: string, time: HHmm) => formatWallDateTime(dateISO, toMinutes(time))
 
-// -- NO-ISO helpers
-const makeLocalDate = (dateISO: string, time: HHmm) =>
-    new Date(`${dateISO}T${time}:00`) // Date locale pour comparaisons
-const formatForApi = (dateISO: string, time: HHmm) =>
-    `${dateISO}T${time}:00` // string envoyée à l’API (sans Z, sans offset)
+// Date locale de FullCalendar (fuseau "local" : heure murale conservée) -> "YYYY-MM-DDTHH:mm"
+const toWallDateTime = (d: Date): string =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T${fromMinutes(d.getHours() * 60 + d.getMinutes())}`
 
 export function useBooking() {
     const { user } = useAuth()
@@ -84,6 +77,9 @@ export function useBooking() {
     const [selectedStartTime, setSelectedStartTime] = useState<HHmm>("")
     const [selectedEndTime, setSelectedEndTime] = useState<HHmm>("")
     const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([])
+    const [availability, setAvailability] = useState<StudioAvailability | null>(null)
+    const [isLoadingAvailability, setIsLoadingAvailability] = useState(true)
+    const [availabilityError, setAvailabilityError] = useState<string>("")
 
     // États de chargement et erreurs
     const [isLoading, setIsLoading] = useState(false)
@@ -91,8 +87,95 @@ export function useBooking() {
     const [error, setError] = useState<string>("")
     const [success, setSuccess] = useState<string>("")
 
-    // slots configurables
-    const timeSlots = useMemo(() => buildTimeSlots("08:00", "20:00", 30), [])
+    // Horaires du jour choisi, fermetures et créneaux pris ce jour-là (minutes depuis minuit, heure du studio)
+    const slotMinutes = availability?.slotMinutes ?? 30
+    const selectedDay = useMemo(
+        () => availability?.days.find((d) => d.date === selectedDate) ?? null,
+        [availability, selectedDate],
+    )
+    const dayClosures = useMemo(
+        () => (availability && selectedDate ? intervalsForDay(availability.closures, selectedDate) : []),
+        [availability, selectedDate],
+    )
+    const dayBookings = useMemo(
+        () =>
+            selectedDate
+                ? intervalsForDay(calendarEvents.map((ev) => ({ startAt: ev.start, endAt: ev.end })), selectedDate)
+                : [],
+        [calendarEvents, selectedDate],
+    )
+
+    // Pourquoi aucune heure n'est proposée pour la date choisie (null si la date est réservable)
+    const dateUnavailableMessage: string | null = (() => {
+        if (!selectedDate || !availability) return null
+        if (!selectedDay)
+            return "Les réservations ne sont ouvertes que sur les dates affichées dans le calendrier."
+        if (!selectedDay.open) return closedDayMessage(selectedDay)
+        return null
+    })()
+
+    const slotContext = selectedDay
+        ? { day: selectedDay, slotMinutes, closures: dayClosures, blocked: dayBookings, now: studioNow() }
+        : null
+
+    // Heures de début : tiennent compte de la durée choisie (sinon un créneau de 30 min doit être libre)
+    const startTimeSlots: HHmm[] = slotContext
+        ? availableStartTimes({
+              ...slotContext,
+              minDuration: selectedDuration ? durationToMinutes(selectedDuration) : slotMinutes,
+          })
+        : []
+    // Heures de fin : jusqu'à la fermeture du jour ou la prochaine indisponibilité (fermeture, réservation)
+    const endTimeSlots: HHmm[] =
+        slotContext && selectedStartTime ? availableEndTimes({ ...slotContext, start: toMinutes(selectedStartTime) }) : []
+
+    /** Raison du refus de la séance choisie (null si réservable d'après les infos du front ; le back tranche). */
+    const selectedSlotProblem = (): string | null => {
+        if (!slotContext || !selectedStartTime) return null
+        const endHH = selectedEndTime || calculateEndTime(selectedStartTime, selectedDuration)
+        if (!endHH) return null
+        return slotUnavailableReason({ ...slotContext, start: toMinutes(selectedStartTime), end: toMinutes(endHH) })
+    }
+
+    // Sélection dans FullCalendar : jour ouvert, dans les horaires, sans fermeture ni réservation, pas dans le passé
+    const isCalendarSelectionAllowed = (start: Date, end: Date): boolean => {
+        if (!availability) return false
+        const startWall = toWallDateTime(start)
+        const date = startWall.slice(0, 10)
+        const day = availability.days.find((d) => d.date === date)
+        if (!day) return false
+        const startMin = minutesFromDayStart(startWall, date)
+        return (
+            slotUnavailableReason({
+                day,
+                start: startMin,
+                end: minutesFromDayStart(toWallDateTime(end), date),
+                slotMinutes: availability.slotMinutes,
+                closures: intervalsForDay(availability.closures, date),
+                blocked: intervalsForDay(calendarEvents.map((ev) => ({ startAt: ev.start, endAt: ev.end })), date),
+                now: studioNow(),
+            }) === null
+        )
+    }
+
+    // Horaires et fermetures du studio (route publique ; 400 éventuel affiché tel quel)
+    const getAvailability = async () => {
+        try {
+            setIsLoadingAvailability(true)
+            setAvailabilityError("")
+            const response = await apiFetch("/api/booking/availability", { auth: false })
+            if (!response.ok) {
+                setAvailabilityError(await readApiError(response, "Impossible de charger les horaires du studio."))
+                return
+            }
+            setAvailability((await response.json()) as StudioAvailability)
+        } catch (err) {
+            console.error("Erreur horaires:", err)
+            setAvailabilityError("Impossible de charger les horaires du studio.")
+        } finally {
+            setIsLoadingAvailability(false)
+        }
+    }
 
     // Récupérer les services
     const getServices = async () => {
@@ -152,12 +235,16 @@ export function useBooking() {
     }
 
     // Date (via calendrier ou input)
-    const handleDateSelect = (selectInfo: DateSelectArg) => {
-        const date = selectInfo.startStr.split("T")[0]
+    // Changer de jour invalide les heures choisies (horaires et disponibilités propres à chaque jour)
+    const handleDateChange = (date: string) => {
+        if (date !== selectedDate) {
+            setSelectedStartTime("")
+            setSelectedEndTime("")
+        }
         setSelectedDate(date)
     }
-    const handleDateChange = (date: string) => {
-        setSelectedDate(date)
+    const handleDateSelect = (selectInfo: DateSelectArg) => {
+        handleDateChange(toWallDateTime(selectInfo.start).slice(0, 10))
     }
 
     // Heures (début/fin)
@@ -208,17 +295,8 @@ export function useBooking() {
         const endHH = selectedEndTime || calculateEndTime(selectedStartTime, selectedDuration)
         if (!endHH) return false
 
-        // comparaisons locales (même jour)
-        const s = makeLocalDate(selectedDate, selectedStartTime)
-        const e = makeLocalDate(selectedDate, endHH)
-        if (e <= s) return false
-
-        const overlap = calendarEvents.some((ev) => {
-            const evS = new Date(ev.start)
-            const evE = new Date(ev.end)
-            return isOverlap(s, e, evS, evE)
-        })
-        if (overlap) return false
+        // Horaires, fermetures, passé et chevauchement (en heure murale du studio)
+        if (!selectedDay || selectedSlotProblem() !== null) return false
 
         return !!user
     }
@@ -242,7 +320,8 @@ export function useBooking() {
             else if (!selectedDate) setError("Veuillez choisir une date")
             else if (!selectedStartTime) setError("Veuillez choisir une heure de début")
             else if (!(selectedDuration || selectedEndTime)) setError("Veuillez choisir une durée ou une heure de fin")
-            else setError("Créneau invalide ou déjà réservé")
+            else if (dateUnavailableMessage) setError(dateUnavailableMessage)
+            else setError(selectedSlotProblem() ?? "Créneau invalide ou déjà réservé")
             return false
         }
 
@@ -265,6 +344,7 @@ export function useBooking() {
                     : minutesToHoursLabel(diffMin)                             // calcul début/fin
 
             const startAt = formatForApi(selectedDate, selectedStartTime) // "YYYY-MM-DDTHH:mm:00"
+            // Fin à 24:00 : envoyée comme le lendemain 00:00
             const endAt = formatForApi(selectedDate, endHH)
             // Le client de la réservation est déduit du JWT côté back : pas de champ "user"
             const bookingData = {
@@ -298,8 +378,8 @@ export function useBooking() {
                 resetForm()
                 return true
             } else {
-                const errorData = await response.json().catch(() => ({}))
-                setError(errorData.message || "Erreur lors de la création de la réservation")
+                // 400 (horaires, fermeture), 409 (créneau pris) : message du back affiché tel quel
+                setError(await readApiError(response, "Erreur lors de la création de la réservation"))
                 return false
             }
         } catch (err) {
@@ -315,15 +395,8 @@ export function useBooking() {
     useEffect(() => {
         getServices()
         getBookings()
+        getAvailability()
     }, [])
-
-    // désactiver les créneaux passés pour la date du jour
-    const isPastForSelectedDate = (time: HHmm) => {
-        if (!selectedDate) return false
-        const now = new Date()
-        const slot = makeLocalDate(selectedDate, time)
-        return slot < now
-    }
 
     return {
         // États
@@ -339,7 +412,12 @@ export function useBooking() {
         isLoadingServices,
         error,
         success,
-        timeSlots,
+        availability,
+        isLoadingAvailability,
+        availabilityError,
+        startTimeSlots,
+        endTimeSlots,
+        dateUnavailableMessage,
 
         // Actions
         handleServiceChange,
@@ -357,6 +435,7 @@ export function useBooking() {
         isFormValid,
         getServices,
         getBookings,
-        isPastForSelectedDate,
+        getAvailability,
+        isCalendarSelectionAllowed,
     }
 }

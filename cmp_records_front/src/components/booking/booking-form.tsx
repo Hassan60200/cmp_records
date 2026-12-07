@@ -59,7 +59,11 @@ export function BookingForm({ isAuthenticated, user, booking }: BookingFormProps
                 selectedStartTime={booking.selectedStartTime}
                 selectedEndTime={booking.selectedEndTime}
                 selectedDuration={booking.selectedDuration}
-                timeSlots={booking.timeSlots}
+                startTimeSlots={booking.startTimeSlots}
+                endTimeSlots={booking.endTimeSlots}
+                minDate={booking.availability?.period.from}
+                maxDate={booking.availability?.period.to}
+                dateUnavailableMessage={booking.dateUnavailableMessage}
                 onDateChange={booking.handleDateChange}
                 onTimeChange={() => {}} // fallback non utilisé ici
                 onStartTimeChange={booking.handleStartTimeChange}
