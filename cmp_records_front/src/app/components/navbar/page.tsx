@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { Badge } from "@/components/ui/badge"
-import { Menu, User, LogOut, Settings, Calendar, Shield, Phone, Home, Loader2, Crown, UserCheck, ChevronDown, Users, MessageSquare ,CreditCard, ChartColumn, Clock } from "lucide-react"
+import { Menu, User, LogOut, Settings, Calendar, Shield, Phone, Home, Loader2, Crown, UserCheck } from "lucide-react"
 import { useAuth } from "@/hooks/useAuth"
 
 export function DynamicNavbar() {
@@ -35,16 +35,6 @@ export function DynamicNavbar() {
         { href: "/", label: "Accueil", icon: Home },
         { href: "/booking", label: "Réservation", icon: Calendar },
         { href: "/contact", label: "Contact", icon: Phone },
-    ]
-
-    // Pages d'administration (il n'existe pas de page /admin)
-    const adminLinks = [
-        { href: "/admin/users", label: "Utilisateurs", icon: Users },
-        { href: "/admin/messages", label: "Messages", icon: MessageSquare },
-        { href: "/admin/bookings", label: "Réservations", icon: Calendar },
-        { href: "/admin/availability", label: "Horaires et fermetures", icon: Clock },
-        { href: "/admin/payments", label: "Paiements", icon: CreditCard },
-        { href: "/admin/charts", label: "Statistiques", icon: ChartColumn },
     ]
 
     const getRoleIcon = () => {
@@ -91,71 +81,18 @@ export function DynamicNavbar() {
                             </div>
                         ) : isAuthenticated && user ? (
                             <div className="flex items-center space-x-4">
-                                {/* Admin Link - visible seulement si admin ou modérateur */}
+                                {/* Lien vers l'espace admin - visible seulement si admin ou modérateur */}
                                 {(isAdmin() || isModerator()) && (
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                            <Button
-                                                variant="ghost"
-                                                className="text-gray-300 hover:text-yellow-400 transition-colors font-medium flex items-center"
-                                            >
-                                                Admin
-                                                <ChevronDown className="ml-1 h-4 w-4"/>
-                                            </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent className="w-56 bg-gray-800 border-gray-700" align="end">
-                                            <DropdownMenuLabel className="text-gray-300">Administration</DropdownMenuLabel>
-                                            <DropdownMenuSeparator className="bg-gray-700"/>
-
-                                            <DropdownMenuItem
-                                                className="text-gray-300 hover:bg-gray-700 hover:text-yellow-400 focus:bg-gray-700 focus:text-yellow-400">
-                                                <Link href="/admin/users" className="flex items-center w-full">
-                                                    <Users className="mr-2 h-4 w-4"/>
-                                                    Utilisateurs
-                                                </Link>
-                                            </DropdownMenuItem>
-
-                                            <DropdownMenuItem
-                                                className="text-gray-300 hover:bg-gray-700 hover:text-yellow-400 focus:bg-gray-700 focus:text-yellow-400">
-                                                <Link href="/admin/messages" className="flex items-center w-full">
-                                                    <MessageSquare className="mr-2 h-4 w-4"/>
-                                                    Messages
-                                                </Link>
-                                            </DropdownMenuItem>
-
-                                            <DropdownMenuItem
-                                                className="text-gray-300 hover:bg-gray-700 hover:text-yellow-400 focus:bg-gray-700 focus:text-yellow-400">
-                                                <Link href="/admin/bookings" className="flex items-center w-full">
-                                                    <Calendar className="mr-2 h-4 w-4"/>
-                                                    Réservations
-                                                </Link>
-                                            </DropdownMenuItem>
-
-                                            <DropdownMenuItem
-                                                className="text-gray-300 hover:bg-gray-700 hover:text-yellow-400 focus:bg-gray-700 focus:text-yellow-400">
-                                                <Link href="/admin/availability" className="flex items-center w-full">
-                                                    <Clock className="mr-2 h-4 w-4"/>
-                                                    Horaires et fermetures
-                                                </Link>
-                                            </DropdownMenuItem>
-
-                                            <DropdownMenuItem
-                                                className="text-gray-300 hover:bg-gray-700 hover:text-yellow-400 focus:bg-gray-700 focus:text-yellow-400">
-                                                <Link href="/admin/payments" className="flex items-center w-full">
-                                                    <CreditCard className="mr-2 h-4 w-4"/>
-                                                    Paiements
-                                                </Link>
-                                            </DropdownMenuItem>
-
-                                            <DropdownMenuItem
-                                                className="text-gray-300 hover:bg-gray-700 hover:text-yellow-400 focus:bg-gray-700 focus:text-yellow-400">
-                                                <Link href="/admin/charts" className="flex items-center w-full">
-                                                    <ChartColumn className="mr-2 h-4 w-4"/>
-                                                    Statistiques
-                                                </Link>
-                                            </DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
+                                    <Button
+                                        asChild
+                                        variant="ghost"
+                                        className="text-gray-300 hover:text-yellow-400 transition-colors font-medium flex items-center"
+                                    >
+                                        <Link href="/admin">
+                                            <Shield className="mr-1 h-4 w-4" aria-hidden="true" />
+                                            Espace admin
+                                        </Link>
+                                    </Button>
                                 )}
 
                                 {/* User Dropdown */}
@@ -260,25 +197,18 @@ export function DynamicNavbar() {
                                                 </Link>
                                             ))}
 
-                                            {/* Liens admin pour mobile - visibles seulement si admin ou modérateur */}
+                                            {/* Lien admin pour mobile - visible seulement si admin ou modérateur */}
                                             {isAuthenticated && (isAdmin() || isModerator()) && (
-                                                <div className="pt-4 border-t border-gray-700 space-y-1">
-                                                    <div className="flex items-center space-x-2 px-2 pb-1 text-sm font-medium text-gray-400">
-                                                        <Shield className="h-4 w-4" />
-                                                        <span>Administration</span>
+                                                <div className="pt-4 border-t border-gray-700">
+                                                    <Link
+                                                        href="/admin"
+                                                        onClick={closeMobileMenu}
+                                                        className="flex items-center space-x-3 text-gray-300 hover:text-yellow-400 transition-colors duration-200 p-2 rounded-lg hover:bg-gray-800"
+                                                    >
+                                                        <Shield className="h-5 w-5" aria-hidden="true" />
+                                                        <span>Espace admin</span>
                                                         {getRoleIcon()}
-                                                    </div>
-                                                    {adminLinks.map((link) => (
-                                                        <Link
-                                                            key={link.href}
-                                                            href={link.href}
-                                                            onClick={closeMobileMenu}
-                                                            className="flex items-center space-x-3 text-gray-300 hover:text-yellow-400 transition-colors duration-200 p-2 rounded-lg hover:bg-gray-800"
-                                                        >
-                                                            <link.icon className="h-5 w-5" />
-                                                            <span>{link.label}</span>
-                                                        </Link>
-                                                    ))}
+                                                    </Link>
                                                 </div>
                                             )}
                                         </div>

@@ -111,7 +111,6 @@ export default function BookingsPage() {
             {/* Header */}
             <div className="flex items-center justify-center mt-5">
                 <div>
-                    <h1 className="text-3xl font-bold text-white">Gestion des réservations</h1>
                     <p className="text-gray-400 mt-2">Planifiez et gérez toutes les sessions de studio</p>
                 </div>
             </div>

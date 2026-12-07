@@ -5,6 +5,7 @@ import {DynamicNavbar} from "@/app/components/navbar/page";
 import Footer from "@/app/components/footer/page";
 // import AlertPage from "@/app/components/alert/page";
 import { AuthProvider } from "@/hooks/useAuth";
+import { HideOnAdmin } from "@/components/layout/hide-on-admin";
 
 export const metadata: Metadata = {
     title: "CMP Records - Studio de Rap Professionnel",
@@ -24,10 +25,14 @@ export default function RootLayout({
             className={` antialiased header`}
         >
         <AuthProvider>
-            <DynamicNavbar />
+            <HideOnAdmin>
+                <DynamicNavbar />
+            </HideOnAdmin>
             {/*<AlertPage />*/}
             {children}
-            <Footer />
+            <HideOnAdmin>
+                <Footer />
+            </HideOnAdmin>
         </AuthProvider>
         </body>
         </html>

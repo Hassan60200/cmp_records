@@ -8,7 +8,6 @@ export default function PaymentsPage() {
             {/* Header */}
             <div className="flex items-center justify-center mt-5">
                 <div>
-                    <h1 className="text-3xl font-bold text-white">Gestion des paiements</h1>
                     <p className="text-gray-400 mt-2">Suivez tous les paiements et transactions</p>
                 </div>
             </div>
