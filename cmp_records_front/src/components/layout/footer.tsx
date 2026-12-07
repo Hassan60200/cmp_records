@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-// Pages légales provisoires (« en cours de rédaction »)
+// Pages légales (src/app/{mentions-legales,confidentialite,cgv})
 const legalLinkClass =
     "rounded-sm hover:text-yellow-400 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
 
@@ -74,6 +74,11 @@ export function Footer() {
                             <li>
                                 <Link href="/confidentialite" className={legalLinkClass}>
                                     Politique de confidentialité
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/cgv" className={legalLinkClass}>
+                                    Conditions générales de vente
                                 </Link>
                             </li>
                         </ul>
