@@ -1,47 +1,33 @@
-import Link from "next/link"
-import { Clock, KeyRound, Mail } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+"use client"
+
+import { Clock } from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ChangePasswordForm } from "@/components/account/change-password-form"
+import { DeleteAccountSection } from "@/components/account/delete-account-section"
+import { PersonalDataExport } from "@/components/account/personal-data-export"
+import { useAccountSecurity } from "@/hooks/useAccountSecurity"
+import { useAuth } from "@/hooks/useAuth"
 
 /**
- * Sécurité du compte. Le back n'expose pas encore de changement de mot de passe pour un utilisateur connecté
- * (ancien + nouveau) : seul le parcours « mot de passe oublié » (POST /forgot/password puis /reset/password) existe.
- * La section est prévue et renvoie vers ce parcours en attendant.
+ * Sécurité et données du compte : changement de mot de passe, export des données, suppression du compte
+ * (routes /api/me du back, via useAccountSecurity).
  */
 export function AccountSecurity() {
+    const { user, hasRole } = useAuth()
+    const { changePassword, isChangingPassword, exportPersonalData, isExporting, deleteAccount, isDeleting } =
+        useAccountSecurity()
+
+    // AccountShell n'affiche cette page qu'une fois l'utilisateur connu
+    if (!user) return null
+
     return (
         <div className="space-y-6">
             <div>
                 <h1 className="text-3xl font-bold text-white">Sécurité</h1>
-                <p className="mt-1 text-sm text-gray-400">Mot de passe et session de votre compte.</p>
+                <p className="mt-1 text-sm text-gray-400">Mot de passe, données personnelles et suppression du compte.</p>
             </div>
 
-            <Card className="border-gray-700 bg-gray-900/50">
-                <CardHeader>
-                    <div className="flex flex-wrap items-center gap-3">
-                        <KeyRound className="h-5 w-5 text-yellow-400" aria-hidden="true" />
-                        <CardTitle className="text-white">Changement de mot de passe</CardTitle>
-                        <Badge className="border-yellow-400/30 bg-yellow-400/20 text-yellow-400">Bientôt disponible</Badge>
-                    </div>
-                    <CardDescription className="text-gray-400">
-                        Le changement de mot de passe depuis votre espace sera bientôt disponible.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4 text-sm text-gray-300">
-                    <p>
-                        En attendant, vous pouvez définir un nouveau mot de passe en passant par la procédure « mot de
-                        passe oublié » : vous recevrez un lien de réinitialisation à l&apos;adresse e-mail de votre
-                        compte.
-                    </p>
-                    <Button asChild className="bg-yellow-400 text-black hover:bg-yellow-500">
-                        <Link href="/forgot-password">
-                            <Mail className="h-4 w-4" aria-hidden="true" />
-                            Recevoir un lien de réinitialisation
-                        </Link>
-                    </Button>
-                </CardContent>
-            </Card>
+            <ChangePasswordForm isSubmitting={isChangingPassword} onSubmit={changePassword} />
 
             <Card className="border-gray-700 bg-gray-900/50">
                 <CardHeader>
@@ -57,6 +43,16 @@ export function AccountSecurity() {
                     </p>
                 </CardContent>
             </Card>
+
+            <PersonalDataExport isExporting={isExporting} onExport={exportPersonalData} />
+
+            <DeleteAccountSection
+                userId={user.id}
+                // Même règle que le back (User::isAdmin : ROLE_ADMIN), qui répondrait 403
+                isAdminAccount={hasRole("ROLE_ADMIN")}
+                isDeleting={isDeleting}
+                onDelete={deleteAccount}
+            />
         </div>
     )
 }
