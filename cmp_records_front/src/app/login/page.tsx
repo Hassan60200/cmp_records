@@ -55,7 +55,7 @@ export default function LoginPage() {
 
                 // Utiliser la fonction login du hook useAuth
                 await login(data.user)
-                router.push("/profile")
+                router.push("/account/profile")
                 router.refresh()
             } else {
                 setError("Réponse inattendue du serveur. Veuillez réessayer.")
