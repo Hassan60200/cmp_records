@@ -3,6 +3,7 @@
 namespace App\Contact\Domain\Repository;
 
 use App\Contact\Domain\Entity\ContactMessage;
+use App\Contact\Domain\ValueObject\SenderEmail;
 use Symfony\Component\Uid\Uuid;
 
 interface ContactMessageRepositoryInterface
@@ -17,4 +18,16 @@ interface ContactMessageRepositoryInterface
      * @return list<ContactMessage>
      */
     public function findAllNewestFirst(): array;
+
+    /**
+     * Messages envoyés depuis cette adresse, comparée sans tenir compte de la casse.
+     *
+     * @return list<ContactMessage>
+     */
+    public function findBySenderEmail(SenderEmail $email): array;
+
+    /**
+     * Suppression physique (effacement des données personnelles de l'expéditeur).
+     */
+    public function remove(ContactMessage $message): void;
 }

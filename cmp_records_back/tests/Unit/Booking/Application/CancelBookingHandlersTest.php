@@ -171,5 +171,6 @@ final class RecordingCancelNotifier implements BookingNotifierInterface
     public function bookingConfirmed(Booking $booking): void { $this->calls[] = 'confirmed'; }
     public function bookingCancelled(Booking $booking): void { $this->calls[] = 'cancelled'; }
     public function bookingCancellationConfirmed(Booking $booking): void { $this->calls[] = 'cancellationConfirmed'; }
+    public function bookingCancelledAfterAccountDeletion(Booking $booking): void { $this->calls[] = 'cancelledAfterAccountDeletion'; }
     public function bookingReminder(Booking $booking): void { $this->calls[] = 'reminder'; }
 }

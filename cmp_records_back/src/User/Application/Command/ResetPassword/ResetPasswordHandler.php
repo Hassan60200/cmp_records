@@ -2,6 +2,7 @@
 
 namespace App\User\Application\Command\ResetPassword;
 
+use App\User\Application\Policy\PasswordPolicy;
 use App\User\Application\Port\PasswordHasherInterface;
 use App\User\Application\Port\UserNotifierInterface;
 use App\User\Domain\Exception\InvalidResetTokenException;
@@ -27,9 +28,7 @@ final class ResetPasswordHandler
         if (null === $user) {
             throw new InvalidResetTokenException();
         }
-        if ('' === $command->plainPassword) {
-            throw new InvalidUserDataException('"password" must not be blank.');
-        }
+        PasswordPolicy::assertAcceptable($command->plainPassword);
 
         $user->resetPassword($command->token, $this->hasher->hash($command->plainPassword), new \DateTimeImmutable());
         $this->users->save($user);

@@ -51,6 +51,22 @@ final class MailerUserNotifier implements UserNotifierInterface
         $this->send($user, 'Votre mot de passe a été réinitialisé avec succès', 'emails/reset_password_success.html.twig');
     }
 
+    public function passwordChanged(User $user): void
+    {
+        try {
+            $this->send($user, 'Votre mot de passe a été modifié', 'emails/reset_password_success.html.twig', [
+                'passwordChanged' => true,
+            ]);
+        } catch (\Throwable $e) {
+            // Le mot de passe est déjà changé : un e-mail qui ne part pas ne doit pas faire échouer la requête
+            $this->logger->error('Failed to send password changed email: {message}', [
+                'message' => $e->getMessage(),
+                'user' => $user->getId()?->toInt(),
+                'exception' => $e,
+            ]);
+        }
+    }
+
     /**
      * @param array<string, mixed> $context
      */

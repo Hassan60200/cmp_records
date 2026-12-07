@@ -27,7 +27,8 @@ final class AuthenticateHandler
             return null;
         }
 
-        if (null === $user || !$this->hasher->verify($user->getPasswordHash(), $query->plainPassword)) {
+        // Compte supprimé : jamais d'authentification (son mot de passe est de toute façon inutilisable)
+        if (null === $user || $user->isDeleted() || !$this->hasher->verify($user->getPasswordHash(), $query->plainPassword)) {
             return null;
         }
 

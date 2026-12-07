@@ -99,6 +99,7 @@ final class CreateBookingHandlerTest extends TestCase
             public function bookingConfirmed(Booking $booking): void { $this->test->log('notify'); }
             public function bookingCancelled(Booking $booking): void {}
             public function bookingCancellationConfirmed(Booking $booking): void {}
+            public function bookingCancelledAfterAccountDeletion(Booking $booking): void {}
             public function bookingReminder(Booking $booking): void {}
         };
 

@@ -4,6 +4,7 @@
     remplace `reset_token` (jeton en clair) depuis Version20261126232149.
     `created_at` (date d'inscription, nullable : inconnue pour les comptes antérieurs) depuis Version20261205131405 ;
     comme les autres DATETIME écrits par l'application, elle est stockée sans fuseau dans le fuseau PHP par défaut.
+    `deleted_at` (suppression du compte par le client, compte anonymisé ; NULL = compte actif) depuis Version20261207140522.
 -->
 <doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -36,5 +37,6 @@
         </field>
         <field name="resetTokenExpireAt" type="datetime_immutable" column="reset_token_expire_at" nullable="true"/>
         <field name="createdAt" type="datetime_immutable" column="created_at" nullable="true"/>
+        <field name="deletedAt" type="datetime_immutable" column="deleted_at" nullable="true"/>
     </entity>
 </doctrine-mapping>
