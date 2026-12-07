@@ -50,7 +50,10 @@ const sections: LegalSection[] = [
                         mot de passe, conservé uniquement sous forme d&apos;empreinte (hachage) : il n&apos;est jamais
                         enregistré en clair ;
                     </li>
-                    <li>rôle du compte (client ou administrateur) et date de création du compte ;</li>
+                    <li>
+                        rôle du compte (client ou administrateur), date de création du compte et, le cas échéant, date de
+                        suppression du compte ;
+                    </li>
                     <li>
                         en cas de demande de réinitialisation du mot de passe : empreinte du lien de réinitialisation et
                         sa date d&apos;expiration (une heure), effacées dès que le mot de passe est changé.
@@ -89,8 +92,9 @@ const sections: LegalSection[] = [
                     <li>
                         <strong>Protection contre les abus :</strong> votre adresse IP (et, pour la connexion et le mot de
                         passe oublié, l&apos;adresse e-mail saisie) sert à compter les tentatives de connexion,
-                        d&apos;inscription, de réinitialisation du mot de passe, de réservation et d&apos;envoi de messages.
-                        Ces compteurs sont temporaires (de 5 minutes à 1 heure selon l&apos;action).
+                        d&apos;inscription, de réinitialisation du mot de passe, de réservation et d&apos;envoi de messages ;
+                        les tentatives de changement de mot de passe et de suppression du compte sont comptées par
+                        compte. Ces compteurs sont temporaires (de 5 minutes à 1 heure selon l&apos;action).
                     </li>
                     <li>
                         <strong>Journaux de l&apos;application :</strong> erreurs techniques (par exemple l&apos;échec
@@ -179,7 +183,7 @@ const sections: LegalSection[] = [
                         <strong>Cookie d&apos;authentification :</strong> une heure, ou jusqu&apos;à la déconnexion.
                     </li>
                     <li>
-                        <strong>Compteurs de tentatives (adresse IP) :</strong> de 5 minutes à 1 heure selon l&apos;action.
+                        <strong>Compteurs de tentatives (adresse IP, adresse e-mail saisie ou compte) :</strong> de 5 minutes à 1 heure selon l&apos;action.
                     </li>
                     <li>
                         <strong>Journaux techniques :</strong>{" "}
@@ -267,10 +271,35 @@ const sections: LegalSection[] = [
                     <li>droit de définir des directives relatives au sort de vos données après votre décès.</li>
                 </ul>
                 <p>
-                    Vous pouvez modifier vous-même vos prénom, nom et numéro de téléphone depuis{" "}
-                    <Link href="/account/profile">Mon compte &gt; Profil</Link>. Pour toute autre demande (changement
-                    d&apos;adresse e-mail, copie de vos données, suppression de votre compte…), écrivez au responsable du
-                    traitement à l&apos;adresse indiquée en section 1 ou utilisez la{" "}
+                    Depuis votre espace client, vous pouvez vous-même :
+                </p>
+                <ul>
+                    <li>
+                        modifier vos prénom, nom et numéro de téléphone (
+                        <Link href="/account/profile">Mon compte &gt; Profil</Link>) ;
+                    </li>
+                    <li>
+                        télécharger une copie de vos données au format JSON : profil, réservations (y compris annulées)
+                        et messages envoyés par le formulaire de contact avec l&apos;adresse e-mail de votre compte (
+                        <Link href="/account/security">Mon compte &gt; Sécurité</Link>), ce qui répond à votre droit
+                        d&apos;accès et à votre droit à la portabilité{" "}
+                        <LegalMark text="[À VALIDER : export JSON en libre-service comme moyen d'exercer les droits d'accès et à la portabilité]" />{" "}
+                        ;
+                    </li>
+                    <li>
+                        supprimer votre compte (<Link href="/account/security">Mon compte &gt; Sécurité</Link>, mot de
+                        passe demandé). Vos réservations à venir sont alors annulées (un e-mail d&apos;annulation vous est
+                        envoyé pour chacune), les messages envoyés par le formulaire de contact avec l&apos;adresse e-mail
+                        du compte sont supprimés, et le compte est anonymisé : prénom, nom, adresse e-mail et téléphone
+                        sont effacés, et les réservations passées sont conservées sans donnée permettant de vous
+                        identifier, pour l&apos;historique du studio. L&apos;adresse e-mail peut ensuite servir à créer un
+                        nouveau compte. Un compte administrateur ne peut pas être supprimé de cette façon.{" "}
+                        <LegalMark text="[À VALIDER : anonymisation et conservation des réservations passées comme mise en œuvre du droit à l'effacement]" />
+                    </li>
+                </ul>
+                <p>
+                    Pour toute autre demande (changement d&apos;adresse e-mail, opposition, limitation…), écrivez au
+                    responsable du traitement à l&apos;adresse indiquée en section 1 ou utilisez la{" "}
                     <Link href="/contact">page contact</Link>. Une preuve d&apos;identité pourra vous être demandée en cas
                     de doute raisonnable. Une réponse vous sera apportée dans un délai d&apos;un mois, qui peut être
                     prolongé de deux mois en cas de demande complexe ; vous en serez alors informé.
@@ -310,6 +339,11 @@ const sections: LegalSection[] = [
                         votre navigateur après la connexion pour retrouver votre session au rechargement de la page, et
                         effacé à la déconnexion ou lorsque la session n&apos;est plus valide.{" "}
                         <LegalMark text="[À VALIDER : qualification du stockage local « userId » comme strictement nécessaire (exempté de consentement)]" />
+                    </li>
+                    <li>
+                        <strong>Stockage de session « accountDeleted »</strong> : simple indicateur, sans donnée
+                        personnelle, posé au moment de la suppression de votre compte pour afficher la confirmation sur la
+                        page d&apos;accueil, puis effacé dès son affichage.
                     </li>
                 </ul>
                 <p>
