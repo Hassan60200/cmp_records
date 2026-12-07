@@ -224,7 +224,7 @@ function Dashboard({ stats }: { stats: AdminStats }) {
     )
 }
 
-export default function ChartsPage() {
+export default function AdminDashboardPage() {
     const { stats, months, setMonths, isLoading, error, refresh } = useAdminStats()
 
     return (
