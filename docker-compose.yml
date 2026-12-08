@@ -3,7 +3,8 @@
 #   front : http://localhost:3000  (Next.js)
 #   base  : MySQL 8 sur localhost:3307 (pour PhpStorm / un client SQL)
 #   mails : http://localhost:8025 (Mailpit : tous les e-mails envoyés par le back arrivent ici)
-#   worker: tâches planifiées du back (rappels de la veille), logs : make worker-logs
+#   worker: tâches planifiées du back (rappels de la veille, acomptes impayés), logs : make worker-logs
+#   stripe-cli : relaie les webhooks Stripe (compte de test) vers le back, logs : make stripe-logs
 # Démarrage : voir le Makefile (make help) et la section « Lancer le projet avec Docker » du CLAUDE.md.
 
 services:
@@ -61,6 +62,29 @@ services:
     environment: *back-env
     volumes: *back-volumes
     depends_on: *back-depends
+
+  # Stripe CLI (dev) : écoute les événements du compte Stripe de TEST et les relaie au back
+  # (POST http://php:8000/api/stripe/webhook, signés avec le secret de cette session d'écoute).
+  # La clé est lue dans cmp_records_back/.env.local (STRIPE_SECRET_KEY, jamais commitée) et passée à la CLI par la
+  # variable STRIPE_API_KEY (pas en argument : elle n'apparaît ni dans la commande ni dans `docker compose ps`).
+  # Attention : env_file charge tout .env.local dans ce conteneur. Ne pas lancer `docker compose config` (il afficherait
+  # ces valeurs). Secret de signature à reporter dans .env.local (STRIPE_WEBHOOK_SECRET) :
+  #   docker compose logs stripe-cli | grep whsec   puis   docker compose restart php worker
+  stripe-cli:
+    image: stripe/stripe-cli:latest
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        export STRIPE_API_KEY="$$STRIPE_SECRET_KEY";
+        exec stripe listen --skip-update
+        --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.expired
+        --forward-to http://php:8000/api/stripe/webhook
+    env_file:
+      - path: ./cmp_records_back/.env.local
+        required: false
+    restart: unless-stopped
+    depends_on:
+      - php
 
   mailer:
     image: axllent/mailpit

@@ -4,7 +4,7 @@ PHP = $(DC) exec php
 CONSOLE = $(PHP) php bin/console
 
 .DEFAULT_GOAL := help
-.PHONY: help start up down restart logs worker-logs install jwt db migrate test test-db sh lint-front typecheck-front
+.PHONY: help start up down restart logs worker-logs stripe-logs stripe-secret install jwt db migrate test test-db sh lint-front typecheck-front
 
 help: ## Affiche cette aide
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -23,8 +23,14 @@ restart: down up ## Redémarre les conteneurs
 logs: ## Affiche les logs (Ctrl+C pour quitter)
 	$(DC) logs -f
 
-worker-logs: ## Affiche les logs du worker (tâches planifiées : rappels de la veille)
+worker-logs: ## Affiche les logs du worker (tâches planifiées : rappels de la veille, acomptes impayés)
 	$(DC) logs -f worker
+
+stripe-logs: ## Affiche les logs de stripe-cli (webhooks Stripe relayés au back)
+	$(DC) logs -f stripe-cli
+
+stripe-secret: ## Affiche le secret de signature des webhooks de stripe-cli (à copier dans .env.local)
+	@$(DC) logs stripe-cli | grep -o 'whsec_[A-Za-z0-9]*' | tail -1
 
 install: ## Installe les dépendances Composer
 	$(PHP) composer install --no-interaction
