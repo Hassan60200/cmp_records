@@ -4,12 +4,14 @@ import {Input} from "@/components/ui/input"
 import {Label} from "@/components/ui/label"
 import {AlertCircle, Clock} from "lucide-react"
 import {formatTimeLabel} from "@/lib/studio-availability"
+import {formatMinutes} from "@/lib/services"
 
 interface DateTimeSelectionProps {
     selectedDate: string
     selectedStartTime: string
     selectedEndTime: string
-    selectedDuration: string
+    // Durée minimale du service choisi (minutes), null si aucun service choisi
+    minDuration: number | null
     // Heures proposées, calculées par useBooking à partir des horaires du jour (GET /api/booking/availability)
     startTimeSlots: string[]
     endTimeSlots: string[]
@@ -34,6 +36,7 @@ export function DateTimeSelection({
                                       selectedEndTime,
                                       startTimeSlots,
                                       endTimeSlots,
+                                      minDuration,
                                       minDate,
                                       maxDate,
                                       dateUnavailableMessage,
@@ -121,6 +124,7 @@ export function DateTimeSelection({
                         id="booking-end-time"
                         value={selectedEndTime}
                         disabled={endTimeSlots.length === 0}
+                        aria-describedby={minDuration !== null ? "booking-end-time-hint" : undefined}
                         onChange={(e) => emitEnd(e.target.value)}
                         className="w-full bg-gray-800/50 border border-gray-600 text-white focus:border-yellow-400 focus:ring-yellow-400 rounded-md py-2 pl-3 pr-10 appearance-none"
                     >
@@ -131,6 +135,11 @@ export function DateTimeSelection({
                             <option key={time} value={time}>{formatTimeLabel(time)}</option>
                         ))}
                     </select>
+                    {minDuration !== null && (
+                        <p id="booking-end-time-hint" className="text-xs text-gray-400">
+                            Séance de {formatMinutes(minDuration)} minimum pour ce service.
+                        </p>
+                    )}
                 </div>
             </div>
         </div>

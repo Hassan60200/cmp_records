@@ -17,22 +17,22 @@ import {
     toMinutes,
 } from "@/lib/studio-availability"
 import type { StudioAvailability } from "@/lib/studio-availability"
+import { formatPrice, prorateCents } from "@/lib/money"
+import { minDurationProblem, sortServices } from "@/lib/services"
+import type { BookableService } from "@/lib/services"
 
-// Types
-export interface Service {
-    id: string
-    name: string
-    description: string
-    icon: string
-    duration: string[]
-    price: { [key: string]: number }
+// Réponse 201 de POST /api/bookings (BookingController::create)
+interface ApiCreatedBooking {
+    message: string
+    id: number
+    priceCents: number | null // prix figé à la création ; null = service sans tarif
 }
 
-export interface BookingFormData {
-    serviceId: string
-    startAt: string
-    endAt: string
-    totalTime: string
+/** Réservation qui vient d'être créée (affichée dans le message de succès). */
+export interface CreatedBooking {
+    id: number
+    serviceName: string
+    priceCents: number | null
 }
 
 export interface CalendarEvent {
@@ -47,17 +47,6 @@ export interface CalendarEvent {
 
 type HHmm = string // "HH:mm" ("24:00" possible en heure de fin : minuit)
 
-// accepte "90", "01:30", "1h30", "60m", "2h"
-const durationToMinutes = (raw: string): number => {
-    if (!raw) return 0
-    const s = raw.toLowerCase()
-    if (/^\d+$/.test(s)) return parseInt(s, 10)
-    if (/^\d{1,2}:\d{2}$/.test(s)) return toMinutes(s)
-    const h = /(\d+)\s*h/.exec(s)?.[1]
-    const m = /(\d+)\s*m/.exec(s)?.[1]
-    return (h ? parseInt(h, 10) * 60 : 0) + (m ? parseInt(m, 10) : 0)
-}
-
 // string envoyée à l'API : "YYYY-MM-DDTHH:mm:00" (sans Z, sans offset) ; 24:00 devient le lendemain 00:00
 const formatForApi = (dateISO: string, time: HHmm) => formatWallDateTime(dateISO, toMinutes(time))
 
@@ -65,14 +54,23 @@ const formatForApi = (dateISO: string, time: HHmm) => formatWallDateTime(dateISO
 const toWallDateTime = (d: Date): string =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T${fromMinutes(d.getHours() * 60 + d.getMinutes())}`
 
+/** Texte du message de succès : prix figé renvoyé par le back, ou « Tarif à définir ». */
+export function createdBookingMessage(booking: CreatedBooking): string {
+    const price =
+        booking.priceCents === null
+            ? "Tarif à définir : le studio vous communiquera le prix de la séance."
+            : booking.priceCents === 0
+              ? "Prix de la séance : gratuit."
+              : `Prix de la séance : ${formatPrice(booking.priceCents)} TTC.`
+    return `Réservation #${booking.id} confirmée (${booking.serviceName}). ${price}`
+}
+
 export function useBooking() {
     const { user } = useAuth()
 
     // États principaux
-    const [services, setServices] = useState<Service[]>([])
+    const [services, setServices] = useState<BookableService[]>([])
     const [selectedServiceId, setSelectedServiceId] = useState<string>("")
-    const [selectedService, setSelectedService] = useState<Service | null>(null)
-    const [selectedDuration, setSelectedDuration] = useState<string>("")
     const [selectedDate, setSelectedDate] = useState("")
     const [selectedStartTime, setSelectedStartTime] = useState<HHmm>("")
     const [selectedEndTime, setSelectedEndTime] = useState<HHmm>("")
@@ -84,11 +82,20 @@ export function useBooking() {
     // États de chargement et erreurs
     const [isLoading, setIsLoading] = useState(false)
     const [isLoadingServices, setIsLoadingServices] = useState(true)
+    const [servicesError, setServicesError] = useState<string>("")
     const [error, setError] = useState<string>("")
     const [success, setSuccess] = useState<string>("")
 
+    // Service choisi, retrouvé par son id (= slug, chaîne comme la valeur du <select>)
+    const selectedService = useMemo(
+        () => services.find((s) => s.id === selectedServiceId) ?? null,
+        [services, selectedServiceId],
+    )
+
     // Horaires du jour choisi, fermetures et créneaux pris ce jour-là (minutes depuis minuit, heure du studio)
     const slotMinutes = availability?.slotMinutes ?? 30
+    // Durée minimale d'une séance : celle du service choisi (multiple de 30), au moins un créneau
+    const minDuration = Math.max(slotMinutes, selectedService?.minDurationMinutes ?? slotMinutes)
     const selectedDay = useMemo(
         () => availability?.days.find((d) => d.date === selectedDate) ?? null,
         [availability, selectedDate],
@@ -118,26 +125,36 @@ export function useBooking() {
         ? { day: selectedDay, slotMinutes, closures: dayClosures, blocked: dayBookings, now: studioNow() }
         : null
 
-    // Heures de début : tiennent compte de la durée choisie (sinon un créneau de 30 min doit être libre)
-    const startTimeSlots: HHmm[] = slotContext
-        ? availableStartTimes({
-              ...slotContext,
-              minDuration: selectedDuration ? durationToMinutes(selectedDuration) : slotMinutes,
-          })
-        : []
-    // Heures de fin : jusqu'à la fermeture du jour ou la prochaine indisponibilité (fermeture, réservation)
+    // Heures de début : laissent au moins la durée minimale du service libre avant la fermeture ou la prochaine indisponibilité
+    const startTimeSlots: HHmm[] = slotContext ? availableStartTimes({ ...slotContext, minDuration }) : []
+    // Heures de fin : à partir de début + durée minimale, jusqu'à la fermeture du jour ou la prochaine indisponibilité
     const endTimeSlots: HHmm[] =
-        slotContext && selectedStartTime ? availableEndTimes({ ...slotContext, start: toMinutes(selectedStartTime) }) : []
+        slotContext && selectedStartTime
+            ? availableEndTimes({ ...slotContext, start: toMinutes(selectedStartTime), minDuration })
+            : []
+
+    // Durée de la séance choisie (minutes) et estimation de son prix (même calcul que le back, qui fige le prix)
+    const selectedDurationMinutes: number | null =
+        selectedStartTime && selectedEndTime && toMinutes(selectedEndTime) > toMinutes(selectedStartTime)
+            ? toMinutes(selectedEndTime) - toMinutes(selectedStartTime)
+            : null
+    const estimatedPriceCents: number | null =
+        selectedService?.hourlyPriceCents != null && selectedDurationMinutes !== null
+            ? prorateCents(selectedService.hourlyPriceCents, selectedDurationMinutes)
+            : null
 
     /** Raison du refus de la séance choisie (null si réservable d'après les infos du front ; le back tranche). */
     const selectedSlotProblem = (): string | null => {
-        if (!slotContext || !selectedStartTime) return null
-        const endHH = selectedEndTime || calculateEndTime(selectedStartTime, selectedDuration)
-        if (!endHH) return null
-        return slotUnavailableReason({ ...slotContext, start: toMinutes(selectedStartTime), end: toMinutes(endHH) })
+        if (!slotContext || !selectedStartTime || !selectedEndTime) return null
+        const start = toMinutes(selectedStartTime)
+        const end = toMinutes(selectedEndTime)
+        const slotProblem = slotUnavailableReason({ ...slotContext, start, end })
+        if (slotProblem) return slotProblem
+        return selectedService ? minDurationProblem(selectedService, end - start) : null
     }
 
-    // Sélection dans FullCalendar : jour ouvert, dans les horaires, sans fermeture ni réservation, pas dans le passé
+    // Sélection dans FullCalendar : jour ouvert, dans les horaires, sans fermeture ni réservation, pas dans le passé,
+    // et place pour la durée minimale du service choisi à partir du début sélectionné (la sélection ne fixe que la date)
     const isCalendarSelectionAllowed = (start: Date, end: Date): boolean => {
         if (!availability) return false
         const startWall = toWallDateTime(start)
@@ -145,11 +162,12 @@ export function useBooking() {
         const day = availability.days.find((d) => d.date === date)
         if (!day) return false
         const startMin = minutesFromDayStart(startWall, date)
+        const endMin = Math.max(minutesFromDayStart(toWallDateTime(end), date), startMin + minDuration)
         return (
             slotUnavailableReason({
                 day,
                 start: startMin,
-                end: minutesFromDayStart(toWallDateTime(end), date),
+                end: endMin,
                 slotMinutes: availability.slotMinutes,
                 closures: intervalsForDay(availability.closures, date),
                 blocked: intervalsForDay(calendarEvents.map((ev) => ({ startAt: ev.start, endAt: ev.end })), date),
@@ -177,17 +195,20 @@ export function useBooking() {
         }
     }
 
-    // Récupérer les services
+    // Services réservables (actifs), dans l'ordre d'affichage du catalogue
     const getServices = async () => {
         try {
             setIsLoadingServices(true)
+            setServicesError("")
             const response = await apiFetch("/api/booking/services", { auth: false })
-            if (!response.ok) throw new Error(`HTTP ${response.status}`)
-            const data = await response.json()
-            setServices(data)
+            if (!response.ok) {
+                setServicesError(await readApiError(response, "Impossible de charger les services."))
+                return
+            }
+            setServices(sortServices((await response.json()) as BookableService[]))
         } catch (err) {
             console.error("Erreur services:", err)
-            setError("Impossible de charger les services")
+            setServicesError("Impossible de charger les services.")
         } finally {
             setIsLoadingServices(false)
         }
@@ -215,23 +236,11 @@ export function useBooking() {
         }
     }
 
-    // Changement de service
+    // Changement de service : la durée minimale change, les heures choisies sont à refaire
     const handleServiceChange = (serviceId: string) => {
         setSelectedServiceId(serviceId)
-        const service = services.find((s) => s.id === serviceId) || null
-        setSelectedService(service)
-        setSelectedDuration("")
         setSelectedStartTime("")
         setSelectedEndTime("")
-    }
-
-    // Durée
-    const handleDurationChange = (d: string) => {
-        setSelectedDuration(d)
-        if (selectedStartTime) {
-            const end = calculateEndTime(selectedStartTime, d)
-            setSelectedEndTime(end || "")
-        }
     }
 
     // Date (via calendrier ou input)
@@ -247,65 +256,27 @@ export function useBooking() {
         handleDateChange(toWallDateTime(selectInfo.start).slice(0, 10))
     }
 
-    // Heures (début/fin)
+    // Heures (début/fin) : changer le début impose de rechoisir la fin
     const handleStartTimeChange = (t: HHmm) => {
         setSelectedStartTime(t)
-        if (selectedDuration) {
-            const end = calculateEndTime(t, selectedDuration)
-            setSelectedEndTime(end || "")
-        } else {
-            setSelectedEndTime("")
-        }
+        setSelectedEndTime("")
     }
     const handleEndTimeChange = (t: HHmm) => {
         setSelectedEndTime(t)
     }
 
-    // Calcul fin basé sur durée
-    const calculateEndTime = (startTime: HHmm, duration: string): HHmm => {
-        if (!startTime || !duration) return ""
-        const startMin = toMinutes(startTime)
-        const durMin = durationToMinutes(duration)
-        return fromMinutes(startMin + durMin)
-    }
-
-    // Prix
-    const calculatePrice = (): number => {
-        if (!selectedService || !selectedDuration) return 0
-        const raw = selectedService.price[selectedDuration]
-        if (typeof raw === "number") return raw
-        const durMin = durationToMinutes(selectedDuration)
-        const mmKey = `${durMin}`
-        const hhmmKey = fromMinutes(durMin)
-        return selectedService.price[mmKey] ?? selectedService.price[hhmmKey] ?? 0
-    }
-
     // Validation formulaire (tout en local, sans ISO)
     const isFormValid = (): boolean => {
-        if (!(selectedServiceId && selectedDate && selectedStartTime)) return false
-        const hasDurationOrEnd = !!(selectedDuration || selectedEndTime)
-        if (!hasDurationOrEnd) return false
-        if (selectedEndTime && toMinutes(selectedEndTime) <= toMinutes(selectedStartTime)) return false
-
-        if (selectedService?.duration?.length) {
-            const allowed = selectedService.duration.map(durationToMinutes)
-            if (selectedDuration && !allowed.includes(durationToMinutes(selectedDuration))) return false
-        }
-
-        const endHH = selectedEndTime || calculateEndTime(selectedStartTime, selectedDuration)
-        if (!endHH) return false
-
-        // Horaires, fermetures, passé et chevauchement (en heure murale du studio)
+        if (!(selectedService && selectedDate && selectedStartTime && selectedEndTime)) return false
+        if (toMinutes(selectedEndTime) <= toMinutes(selectedStartTime)) return false
+        // Horaires, fermetures, passé, chevauchement (en heure murale du studio) et durée minimale du service
         if (!selectedDay || selectedSlotProblem() !== null) return false
-
         return !!user
     }
 
     // Reset
     const resetForm = () => {
         setSelectedServiceId("")
-        setSelectedService(null)
-        setSelectedDuration("")
         setSelectedDate("")
         setSelectedStartTime("")
         setSelectedEndTime("")
@@ -314,12 +285,14 @@ export function useBooking() {
     // Création (sans ISO)
     const createBooking = async (e?: React.FormEvent) => {
         if (e) e.preventDefault()
+        setError("")
+        setSuccess("")
 
-        if (!isFormValid()) {
-            if (!selectedServiceId) setError("Veuillez choisir un service")
+        if (!isFormValid() || !selectedService) {
+            if (!selectedService) setError("Veuillez choisir un service")
             else if (!selectedDate) setError("Veuillez choisir une date")
             else if (!selectedStartTime) setError("Veuillez choisir une heure de début")
-            else if (!(selectedDuration || selectedEndTime)) setError("Veuillez choisir une durée ou une heure de fin")
+            else if (!selectedEndTime) setError("Veuillez choisir une heure de fin")
             else if (dateUnavailableMessage) setError(dateUnavailableMessage)
             else setError(selectedSlotProblem() ?? "Créneau invalide ou déjà réservé")
             return false
@@ -333,25 +306,17 @@ export function useBooking() {
                 return mn ? `${h}h${String(mn).padStart(2, "0")}` : `${h}h`
             }
 
-
-            const endHH = selectedEndTime || calculateEndTime(selectedStartTime, selectedDuration)
-
-            const diffMin = toMinutes(endHH) - toMinutes(selectedStartTime)
-
-            const totalHours =
-                selectedDuration
-                    ? minutesToHoursLabel(durationToMinutes(selectedDuration)) // durée choisie
-                    : minutesToHoursLabel(diffMin)                             // calcul début/fin
-
+            const diffMin = toMinutes(selectedEndTime) - toMinutes(selectedStartTime)
             const startAt = formatForApi(selectedDate, selectedStartTime) // "YYYY-MM-DDTHH:mm:00"
             // Fin à 24:00 : envoyée comme le lendemain 00:00
-            const endAt = formatForApi(selectedDate, endHH)
-            // Le client de la réservation est déduit du JWT côté back : pas de champ "user"
+            const endAt = formatForApi(selectedDate, selectedEndTime)
+            // Le client de la réservation est déduit du JWT côté back : pas de champ "user".
+            // "service" = slug ; le prix est calculé et figé par le back.
             const bookingData = {
                 startAt,
                 endAt,
-                totalTime: String(totalHours),
-                service: selectedServiceId,
+                totalTime: minutesToHoursLabel(diffMin),
+                service: selectedService.id,
             }
             const response = await apiFetch("/api/bookings", {
                 method: "POST",
@@ -359,14 +324,16 @@ export function useBooking() {
             })
 
             if (response.ok) {
-                const newBooking = await response.json()
-                setSuccess("Réservation créée avec succès !")
+                const created = (await response.json()) as ApiCreatedBooking
+                setSuccess(
+                    createdBookingMessage({ id: created.id, serviceName: selectedService.name, priceCents: created.priceCents }),
+                )
 
                 setCalendarEvents((prev) => [
                     ...prev,
                     {
-                        id: newBooking.id,
-                        title: `${selectedService?.name} - ${user!.firstName || "Vous"}`,
+                        id: String(created.id),
+                        title: `${selectedService.name} - ${user?.firstName || "Vous"}`,
                         start: startAt,
                         end: endAt,
                         backgroundColor: "#facc15",
@@ -378,7 +345,7 @@ export function useBooking() {
                 resetForm()
                 return true
             } else {
-                // 400 (horaires, fermeture), 409 (créneau pris) : message du back affiché tel quel
+                // 400 (service, durée minimale, horaires, fermeture), 409 (créneau pris) : message du back affiché tel quel
                 setError(await readApiError(response, "Erreur lors de la création de la réservation"))
                 return false
             }
@@ -403,13 +370,16 @@ export function useBooking() {
         services,
         selectedServiceId,
         selectedService,
-        selectedDuration,
         selectedDate,
         selectedStartTime,
         selectedEndTime,
+        selectedDurationMinutes,
+        estimatedPriceCents,
+        minDuration,
         calendarEvents,
         isLoading,
         isLoadingServices,
+        servicesError,
         error,
         success,
         availability,
@@ -421,7 +391,6 @@ export function useBooking() {
 
         // Actions
         handleServiceChange,
-        handleDurationChange,
         handleDateSelect,
         handleDateChange,
         handleStartTimeChange,
@@ -430,8 +399,6 @@ export function useBooking() {
         resetForm,
 
         // Utilitaires
-        calculateEndTime,
-        calculatePrice,
         isFormValid,
         getServices,
         getBookings,

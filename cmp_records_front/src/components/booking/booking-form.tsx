@@ -5,6 +5,7 @@ import { UserInfo } from "./user-info"
 import { ServiceSelection } from "./service-selection"
 import { DateTimeSelection } from "./date-time-selection"
 import { SubmitButton } from "./submit-button"
+import { BookingSummary } from "./booking-summary"
 import type { User } from "@/hooks/useAuth"
 import type { useBooking } from "@/hooks/useBooking"
 
@@ -47,18 +48,17 @@ export function BookingForm({ isAuthenticated, user, booking }: BookingFormProps
               services={booking.services}
               selectedServiceId={booking.selectedServiceId}
               selectedService={booking.selectedService}
-              selectedDuration={booking.selectedDuration}
               isLoadingServices={booking.isLoadingServices}
+              servicesError={booking.servicesError}
               onServiceChange={booking.handleServiceChange}
-              onDurationChange={booking.handleDurationChange}
-              calculatePrice={booking.calculatePrice}
+              onRetry={() => void booking.getServices()}
             />
 
             <DateTimeSelection
                 selectedDate={booking.selectedDate}
                 selectedStartTime={booking.selectedStartTime}
                 selectedEndTime={booking.selectedEndTime}
-                selectedDuration={booking.selectedDuration}
+                minDuration={booking.selectedService ? booking.minDuration : null}
                 startTimeSlots={booking.startTimeSlots}
                 endTimeSlots={booking.endTimeSlots}
                 minDate={booking.availability?.period.from}
@@ -68,6 +68,12 @@ export function BookingForm({ isAuthenticated, user, booking }: BookingFormProps
                 onTimeChange={() => {}} // fallback non utilisé ici
                 onStartTimeChange={booking.handleStartTimeChange}
                 onEndTimeChange={booking.handleEndTimeChange}
+            />
+
+            <BookingSummary
+              service={booking.selectedService}
+              durationMinutes={booking.selectedDurationMinutes}
+              estimatedPriceCents={booking.estimatedPriceCents}
             />
 
             <SubmitButton isLoading={booking.isLoading} isFormValid={booking.isFormValid()} />
