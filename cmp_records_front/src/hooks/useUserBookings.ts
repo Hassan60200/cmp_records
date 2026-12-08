@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { apiFetch, readApiError } from "@/lib/api"
-import { formatDuration, getBookingTiming, getServiceLabel, parseApiDate, sortBookings } from "@/lib/bookings"
-import type { BookingStatus, BookingTiming, ServiceKey } from "@/lib/bookings"
+import { formatDuration, getBookingTiming, parseApiDate, sortBookings } from "@/lib/bookings"
+import type { BookingStatus, BookingTiming } from "@/lib/bookings"
+import { getServiceLabel, getServiceSlug } from "@/lib/services"
+import type { ApiBookingService } from "@/lib/services"
 
 // Réponse brute de GET /api/bookings/user/{userId} (BookingController::listForUser)
 interface ApiUserBooking {
@@ -15,7 +17,8 @@ interface ApiUserBooking {
     updatedAt: string | null
     status: BookingStatus
     cancelledAt: string | null // "YYYY-MM-DD HH:mm:ss"
-    service: { name: ServiceKey } // nom du cas de l'enum ServiceType
+    service: ApiBookingService
+    priceCents: number | null // prix figé à la création ; null = service sans tarif
 }
 
 // Réponse 200 de POST /api/bookings/{id}/cancel (BookingController::cancel)
@@ -28,8 +31,9 @@ interface ApiCancelBookingResponse {
 
 export interface UserBooking {
     id: number
-    service: ServiceKey
-    serviceLabel: string
+    serviceSlug: string
+    serviceLabel: string // nom réel du service
+    priceCents: number | null
     startAt: Date
     endAt: Date
     // Heures murales du studio telles que renvoyées par le back ("YYYY-MM-DD HH:mm:ss"), pour l'export .ics
@@ -48,8 +52,9 @@ const toUserBooking = (raw: ApiUserBooking, now: Date): UserBooking => {
     const endAt = parseApiDate(raw.endAt)
     return {
         id: raw.id,
-        service: raw.service.name,
-        serviceLabel: getServiceLabel(raw.service.name),
+        serviceSlug: getServiceSlug(raw.service),
+        serviceLabel: getServiceLabel(raw.service),
+        priceCents: raw.priceCents ?? null,
         startAt: parseApiDate(raw.startAt),
         endAt,
         startAtWallClock: raw.startAt,

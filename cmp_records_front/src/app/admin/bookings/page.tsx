@@ -31,6 +31,7 @@ import {
     timeFormatter,
 } from "@/lib/bookings"
 import type {BookingStatus} from "@/lib/bookings"
+import {formatPrice} from "@/lib/money"
 
 type StatusFilter = BookingStatus | "all"
 
@@ -228,6 +229,7 @@ export default function BookingsPage() {
                                     <TableHead className="text-gray-300">Service</TableHead>
                                     <TableHead className="text-gray-300">Date & Heure</TableHead>
                                     <TableHead className="text-gray-300">Durée</TableHead>
+                                    <TableHead className="text-gray-300">Prix</TableHead>
                                     <TableHead className="text-gray-300">Statut</TableHead>
                                     <TableHead className="text-gray-300">Réservé le</TableHead>
                                     <TableHead className="text-gray-300">Actions</TableHead>
@@ -236,7 +238,7 @@ export default function BookingsPage() {
                             <TableBody>
                                 {filteredBookings.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={8} className="text-center text-gray-400 py-6">
+                                        <TableCell colSpan={9} className="text-center text-gray-400 py-6">
                                             {bookings.length === 0 ? "Aucune réservation pour le moment." : "Aucune réservation ne correspond aux filtres."}
                                         </TableCell>
                                     </TableRow>
@@ -276,6 +278,11 @@ export default function BookingsPage() {
                                                     </div>
                                                 </TableCell>
                                                 <TableCell className="text-gray-300">{booking.duration}</TableCell>
+                                                <TableCell
+                                                    className={booking.priceCents === null ? "text-gray-500 italic" : "text-gray-300 whitespace-nowrap"}
+                                                >
+                                                    {formatPrice(booking.priceCents)}
+                                                </TableCell>
                                                 <TableCell>
                                                     <div className="flex flex-wrap gap-1">
                                                         <Badge className={statusBadge.className}>{statusBadge.label}</Badge>

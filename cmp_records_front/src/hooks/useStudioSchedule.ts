@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { apiFetch, readApiError } from "@/lib/api"
-import { formatDuration, getServiceLabel, parseApiDate } from "@/lib/bookings"
+import { formatDuration, parseApiDate } from "@/lib/bookings"
+import { getServiceLabel } from "@/lib/services"
+import type { ApiBookingService } from "@/lib/services"
 import type { BookingStatus } from "@/lib/bookings"
 import type { ClosureReason, OpeningDay } from "@/lib/studio-availability"
 import { requestAdminCancellation } from "@/hooks/useAdminBookings"
@@ -41,7 +43,8 @@ interface ApiConflictingBooking {
     totalTime: string | null
     status: BookingStatus
     user: { id: number | null; firstName: string | null; lastName: string | null; email: string | null }
-    service: { id: string; name: string }
+    service: ApiBookingService
+    priceCents: number | null
 }
 
 interface ApiCreatedClosure {
@@ -54,6 +57,7 @@ export interface ConflictingBooking {
     clientName: string
     email: string | null
     serviceLabel: string
+    priceCents: number | null
     startAt: Date
     endAt: Date
     duration: string
@@ -68,7 +72,8 @@ const toConflictingBooking = (raw: ApiConflictingBooking): ConflictingBooking =>
         id: raw.id,
         clientName: fullName || raw.user.email || "Client supprimé",
         email: raw.user.email,
-        serviceLabel: getServiceLabel(raw.service.name),
+        serviceLabel: getServiceLabel(raw.service),
+        priceCents: raw.priceCents ?? null,
         startAt: parseApiDate(raw.startAt),
         endAt: parseApiDate(raw.endAt),
         duration: formatDuration(raw.totalTime),

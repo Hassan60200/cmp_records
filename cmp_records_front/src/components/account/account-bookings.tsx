@@ -2,11 +2,11 @@
 
 import { useId, useState } from "react"
 import Link from "next/link"
-import type { ReactNode } from "react"
-import { AlertCircle, Calendar, CalendarCheck, CalendarPlus, CheckCircle, Clock, Headphones, Loader2, Mic, Music, XCircle } from "lucide-react"
+import { AlertCircle, Calendar, CalendarCheck, CalendarPlus, CheckCircle, Clock, Euro, Loader2, XCircle } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CancelBookingDialog } from "@/components/account/cancel-booking-dialog"
+import { ServiceIcon } from "@/components/services/service-icon"
 import { useAuth } from "@/hooks/useAuth"
 import { useUserBookings } from "@/hooks/useUserBookings"
 import type { UserBooking } from "@/hooks/useUserBookings"
@@ -21,12 +21,7 @@ import {
 } from "@/lib/bookings"
 import { buildBookingIcs, bookingIcsFileName } from "@/lib/ics"
 import { downloadTextFile } from "@/lib/download"
-
-const SERVICE_ICONS: Record<UserBooking["service"], ReactNode> = {
-    RECORDING: <Mic className="h-4 w-4" aria-hidden="true" />,
-    MIXING: <Headphones className="h-4 w-4" aria-hidden="true" />,
-    PRODUCTION: <Music className="h-4 w-4" aria-hidden="true" />,
-}
+import { formatPrice } from "@/lib/money"
 
 /** Réservations du client connecté (à venir puis passées), avec annulation. */
 export function AccountBookings() {
@@ -51,7 +46,7 @@ export function AccountBookings() {
                     serviceLabel: booking.serviceLabel,
                     start: booking.startAtWallClock,
                     end: booking.endAtWallClock,
-                    description: `Réservation #${booking.id} : ${booking.serviceLabel} (${booking.duration}) au studio CMP Records.`,
+                    description: `Réservation #${booking.id} : ${booking.serviceLabel} (${booking.duration}) au studio CMP Records. Prix : ${formatPrice(booking.priceCents)}.`,
                 },
                 new Date(),
             )
@@ -227,7 +222,7 @@ function BookingCard({ booking, onCancel, onAddToCalendar }: BookingCardProps) {
         >
             <div className="space-y-2">
                 <div className="flex items-center gap-2 text-yellow-400">
-                    {SERVICE_ICONS[booking.service]}
+                    <ServiceIcon slug={booking.serviceSlug} className="h-4 w-4" />
                     <span className="font-medium text-white">{booking.serviceLabel}</span>
                     <span className="text-xs text-gray-500">#{booking.id}</span>
                 </div>
@@ -239,6 +234,12 @@ function BookingCard({ booking, onCancel, onAddToCalendar }: BookingCardProps) {
                     <span className="flex items-center">
                         <Clock className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                         {timeFormatter.format(booking.startAt)} – {timeFormatter.format(booking.endAt)} ({booking.duration})
+                    </span>
+                    <span className="flex items-center">
+                        <Euro className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                        <span className="sr-only">Prix : </span>
+                        {formatPrice(booking.priceCents)}
+                        {booking.priceCents !== null && booking.priceCents > 0 && " TTC"}
                     </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">

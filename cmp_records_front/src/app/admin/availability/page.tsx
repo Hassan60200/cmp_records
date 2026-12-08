@@ -21,6 +21,7 @@ import { ClosureForm } from "@/components/admin/closure-form"
 import { useStudioSchedule } from "@/hooks/useStudioSchedule"
 import type { AdminClosure, ConflictingBooking } from "@/hooks/useStudioSchedule"
 import { BOOKING_STATUS_BADGES, dateFormatter, timeFormatter } from "@/lib/bookings"
+import { formatPrice } from "@/lib/money"
 import { formatClosurePeriod, studioNow } from "@/lib/studio-availability"
 import { cn } from "@/lib/utils"
 
@@ -175,7 +176,8 @@ export default function AvailabilityPage() {
                                                 <div className="text-sm text-gray-300">
                                                     {booking.serviceLabel} ·{" "}
                                                     <span className="capitalize">{dateFormatter.format(booking.startAt)}</span>{" "}
-                                                    {timeFormatter.format(booking.startAt)} – {timeFormatter.format(booking.endAt)} ({booking.duration})
+                                                    {timeFormatter.format(booking.startAt)} – {timeFormatter.format(booking.endAt)} ({booking.duration}) ·{" "}
+                                                    {formatPrice(booking.priceCents)}
                                                 </div>
                                             </div>
                                             <div className="flex items-center gap-2">
