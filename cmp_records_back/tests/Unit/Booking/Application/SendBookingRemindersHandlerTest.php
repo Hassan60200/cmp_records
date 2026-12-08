@@ -190,6 +190,8 @@ final class RecordingReminderNotifier implements BookingNotifierInterface
     public function bookingCancelled(Booking $booking): void {}
     public function bookingCancellationConfirmed(Booking $booking): void {}
     public function bookingCancelledAfterAccountDeletion(Booking $booking): void {}
+    public function bookingPaymentExpired(Booking $booking): void {}
+    public function latePaymentRefunded(Booking $booking): void {}
 
     public function bookingReminder(Booking $booking): void
     {

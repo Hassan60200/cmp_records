@@ -10,6 +10,7 @@ use App\Booking\Domain\ValueObject\MinimumDuration;
 use App\Booking\Domain\ValueObject\Money;
 use App\Booking\Domain\ValueObject\ServiceSlug;
 use App\Booking\Domain\ValueObject\TimeSlot;
+use App\Tests\Support\Payment\FakePaymentGateway;
 use App\User\Application\Port\PasswordHasherInterface;
 use App\User\Domain\Entity\User;
 use App\User\Domain\Repository\UserRepositoryInterface;
@@ -55,6 +56,9 @@ abstract class ApiTestCase extends WebTestCase
 
         // Compteurs de limitation de débit (config/packages/rate_limiter.yaml) remis à zéro : chaque test part de zéro
         static::getContainer()->get('cache.rate_limiter')->clear();
+
+        // Faux prestataire de paiement (état statique, voir la classe) : aucune session ni remboursement d'un test à l'autre
+        FakePaymentGateway::reset();
     }
 
     protected function createUser(string $email, array $roles = ['ROLE_CUSTOMER']): User

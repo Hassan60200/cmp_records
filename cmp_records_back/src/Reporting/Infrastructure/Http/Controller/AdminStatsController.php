@@ -71,11 +71,13 @@ final class AdminStatsController extends AbstractController
                 'confirmedBookings' => $stats->confirmed,
                 'cancelledBookings' => $stats->cancelled,
                 'pendingBookings' => $stats->pending,
+                'unpaidExpiredBookings' => $stats->unpaidExpired,
                 'cancellationRate' => $stats->cancellationRate,
                 'bookedHours' => self::hours($stats->confirmedMinutes),
                 'newCustomers' => $stats->newCustomers,
                 'unreadMessages' => $stats->unreadMessages,
                 ...self::revenue($stats->revenueCents, $stats->unpriced),
+                ...self::deposits($stats->depositsCollectedCents, $stats->depositsRefundedCents),
             ],
             'monthly' => array_map(static fn (array $m): array => [
                 'month' => $m['month'],
@@ -84,6 +86,7 @@ final class AdminStatsController extends AbstractController
                 'newCustomers' => $m['newCustomers'],
                 'bookedHours' => self::hours($m['confirmedMinutes']),
                 ...self::revenue($m['revenueCents'], $m['unpriced']),
+                ...self::deposits($m['depositsCollectedCents'], $m['depositsRefundedCents']),
             ], $stats->monthly),
             'services' => array_map(static fn (ServiceFigures $s): array => [
                 'service' => $s->service,
@@ -123,6 +126,21 @@ final class AdminStatsController extends AbstractController
             'revenue' => round($cents / 100, 2),
             'revenueCents' => $cents,
             'unpricedBookings' => $unpriced,
+        ];
+    }
+
+    /**
+     * Acomptes en ligne des séances de la période (centimes TTC) : encaissés (y compris remboursés depuis),
+     * remboursés, et net conservé par le studio (encaissés - remboursés).
+     *
+     * @return array{depositsCollectedCents: int, depositsRefundedCents: int, depositsNetCents: int}
+     */
+    private static function deposits(int $collected, int $refunded): array
+    {
+        return [
+            'depositsCollectedCents' => $collected,
+            'depositsRefundedCents' => $refunded,
+            'depositsNetCents' => $collected - $refunded,
         ];
     }
 

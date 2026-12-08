@@ -35,6 +35,7 @@ final class GetDashboardStatsHandler
 
         $monthly = [];
         $confirmed = $cancelled = $pending = $minutes = $customers = $revenue = $unpriced = 0;
+        $unpaidExpired = $depositsCollected = $depositsRefunded = 0;
         foreach ($period->months() as ['month' => $month]) {
             $figures = $bookings[$month] ?? new MonthlyBookingFigures($month, 0, 0, 0, 0, 0, 0);
             $row = [
@@ -45,6 +46,8 @@ final class GetDashboardStatsHandler
                 'confirmedMinutes' => $figures->confirmedMinutes,
                 'revenueCents' => $figures->revenueCents,
                 'unpriced' => $figures->unpriced,
+                'depositsCollectedCents' => $figures->depositsCollectedCents,
+                'depositsRefundedCents' => $figures->depositsRefundedCents,
             ];
             $monthly[] = $row;
 
@@ -55,6 +58,9 @@ final class GetDashboardStatsHandler
             $customers += $row['newCustomers'];
             $revenue += $row['revenueCents'];
             $unpriced += $row['unpriced'];
+            $unpaidExpired += $figures->unpaidExpired;
+            $depositsCollected += $row['depositsCollectedCents'];
+            $depositsRefunded += $row['depositsRefundedCents'];
         }
 
         return new DashboardStats(
@@ -72,6 +78,9 @@ final class GetDashboardStatsHandler
             popularSlots: $this->readModel->popularSlots($period, self::POPULAR_SLOTS_LIMIT),
             revenueCents: $revenue,
             unpriced: $unpriced,
+            unpaidExpired: $unpaidExpired,
+            depositsCollectedCents: $depositsCollected,
+            depositsRefundedCents: $depositsRefunded,
         );
     }
 

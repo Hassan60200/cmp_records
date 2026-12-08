@@ -33,7 +33,12 @@ final class ServiceBookingApiTest extends ApiTestCase
             'priced' => true,
             'minDurationMinutes' => 90,
             'displayOrder' => 0,
+            // Réglages de l'acompte en ligne (BOOKING_DEPOSIT_PERCENT, minimum encaissable), identiques pour tous
+            'depositPercent' => 30,
+            'minDepositCents' => 50,
         ], $services[0]);
+        $this->assertSame([30, 30, 30], array_column(\array_slice($services, 1), 'depositPercent'));
+        $this->assertSame([50, 50, 50], array_column(\array_slice($services, 1), 'minDepositCents'));
         // Services historiques : sans tarif (null, pas 0), icônes de l'ancien catalogue
         $this->assertSame([null, null, null], array_column(\array_slice($services, 1), 'hourlyPriceCents'));
         $this->assertSame([false, false, false], array_column(\array_slice($services, 1), 'priced'));

@@ -44,6 +44,8 @@ security:
         - { path: '^/api/booking/(services|slots|availability)$', roles: PUBLIC_ACCESS, methods: [ GET ] }
         # Formulaire de contact (limité par IP : RateLimitSubscriber)
         - { path: '^/api/contact$', roles: PUBLIC_ACCESS, methods: [ POST ] }
+        # Webhook Stripe : authentifié par sa signature (STRIPE_WEBHOOK_SECRET), pas par un JWT
+        - { path: '^/api/stripe/webhook$', roles: PUBLIC_ACCESS, methods: [ POST ] }
         # Administration
         - { path: '^/admin', roles: ROLE_ADMIN }
         # Tout le reste de l'API exige un JWT valide

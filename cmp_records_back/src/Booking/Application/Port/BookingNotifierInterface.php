@@ -7,8 +7,8 @@ use App\Booking\Domain\Entity\Booking;
 interface BookingNotifierInterface
 {
     /**
-     * Prévient le client que sa réservation est enregistrée.
-     * Un échec d'envoi ne doit pas faire échouer la réservation.
+     * Prévient le client que sa réservation est enregistrée et ferme : à la création pour un service sans acompte,
+     * au paiement de l'acompte sinon. Un échec d'envoi ne doit pas faire échouer la réservation.
      */
     public function bookingConfirmed(Booking $booking): void;
 
@@ -29,6 +29,18 @@ interface BookingNotifierInterface
      * Appelée avant l'effacement de l'adresse. Un échec d'envoi ne doit pas faire échouer la suppression.
      */
     public function bookingCancelledAfterAccountDeletion(Booking $booking): void;
+
+    /**
+     * Prévient le client que sa réservation en attente a été annulée faute de paiement de l'acompte dans le délai
+     * (créneau libéré). Un échec d'envoi ne doit pas faire échouer l'opération.
+     */
+    public function bookingPaymentExpired(Booking $booking): void;
+
+    /**
+     * Prévient le client que son acompte, payé après l'annulation de sa réservation (délai dépassé, annulation par
+     * le studio), lui est remboursé. Un échec d'envoi ne doit pas faire échouer l'opération.
+     */
+    public function latePaymentRefunded(Booking $booking): void;
 
     /**
      * Rappelle au client sa séance du lendemain.

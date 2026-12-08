@@ -12,5 +12,7 @@ final class CreateBookingCommand
         public readonly \DateTimeImmutable $endAt,
         /** Slug du service ("recording"…). */
         public readonly string $serviceSlug,
+        /** Heure courante du studio (départ du délai de paiement de l'acompte) ; null : maintenant. */
+        public readonly ?\DateTimeImmutable $now = null,
     ) {}
 }

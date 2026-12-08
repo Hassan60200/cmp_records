@@ -7,6 +7,7 @@ use App\Booking\Application\Command\CancelBookingByAdmin\CancelBookingByAdminHan
 use App\Booking\Application\Command\CancelBookingByCustomer\CancelBookingByCustomerCommand;
 use App\Booking\Application\Command\CancelBookingByCustomer\CancelBookingByCustomerHandler;
 use App\Booking\Application\Port\BookingNotifierInterface;
+use App\Tests\Unit\Booking\DepositFixture;
 use App\Booking\Domain\Entity\Booking;
 use App\Booking\Domain\Exception\BookingAlreadyCancelledException;
 use App\Booking\Domain\Exception\BookingNotFoundException;
@@ -120,13 +121,14 @@ final class CancelBookingHandlersTest extends TestCase
 
     private function customerHandler(): CancelBookingByCustomerHandler
     {
-        return new CancelBookingByCustomerHandler($this->repository, $this->notifier);
+        return new CancelBookingByCustomerHandler($this->repository, $this->notifier, DepositFixture::noDeposit());
     }
 
     private function adminHandler(): CancelBookingByAdminHandler
     {
-        return new CancelBookingByAdminHandler($this->repository, $this->notifier);
+        return new CancelBookingByAdminHandler($this->repository, $this->notifier, DepositFixture::noDeposit());
     }
+
 
     private function book(int $userId, string $start): Booking
     {
@@ -172,5 +174,7 @@ final class RecordingCancelNotifier implements BookingNotifierInterface
     public function bookingCancelled(Booking $booking): void { $this->calls[] = 'cancelled'; }
     public function bookingCancellationConfirmed(Booking $booking): void { $this->calls[] = 'cancellationConfirmed'; }
     public function bookingCancelledAfterAccountDeletion(Booking $booking): void { $this->calls[] = 'cancelledAfterAccountDeletion'; }
+    public function bookingPaymentExpired(Booking $booking): void { $this->calls[] = 'paymentExpired'; }
+    public function latePaymentRefunded(Booking $booking): void { $this->calls[] = 'latePaymentRefunded'; }
     public function bookingReminder(Booking $booking): void { $this->calls[] = 'reminder'; }
 }

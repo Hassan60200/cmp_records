@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Paiements d'acompte, table `payment` (Version20261208150749) : clé primaire UUID v4, une ligne par réservation
+    (`booking_id` = booking.uuid, unique ; clé étrangère déclarée par BookingSchemaListener, sans association
+    Doctrine), montant en centimes TTC, identifiants opaques du prestataire (session Checkout, PaymentIntent,
+    remboursement), URL de la page de paiement (`checkout_url`, Version20261208153857). Dates en heure murale du studio (Europe/Paris), comme les dates de réservation.
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                          https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Booking\Domain\Entity\Payment" table="payment">
+        <indexes>
+            <index name="IDX_PAYMENT_STATUS_EXPIRES" columns="status,expires_at"/>
+        </indexes>
+        <unique-constraints>
+            <unique-constraint name="UNIQ_PAYMENT_BOOKING" columns="booking_id"/>
+            <unique-constraint name="UNIQ_PAYMENT_CHECKOUT_SESSION" columns="checkout_session_id"/>
+        </unique-constraints>
+
+        <id name="id" type="uuid" column="id"/>
+
+        <field name="bookingId" type="uuid" column="booking_id"/>
+        <field name="amountCents" type="integer" column="amount_cents"/>
+        <field name="status" type="string" column="status" length="20" enum-type="App\Booking\Domain\Enum\PaymentStatus"/>
+        <field name="checkoutSessionId" type="string" column="checkout_session_id" length="255" nullable="true"/>
+        <field name="checkoutUrl" type="string" column="checkout_url" length="2048" nullable="true"/>
+        <field name="providerPaymentId" type="string" column="provider_payment_id" length="255" nullable="true"/>
+        <field name="providerRefundId" type="string" column="provider_refund_id" length="255" nullable="true"/>
+        <field name="createdAt" type="datetime_immutable" column="created_at"/>
+        <field name="expiresAt" type="datetime_immutable" column="expires_at"/>
+        <field name="paidAt" type="datetime_immutable" column="paid_at" nullable="true"/>
+        <field name="refundedAt" type="datetime_immutable" column="refunded_at" nullable="true"/>
+        <field name="expiredAt" type="datetime_immutable" column="expired_at" nullable="true"/>
+        <field name="updatedAt" type="datetime_immutable" column="updated_at" nullable="true"/>
+    </entity>
+</doctrine-mapping>

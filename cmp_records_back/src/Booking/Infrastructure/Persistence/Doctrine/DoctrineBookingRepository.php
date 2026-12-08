@@ -64,8 +64,9 @@ final class DoctrineBookingRepository implements BookingRepositoryInterface
             ->where('b.slot.startAt >= :from')
             ->andWhere('b.slot.startAt < :to')
             ->andWhere('b.reminderSentAt IS NULL')
-            ->andWhere('b.status <> :cancelled')
-            ->setParameter('cancelled', BookingStatus::CANCELLED->value)
+            // Ni annulées ni en attente d'acompte : un rappel ne concerne qu'une réservation ferme
+            ->andWhere('b.status = :confirmed')
+            ->setParameter('confirmed', BookingStatus::CONFIRMED->value)
             ->setParameter('from', $from, 'datetime_immutable')
             ->setParameter('to', $to, 'datetime_immutable')
             ->orderBy('b.slot.startAt', 'ASC')

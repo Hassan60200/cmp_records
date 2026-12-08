@@ -59,6 +59,7 @@ final class AdminStatsApiTest extends ApiTestCase
                 'confirmedBookings' => 8,
                 'cancelledBookings' => 3,
                 'pendingBookings' => 1,
+                'unpaidExpiredBookings' => 0,
                 'cancellationRate' => 27.3,
                 'bookedHours' => 15.0,
                 'newCustomers' => 3,
@@ -67,6 +68,9 @@ final class AdminStatsApiTest extends ApiTestCase
                 'revenue' => 580.51,
                 'revenueCents' => 58051,
                 'unpricedBookings' => 2,
+                'depositsCollectedCents' => 0,
+                'depositsRefundedCents' => 0,
+                'depositsNetCents' => 0,
             ],
             'monthly' => [
                 self::month('2025-12', 1, 0, 1, 2.0, 8000, 0),
@@ -112,6 +116,7 @@ final class AdminStatsApiTest extends ApiTestCase
             'confirmedBookings' => 3,
             'cancelledBookings' => 1,
             'pendingBookings' => 0,
+            'unpaidExpiredBookings' => 0,
             'cancellationRate' => 25.0,
             'bookedHours' => 6.5,
             'newCustomers' => 1,
@@ -119,6 +124,9 @@ final class AdminStatsApiTest extends ApiTestCase
             'revenue' => 250.01,
             'revenueCents' => 25001,
             'unpricedBookings' => 1,
+            'depositsCollectedCents' => 0,
+            'depositsRefundedCents' => 0,
+            'depositsNetCents' => 0,
         ], $stats['totals']);
         $this->assertSame([
             self::month('2026-01', 1, 1, 0, 1.0, 0, 1),
@@ -174,6 +182,48 @@ final class AdminStatsApiTest extends ApiTestCase
         $this->assertSame(3000, $stats['totals']['revenueCents']);
         $this->assertSame(30.0, $stats['totals']['revenue']);
         $this->assertSame(0, $stats['totals']['unpricedBookings']);
+    }
+
+    public function testDepositsAreSplitIntoCollectedAndRefundedAndUnpaidBookingsAreNotCancellations(): void
+    {
+        $admin = $this->createAdmin();
+        $customer = (int) $this->createUser('client@test.com')->getId()?->toInt();
+        // Séances de mai, acomptes de 30 % : payé (réservation confirmée), payé puis remboursé (annulée par le studio),
+        // payé et conservé (annulée par le client à moins de 48 h), jamais payé (expiré), en attente
+        $paid = $this->booking($customer, '2026-05-04 10:00', '2026-05-04 11:00', 'recording', 'confirmed', 5000);
+        $refunded = $this->booking($customer, '2026-05-05 10:00', '2026-05-05 11:00', 'recording', 'cancelled', 5000);
+        $kept = $this->booking($customer, '2026-05-06 10:00', '2026-05-06 11:00', 'recording', 'cancelled', 4000);
+        $expired = $this->booking($customer, '2026-05-07 10:00', '2026-05-07 11:00', 'recording', 'cancelled', 5000);
+        $pending = $this->booking($customer, '2026-05-20 10:00', '2026-05-20 11:00', 'recording', 'pending', 5000);
+        // Hors période : ignoré
+        $outside = $this->booking($customer, '2026-06-04 10:00', '2026-06-04 11:00', 'recording', 'confirmed', 5000);
+        $this->payment($paid, 1500, 'paid');
+        $this->payment($refunded, 1500, 'refunded');
+        $this->payment($kept, 1200, 'paid');
+        $this->payment($expired, 1500, 'expired');
+        $this->payment($pending, 1500, 'pending');
+        $this->payment($outside, 1500, 'paid');
+
+        $this->api('GET', '/admin/stats?from=2026-05-01&to=2026-05-31', $admin);
+
+        $this->assertResponseIsSuccessful();
+        $totals = $this->responseJson()['totals'];
+        $this->assertSame(1, $totals['confirmedBookings']);
+        // La réservation jamais payée n'est pas une annulation
+        $this->assertSame(2, $totals['cancelledBookings']);
+        $this->assertSame(1, $totals['unpaidExpiredBookings']);
+        $this->assertSame(1, $totals['pendingBookings']);
+        $this->assertSame(66.7, $totals['cancellationRate']);
+        // Chiffre d'affaires inchangé : prix figés des confirmées
+        $this->assertSame(5000, $totals['revenueCents']);
+        // Acomptes encaissés : 15,00 + 15,00 (remboursé depuis) + 12,00 ; remboursés : 15,00 ; net : 27,00
+        $this->assertSame(4200, $totals['depositsCollectedCents']);
+        $this->assertSame(1500, $totals['depositsRefundedCents']);
+        $this->assertSame(2700, $totals['depositsNetCents']);
+        $this->assertSame(
+            ['depositsCollectedCents' => 4200, 'depositsRefundedCents' => 1500, 'depositsNetCents' => 2700],
+            array_intersect_key($this->responseJson()['monthly'][0], array_flip(['depositsCollectedCents', 'depositsRefundedCents', 'depositsNetCents'])),
+        );
     }
 
     public function testOneYearIsTheMaximumRange(): void
@@ -243,6 +293,9 @@ final class AdminStatsApiTest extends ApiTestCase
             'revenue' => round($revenueCents / 100, 2),
             'revenueCents' => $revenueCents,
             'unpricedBookings' => $unpriced,
+            'depositsCollectedCents' => 0,
+            'depositsRefundedCents' => 0,
+            'depositsNetCents' => 0,
         ];
     }
 
@@ -312,10 +365,11 @@ final class AdminStatsApiTest extends ApiTestCase
     /**
      * $priceCents : prix figé à la réservation (null : service sans tarif à l'époque).
      */
-    private function booking(int $userId, string $start, string $end, string $service, string $status, ?int $priceCents = null): void
+    private function booking(int $userId, string $start, string $end, string $service, string $status, ?int $priceCents = null): Uuid
     {
+        $uuid = Uuid::v4();
         $this->connection()->insert('booking', [
-            'uuid' => Uuid::v4()->toBinary(),
+            'uuid' => $uuid->toBinary(),
             'user_id' => $userId,
             'start_at' => $start.':00',
             'end_at' => $end.':00',
@@ -325,6 +379,24 @@ final class AdminStatsApiTest extends ApiTestCase
             'created_at' => '2025-01-01 00:00:00',
             'status' => $status,
             'cancelled_at' => 'cancelled' === $status ? '2026-05-15 08:00:00' : null,
+        ]);
+
+        return $uuid;
+    }
+
+    private function payment(Uuid $bookingId, int $amountCents, string $status): void
+    {
+        $this->connection()->insert('payment', [
+            'id' => Uuid::v4()->toBinary(),
+            'booking_id' => $bookingId->toBinary(),
+            'amount_cents' => $amountCents,
+            'status' => $status,
+            'checkout_session_id' => 'cs_stats_'.$bookingId->toBase58(),
+            'created_at' => '2026-04-01 10:00:00',
+            'expires_at' => '2026-04-01 10:30:00',
+            'paid_at' => \in_array($status, ['paid', 'refunded'], true) ? '2026-04-01 10:05:00' : null,
+            'refunded_at' => 'refunded' === $status ? '2026-05-15 08:00:00' : null,
+            'expired_at' => 'expired' === $status ? '2026-04-01 10:30:00' : null,
         ]);
     }
 

@@ -5,10 +5,12 @@ namespace App\Booking\Domain\Entity;
 use App\Booking\Domain\Enum\BookingStatus;
 use App\Booking\Domain\Exception\BookingAlreadyCancelledException;
 use App\Booking\Domain\Exception\BookingAlreadyStartedException;
+use App\Booking\Domain\Exception\BookingNotAwaitingPaymentException;
 use App\Booking\Domain\Exception\CancellationDeadlinePassedException;
 use App\Booking\Domain\Exception\InvalidBookingException;
 use App\Booking\Domain\Exception\ReminderAlreadySentException;
 use App\Booking\Domain\Exception\ServiceNotBookableException;
+use App\Booking\Domain\Policy\DepositPolicy;
 use App\Booking\Domain\ValueObject\Money;
 use App\Booking\Domain\ValueObject\StudioWallClock;
 use App\Booking\Domain\ValueObject\TimeSlot;
@@ -27,6 +29,9 @@ use Symfony\Component\Uid\Uuid;
  * - $priceCents / $hourlyPriceCents : prix **figé** au moment de la réservation (prix horaire du service × durée,
  *   et le prix horaire appliqué) ; null si le service était sans tarif. Un changement de prix du service ne
  *   modifie jamais une réservation existante.
+ * - Acompte : si la politique d'acompte en demande un pour ce prix (DepositPolicy), la réservation naît PENDING
+ *   (créneau bloqué) et devient CONFIRMED au paiement (confirmPayment) ou CANCELLED si le délai de paiement
+ *   expire (expireUnpaid). Sinon (service sans tarif, acompte trop faible) elle est CONFIRMED d'emblée.
  *
  * Pas "final" : Doctrine (PHP < 8.4) génère un proxy par entité, ce qui est impossible sur une classe finale.
  */
@@ -68,6 +73,10 @@ class Booking
     /**
      * Le prix de la séance est figé ici, à partir du prix horaire actuel du service.
      *
+     * $depositPolicy : politique d'acompte en ligne. Si elle demande un acompte pour le prix figé, la réservation
+     * est PENDING (en attente de paiement, créneau bloqué) ; sinon, ou sans politique (null : aucun paiement en
+     * ligne), elle est CONFIRMED d'emblée.
+     *
      * @throws InvalidBookingException si le créneau est passé
      * @throws ServiceNotBookableException si le service est désactivé ou la séance plus courte que sa durée minimale
      */
@@ -75,14 +84,22 @@ class Booking
         UserId $userId,
         TimeSlot $slot,
         Service $service,
+        ?DepositPolicy $depositPolicy = null,
     ): self {
         if ($slot->isPast()) {
             throw new InvalidBookingException('Cannot book a slot in the past.');
         }
         $service->assertBookableFor($slot);
 
-        // Pas encore d'acompte en ligne : la réservation est confirmée d'emblée (PENDING viendra avec Stripe)
-        return new self(Uuid::v4(), $userId, $slot, $service, BookingStatus::CONFIRMED);
+        $depositRequired = null !== $depositPolicy && null !== $depositPolicy->depositFor($service->priceFor($slot));
+
+        return new self(
+            Uuid::v4(),
+            $userId,
+            $slot,
+            $service,
+            $depositRequired ? BookingStatus::PENDING : BookingStatus::CONFIRMED,
+        );
     }
 
     public function getId(): Uuid { return $this->id; }
@@ -104,6 +121,41 @@ class Booking
     public function isCancelled(): bool
     {
         return BookingStatus::CANCELLED === $this->status;
+    }
+
+    /** En attente du paiement de l'acompte (créneau bloqué, pas encore confirmée). */
+    public function isAwaitingPayment(): bool
+    {
+        return BookingStatus::PENDING === $this->status;
+    }
+
+    /**
+     * Acompte payé : la réservation en attente devient ferme.
+     *
+     * @throws BookingNotAwaitingPaymentException si elle n'est pas en attente de paiement (confirmée ou annulée)
+     */
+    public function confirmPayment(\DateTimeImmutable $at): void
+    {
+        if (!$this->isAwaitingPayment()) {
+            throw new BookingNotAwaitingPaymentException();
+        }
+
+        $this->status = BookingStatus::CONFIRMED;
+        $this->updatedAt = $at;
+    }
+
+    /**
+     * Délai de paiement dépassé (ou paiement impossible) : la réservation en attente est annulée et libère son créneau.
+     *
+     * @throws BookingNotAwaitingPaymentException si elle n'est pas en attente de paiement
+     */
+    public function expireUnpaid(\DateTimeImmutable $at): void
+    {
+        if (!$this->isAwaitingPayment()) {
+            throw new BookingNotAwaitingPaymentException();
+        }
+
+        $this->cancel($at);
     }
 
     /**

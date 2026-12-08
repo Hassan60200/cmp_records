@@ -2,10 +2,12 @@
 
 namespace App\Booking\Infrastructure\Persistence\Doctrine;
 
+use App\Booking\Application\ReadModel\BookingPaymentView;
 use App\Booking\Application\ReadModel\BookingReadModelInterface;
 use App\Booking\Application\ReadModel\BookingView;
 use App\Booking\Application\ReadModel\CustomerView;
 use App\Booking\Domain\Enum\BookingStatus;
+use App\Booking\Domain\Enum\PaymentStatus;
 use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Shared\Domain\ValueObject\UserId;
 use Doctrine\DBAL\Connection;
@@ -112,8 +114,12 @@ final class DbalBookingReadModel implements BookingReadModelInterface
         return $this->connection->createQueryBuilder()
             ->select('b.id', 'b.uuid', 'b.user_id', 'b.start_at', 'b.end_at', 'b.total_time', 'b.created_at', 'b.updated_at', 'b.status', 'b.cancelled_at', 'b.price_cents', 'b.hourly_price_cents')
             ->addSelect('s.slug AS service_slug', 's.name AS service_name')
+            ->addSelect('p.status AS payment_status', 'p.amount_cents AS payment_amount_cents', 'p.expires_at AS payment_expires_at')
+            ->addSelect('p.paid_at AS payment_paid_at', 'p.refunded_at AS payment_refunded_at', 'p.checkout_url AS payment_checkout_url')
             ->from('booking', 'b')
-            ->innerJoin('b', 'service', 's', 's.id = b.service_id');
+            ->innerJoin('b', 'service', 's', 's.id = b.service_id')
+            // Un paiement au plus par réservation (payment.booking_id unique)
+            ->leftJoin('b', 'payment', 'p', 'p.booking_id = b.uuid');
     }
 
     /**
@@ -147,6 +153,26 @@ final class DbalBookingReadModel implements BookingReadModelInterface
             customer: $customer,
             priceCents: null === $row['price_cents'] ? null : (int) $row['price_cents'],
             hourlyPriceCents: null === $row['hourly_price_cents'] ? null : (int) $row['hourly_price_cents'],
+            payment: $this->toPaymentView($row),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function toPaymentView(array $row): ?BookingPaymentView
+    {
+        if (null === $row['payment_status']) {
+            return null;
+        }
+
+        return new BookingPaymentView(
+            status: PaymentStatus::from($row['payment_status']),
+            amountCents: (int) $row['payment_amount_cents'],
+            expiresAt: new \DateTimeImmutable($row['payment_expires_at']),
+            paidAt: null === $row['payment_paid_at'] ? null : new \DateTimeImmutable($row['payment_paid_at']),
+            refundedAt: null === $row['payment_refunded_at'] ? null : new \DateTimeImmutable($row['payment_refunded_at']),
+            checkoutUrl: null === $row['payment_checkout_url'] ? null : (string) $row['payment_checkout_url'],
         );
     }
 }
