@@ -67,7 +67,13 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
                 icon: Clock,
                 title: "Horaires et fermetures",
             },
-            { status: "soon", label: "Services", icon: Music },
+            {
+                status: "available",
+                label: "Services",
+                href: "/admin/services",
+                icon: Music,
+                title: "Services et tarifs",
+            },
         ],
     },
     {
