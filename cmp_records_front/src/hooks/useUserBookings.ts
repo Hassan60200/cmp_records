@@ -6,6 +6,8 @@ import { formatDuration, getBookingTiming, parseApiDate, sortBookings } from "@/
 import type { BookingStatus, BookingTiming } from "@/lib/bookings"
 import { getServiceLabel, getServiceSlug } from "@/lib/services"
 import type { ApiBookingService } from "@/lib/services"
+import { toBookingPayment } from "@/lib/payments"
+import type { ApiBookingPayment, BookingPayment } from "@/lib/payments"
 
 // Réponse brute de GET /api/bookings/user/{userId} (BookingController::listForUser)
 interface ApiUserBooking {
@@ -19,6 +21,7 @@ interface ApiUserBooking {
     cancelledAt: string | null // "YYYY-MM-DD HH:mm:ss"
     service: ApiBookingService
     priceCents: number | null // prix figé à la création ; null = service sans tarif
+    payment: ApiBookingPayment | null // acompte en ligne ; null si aucun acompte n'a été demandé
 }
 
 // Réponse 200 de POST /api/bookings/{id}/cancel (BookingController::cancel)
@@ -27,7 +30,11 @@ interface ApiCancelBookingResponse {
     id: number
     status: BookingStatus
     cancelledAt: string // "YYYY-MM-DD HH:mm:ss"
+    // Sort de l'acompte : aucun, remboursé (payé, annulation à 48 h ou plus), ou paiement en attente abandonné
+    deposit: CancelledDepositOutcome
 }
+
+export type CancelledDepositOutcome = "none" | "refunded" | "voided"
 
 export interface UserBooking {
     id: number
@@ -44,9 +51,10 @@ export interface UserBooking {
     status: BookingStatus
     cancelledAt: Date | null
     timing: BookingTiming
+    payment: BookingPayment | null // dates en heure murale de Paris
 }
 
-export type CancelResult = { ok: true } | { ok: false; message: string }
+export type CancelResult = { ok: true; deposit: CancelledDepositOutcome } | { ok: false; message: string }
 
 const toUserBooking = (raw: ApiUserBooking, now: Date): UserBooking => {
     const endAt = parseApiDate(raw.endAt)
@@ -64,6 +72,7 @@ const toUserBooking = (raw: ApiUserBooking, now: Date): UserBooking => {
         status: raw.status,
         cancelledAt: raw.cancelledAt ? parseApiDate(raw.cancelledAt) : null,
         timing: getBookingTiming(endAt, now),
+        payment: toBookingPayment(raw.payment),
     }
 }
 
@@ -73,10 +82,13 @@ export function useUserBookings(userId: number | null | undefined) {
     const [isLoading, setIsLoading] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
-    const refresh = useCallback(async () => {
+    // `silent` : relecture sans état de chargement (la liste reste affichée), après une annulation
+    const load = useCallback(async (silent: boolean) => {
         if (!userId) return
-        setIsLoading(true)
-        setError(null)
+        if (!silent) {
+            setIsLoading(true)
+            setError(null)
+        }
         try {
             const res = await apiFetch(`/api/bookings/user/${userId}`)
             if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -85,11 +97,13 @@ export function useUserBookings(userId: number | null | undefined) {
             setBookings(sortBookings(data.map((b) => toUserBooking(b, now))))
         } catch (err) {
             console.error("Erreur de chargement des réservations :", err)
-            setError("Impossible de charger vos réservations.")
+            if (!silent) setError("Impossible de charger vos réservations.")
         } finally {
-            setIsLoading(false)
+            if (!silent) setIsLoading(false)
         }
     }, [userId])
+
+    const refresh = useCallback(() => load(false), [load])
 
     useEffect(() => {
         void refresh()
@@ -109,7 +123,9 @@ export function useUserBookings(userId: number | null | undefined) {
                         b.id === id ? { ...b, status: data.status, cancelledAt: parseApiDate(data.cancelledAt) } : b,
                     ),
                 )
-                return { ok: true }
+                // Sort de l'acompte (remboursé, abandonné) : relu depuis le back sans masquer la liste
+                if (data.deposit !== "none") void load(true)
+                return { ok: true, deposit: data.deposit }
             }
             if (res.status === 409) {
                 return { ok: false, message: await readApiError(res, "Cette réservation ne peut plus être annulée.") }
@@ -120,12 +136,22 @@ export function useUserBookings(userId: number | null | undefined) {
             if (res.status === 404) {
                 return { ok: false, message: "Cette réservation n'existe plus." }
             }
+            if (res.status === 503) {
+                // Remboursement de l'acompte impossible pour l'instant : rien n'a été annulé
+                return {
+                    ok: false,
+                    message: await readApiError(
+                        res,
+                        "Le remboursement de l'acompte est momentanément impossible. Votre réservation n'a pas été annulée, réessayez dans quelques minutes.",
+                    ),
+                }
+            }
             throw new Error(`HTTP ${res.status}`)
         } catch (err) {
             console.error("Erreur lors de l'annulation :", err)
             return { ok: false, message: "Impossible d'annuler la réservation. Réessayez plus tard." }
         }
-    }, [])
+    }, [load])
 
     const upcomingCount = bookings.filter((b) => b.timing === "upcoming" && b.status !== "cancelled").length
 

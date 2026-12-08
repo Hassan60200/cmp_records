@@ -1,6 +1,6 @@
 "use client"
 
-import { AlertCircle, CalendarClock, CircleHelp, Clock, Euro, Loader2, Mail, TrendingUp, UserPlus, XCircle } from "lucide-react"
+import { AlertCircle, CalendarClock, CircleHelp, Clock, CreditCard, Euro, Loader2, Mail, TrendingUp, UserPlus, XCircle } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -32,6 +32,15 @@ const plural = (count: number, singular: string, pluralForm: string): string =>
     `${count} ${count > 1 ? pluralForm : singular}`
 
 const unpricedLabel = (count: number): string => plural(count, "réservation sans tarif", "réservations sans tarif")
+
+// Détail de la carte « Acomptes encaissés » (montant net = payés − remboursés)
+const depositsHint = (totals: AdminStats["totals"]): string => {
+    const parts = [`${formatCents(totals.depositsCollectedCents)} payés en ligne`]
+    if (totals.depositsRefundedCents > 0) parts.push(`${formatCents(totals.depositsRefundedCents)} remboursés`)
+    if (totals.unpaidExpiredBookings > 0)
+        parts.push(plural(totals.unpaidExpiredBookings, "réservation non payée à temps", "réservations non payées à temps"))
+    return `${parts.join(" · ")}. Net, par mois de séance.`
+}
 
 function KpiCard({
     title,
@@ -101,6 +110,13 @@ function Dashboard({ stats }: { stats: AdminStats }) {
                     value={formatCents(totals.revenueCents)}
                     hint="Réservations confirmées, prix TTC figés à la réservation"
                     icon={Euro}
+                    highlight
+                />
+                <KpiCard
+                    title="Acomptes encaissés"
+                    value={formatCents(totals.depositsNetCents)}
+                    hint={depositsHint(totals)}
+                    icon={CreditCard}
                     highlight
                 />
                 <KpiCard

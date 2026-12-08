@@ -2,11 +2,23 @@
 // (GET /api/bookings/user/{id} et GET /admin/bookings : dates "Y-m-d H:i:s" sans fuseau ; service et prix figé :
 // voir ApiBookingService et getServiceLabel dans src/lib/services.ts, formatPrice dans src/lib/money.ts).
 
+import type { ApiBookingPayment } from "@/lib/payments"
+
 // Position dans le temps (calculée côté front à partir de endAt)
 export type BookingTiming = "upcoming" | "past"
 
-// Statut du cycle de vie renvoyé par le back (enum BookingStatus) ; "pending" n'est pas produit aujourd'hui
+// Statut du cycle de vie renvoyé par le back (enum BookingStatus) ; "pending" = en attente du paiement de l'acompte
 export type BookingStatus = "pending" | "confirmed" | "cancelled"
+
+/**
+ * Champs lus dans GET /api/bookings/{id} (ressource API Platform BookingResource, JSON). Contrairement aux listes,
+ * les dates y sont en ISO 8601 avec décalage et les champs nuls sont présents explicitement (`null`).
+ */
+export interface ApiBookingResource {
+    id: number
+    status: BookingStatus
+    payment: ApiBookingPayment | null
+}
 
 // Le back renvoie des dates sans fuseau : on les lit en heure locale
 export const parseApiDate = (value: string): Date => new Date(value.replace(" ", "T"))
@@ -34,7 +46,7 @@ export const isBookingStatus = (value: string): value is BookingStatus =>
 
 export const BOOKING_STATUS_BADGES: Record<BookingStatus, { label: string; className: string }> = {
     confirmed: { label: "Confirmée", className: "bg-yellow-400/20 text-yellow-300 border-yellow-400/40" },
-    pending: { label: "En attente", className: "bg-orange-900/50 text-orange-300 border-orange-700" },
+    pending: { label: "En attente d'acompte", className: "bg-orange-900/50 text-orange-300 border-orange-700" },
     cancelled: { label: "Annulée", className: "bg-red-900/50 text-red-300 border-red-700" },
 }
 
@@ -62,3 +74,14 @@ export function sortBookings<T extends { startAt: Date; timing: BookingTiming }>
 export const dateFormatter = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric" })
 export const timeFormatter = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" })
 export const shortDateFormatter = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" })
+
+/** Heure d'une date murale du back ("YYYY-MM-DD HH:mm:ss", heure de Paris) affichée telle quelle : "14:35". */
+export const formatWallClockTime = (value: string): string => value.slice(11, 16)
+
+/** Numéro de réservation lu dans l'URL (`?booking=42`, renvoyé par Stripe Checkout) ; null s'il est absent ou invalide. */
+export function parseBookingIdParam(value: string | string[] | undefined | null): number | null {
+    const raw = Array.isArray(value) ? value[0] : value
+    if (!raw || !/^\d{1,9}$/.test(raw)) return null
+    const id = Number(raw)
+    return id > 0 ? id : null
+}
