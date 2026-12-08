@@ -27,7 +27,8 @@ interface DashboardStatsReadModelInterface
     public function newCustomersByMonth(StatsPeriod $period): array;
 
     /**
-     * Réservations confirmées par service. Services sans réservation : absents ou 0.
+     * Réservations confirmées par service : tous les services **actifs** (à 0 s'ils n'ont aucune réservation
+     * confirmée sur la période) et les services **inactifs** qui en ont, dans l'ordre d'affichage du catalogue.
      *
      * @return list<ServiceFigures>
      */

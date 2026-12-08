@@ -1,7 +1,7 @@
 # CMP Records
 
 Application de réservation de créneaux pour un studio d'enregistrement (CMP Records).
-Trois services, définis dans `ServiceType` / `ServiceCatalog` : Enregistrement (`recording`), Mixage & Mastering (`mixing`), Production (`production`).
+Services gérés en base (table `service`, administrables) : au départ Enregistrement (`recording`), Mixage & Mastering (`mixing`), Production (`production`), sans tarif (« à définir »).
 
 Monorepo :
 
@@ -36,12 +36,12 @@ make help         # toutes les commandes
 ## Fonctionnel
 
 - Visiteur : accueil, réservation (calendrier public), contact, pages légales (`/mentions-legales`, `/confidentialite`, `/cgv`), inscription (e-mail de bienvenue), connexion, mot de passe oublié / réinitialisation par e-mail.
-- Client connecté : réservation d'une séance (grille de 30 min, dans les horaires d'ouverture, hors fermetures), e-mail de confirmation, rappel la veille, espace client `/account` (réservations à venir et passées, annulation au plus tard 48 h avant, « Ajouter à mon agenda » en `.ics`, profil, sécurité : changement de mot de passe, export de ses données, suppression du compte).
-- Admin (`ROLE_ADMIN`) : back-office `/admin` avec tableau de bord (statistiques), réservations (annulation), disponibilités (horaires et fermetures), utilisateurs (liste), messages de contact (lu / non lu) ; paiements en état vide (aucun paiement en ligne pour l'instant).
+- Client connecté : réservation d'une séance (grille de 30 min, dans les horaires d'ouverture, hors fermetures, durée minimale du service ; prix horaire et estimation affichés, prix figé à la création), e-mail de confirmation, rappel la veille, espace client `/account` (réservations à venir et passées, annulation au plus tard 48 h avant, « Ajouter à mon agenda » en `.ics`, profil, sécurité : changement de mot de passe, export de ses données, suppression du compte).
+- Admin (`ROLE_ADMIN`) : back-office `/admin` avec tableau de bord (statistiques, chiffre d'affaires), réservations (annulation), disponibilités (horaires et fermetures), services et tarifs (`/admin/services`), utilisateurs (liste), messages de contact (lu / non lu) ; paiements en état vide (aucun paiement en ligne pour l'instant).
 
 ## État du projet (à connaître avant toute tâche)
 
-Détails, routes et règles complètes : `cmp_records_back/CLAUDE.md` et `cmp_records_front/CLAUDE.md`. Toutes les migrations de `cmp_records_back/migrations/` sont additives : `make migrate` (ou `make start`) met une base de dev à jour.
+Détails, routes et règles complètes : `cmp_records_back/CLAUDE.md` et `cmp_records_front/CLAUDE.md`. Toutes les migrations de `cmp_records_back/migrations/` sont non destructives (la dernière, `Version20261208120000`, crée la table `service` et rattache les réservations existantes en conservant l'ancienne colonne `booking.service`) : `make migrate` (ou `make start`) met une base de dev à jour.
 
 ### Back : architecture
 
@@ -62,13 +62,16 @@ Détails, routes et règles complètes : `cmp_records_back/CLAUDE.md` et `cmp_re
 
 ### Réservations (contexte Booking)
 
-- Création (`POST /api/bookings`, client pris dans le JWT) par `CreateBookingHandler` : `BookableSlotPolicy` d'abord (400, message en français : hors grille de 30 min, séance à cheval sur minuit, jour fermé, hors horaires, sur une fermeture), puis contrôle du chevauchement (`isSlotTaken`, 409) et insertion sous un verrou nommé MySQL (`GET_LOCK`, 503 si non obtenu en 5 s). E-mail de confirmation.
+- Création (`POST /api/bookings`, client pris dans le JWT, `service` = slug ou ancien id numérique 1 / 2 / 3) par `CreateBookingHandler`, contrôles dans cet ordre, tous avant le verrou (400, message en français) : service inconnu, créneau passé, service désactivé, durée inférieure à la durée minimale du service, puis `BookableSlotPolicy` (hors grille de 30 min, séance à cheval sur minuit, jour fermé, hors horaires, sur une fermeture) ; ensuite contrôle du chevauchement (`isSlotTaken`, 409) et insertion sous un verrou nommé MySQL (`GET_LOCK`, 503 si non obtenu en 5 s). E-mail de confirmation (avec le prix s'il est connu).
+- Services (agrégat `Service`, table `service`, id UUID) : slug stable (jamais modifié), nom, description, prix horaire TTC en centimes (**null = sans tarif / « à définir »**, distinct de 0 = gratuit), durée minimale (multiple de 30 min, défaut 30), actif / inactif, ordre d'affichage. Les 3 services historiques sont sans tarif. Un service inactif n'est plus proposé ni réservable mais reste affiché dans les réservations existantes et les statistiques.
+- Prix figé : à la création, la réservation enregistre le prix horaire appliqué et le prix de la séance (`booking.hourly_price_cents`, `booking.price_cents`) = prix horaire × durée / 60, arrondi au centime demi vers le haut, en entiers. Service sans tarif : réservable normalement, prix figé null (exclu du chiffre d'affaires ; le futur paiement en ligne devra être impossible tant que le prix est null). Un changement de tarif ne modifie jamais les réservations existantes. Réservations antérieures aux tarifs : prix figé null.
+- Admin services (`ROLE_ADMIN`) : `GET /admin/services` (tous, avec nombre de réservations), `POST /admin/services` (slug fourni ou déduit du nom, unique, 409 sinon), `PATCH /admin/services/{id}` (nom, description, prix nullable, durée minimale, actif, ordre), `DELETE /admin/services/{id}` (supprime un service jamais réservé, sinon le **désactive**).
 - Statut : `confirmed` (toute création), `cancelled` (état final), `pending` réservé au futur acompte Stripe (jamais produit). Annulation logique : la réservation reste avec `cancelled_at` et libère son créneau. Pas de suppression physique.
 - Annulation par le client : `POST /api/bookings/{id}/cancel`, sa réservation seulement, au plus tard 48 h avant le début (sinon 409), e-mail de confirmation. Par l'admin : `DELETE /api/bookings/{id}` (204, 409 si déjà annulée), e-mail au client si la séance n'a pas commencé.
 - Horaires d'ouverture par jour de la semaine (défaut 09:00-22:00 tous les jours, table `opening_hours`) et fermetures exceptionnelles (période ou journées entières, motif, table `studio_closure`) : `GET /api/booking/availability` (public, 3 mois max), admin `GET/PUT /admin/opening-hours`, `GET/POST/DELETE /admin/closures` (la création renvoie les réservations confirmées touchées, sans les annuler).
-- `GET /api/booking/slots` : créneaux déjà pris (non annulés), sans donnée client. `GET /api/booking/services` : les trois services.
+- `GET /api/booking/slots` : créneaux déjà pris (non annulés), sans donnée client. `GET /api/booking/services` : services actifs dans l'ordre d'affichage, avec `hourlyPriceCents` (null = sans tarif) et `minDurationMinutes` ; `id` = slug (à renvoyer dans `service` à la création).
 - Rappel la veille : chaque jour à 18:00 heure de Paris (`BOOKING_REMINDER_CRON`), les séances du lendemain (00:00 à minuit, heure de Paris) reçoivent un rappel, une seule fois (`booking.reminder_sent_at`) ; Symfony Scheduler consommé par le conteneur `worker`, commande `app:booking:send-reminders [--dry-run]`. Un envoi en échec est journalisé et retenté au passage suivant. Pas de verrou entre deux exécutions simultanées.
-- Front : `booking` construit le calendrier (FullCalendar) et les heures proposées depuis `/api/booking/availability` et `/api/booking/slots` (aucun horaire codé en dur) ; `admin/bookings` (filtre par statut, annulation) ; `admin/availability` (horaires, fermetures, annulation des réservations touchées).
+- Front : `booking` construit le calendrier (FullCalendar) et les heures proposées depuis `/api/booking/availability` et `/api/booking/slots` (aucun horaire codé en dur) et lit les services dans `/api/booking/services` (aucun libellé ni prix codé en dur) : prix horaire (« Tarif à définir » si null, « Gratuit » si 0), durée minimale (heures de fin et sélection du calendrier limitées en conséquence), **estimation** du prix de la séance (même calcul entier que le back, `src/lib/money.ts`), prix figé renvoyé affiché après création. Listes de réservations (espace client, `admin/bookings`, conflits de fermeture, `.ics`) : nom réel du service (`service.label`), icône déduite du slug, prix figé. `admin/bookings` (filtre par statut, annulation) ; `admin/availability` (horaires, fermetures, annulation des réservations touchées) ; `admin/services` (liste, création, modification, activation, suppression ou désactivation ; prix saisi en euros, envoyé en centimes). Reste : grille tarifaire des CGV (`[À COMPLÉTER]`) ; textes marketing de l'accueil, du pied de page et de la page contact qui citent encore les 3 services historiques en dur.
 
 ### Comptes (contexte User)
 
@@ -83,13 +86,14 @@ Détails, routes et règles complètes : `cmp_records_back/CLAUDE.md` et `cmp_re
 
 ### Statistiques (contexte Reporting)
 
-- `GET /admin/stats?from=&to=` (`ROLE_ADMIN`, défaut 6 mois calendaires mois courant inclus, plage max 1 an) : totaux, détail par mois, répartition par service, 5 prochaines réservations, créneaux les plus demandés, messages non lus. Read model SQL, aucun agrégat chargé ; réservations rattachées à la date de séance (annulées comprises), `revenue: null` en attendant des prix ; `users.created_at` NULL pour les comptes antérieurs (jamais comptés comme nouveaux clients).
-- Front : tableau de bord sur `/admin` (`/admin/charts` y redirige), compteurs de la barre latérale (non lus, réservations du jour).
+- `GET /admin/stats?from=&to=` (`ROLE_ADMIN`, défaut 6 mois calendaires mois courant inclus, plage max 1 an) : totaux, détail par mois, répartition par service, 5 prochaines réservations, créneaux les plus demandés, messages non lus. Read model SQL, aucun agrégat chargé ; réservations rattachées à la date de séance (annulées comprises) ; `users.created_at` NULL pour les comptes antérieurs (jamais comptés comme nouveaux clients).
+- Chiffre d'affaires (totaux, par mois, par service) : somme des **prix figés** des réservations **confirmées** de la période, `revenueCents` (entier exact) et `revenue` (euros, 2 décimales, affichage) ; `unpricedBookings` = confirmées sans prix figé (« réservations sans tarif »), exclues du chiffre d'affaires. Une séance gratuite (prix 0) compte dans le chiffre d'affaires (0 €). Répartition par service : services actifs (à 0 si besoin) et services inactifs ayant des réservations confirmées sur la période.
+- Front : tableau de bord sur `/admin` (`/admin/charts` y redirige) : chiffre d'affaires (formaté depuis `revenueCents`), « Réservations sans tarif », chiffre d'affaires par mois (graphique) et par service (noms réels, services inactifs signalés) ; compteurs de la barre latérale (non lus, réservations du jour).
 
 ### Front : cadre et pages
 
 - Next.js 16.5 (React 19.3, Turbopack), `npm run lint` = CLI ESLint. Tous les appels réseau passent par `apiFetch` (`src/lib/api.ts`).
-- Cadre public (`src/components/layout/`) : navbar sticky (bouton « Réserver », lien actif, menu « Mon compte », tiroir mobile), pied de page avec liens légaux, page 404. Back-office `/admin` : barre latérale groupée (Planning et Services « bientôt »), en-tête avec fil d'Ariane ; navbar et pied de page publics masqués sous `/admin`.
+- Cadre public (`src/components/layout/`) : navbar sticky (bouton « Réserver », lien actif, menu « Mon compte », tiroir mobile), pied de page avec liens légaux, page 404. Back-office `/admin` : barre latérale groupée (Planning « bientôt »), en-tête avec fil d'Ariane ; navbar et pied de page publics masqués sous `/admin`.
 - Metadata : modèle de titre `%s | CMP Records` ; `account/*`, `reset-password` et pages légales en `noindex`.
 - Pages légales rédigées mais incomplètes : informations manquantes en `[À COMPLÉTER : …]`, points juridiques en `[À VALIDER : …]` (`grep -rn "À COMPLÉTER\|À VALIDER" cmp_records_front/src`), `noindex` tant qu'il en reste ; CGV applicables seulement au futur paiement en ligne. Case « J'ai lu la politique de confidentialité » obligatoire à l'inscription mais **non enregistrée** par le back. Toute nouvelle donnée personnelle, prestataire ou cookie doit être reporté dans `/confidentialite`.
 

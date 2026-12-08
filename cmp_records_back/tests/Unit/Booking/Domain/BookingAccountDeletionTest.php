@@ -4,12 +4,12 @@ namespace App\Tests\Unit\Booking\Domain;
 
 use App\Booking\Domain\Entity\Booking;
 use App\Booking\Domain\Enum\BookingStatus;
-use App\Booking\Domain\Enum\ServiceType;
 use App\Booking\Domain\Exception\BookingAlreadyCancelledException;
 use App\Booking\Domain\Exception\BookingAlreadyStartedException;
 use App\Booking\Domain\Exception\CancellationDeadlinePassedException;
 use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Shared\Domain\ValueObject\UserId;
+use App\Tests\Unit\Booking\ServiceFixture;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -76,6 +76,6 @@ final class BookingAccountDeletionTest extends TestCase
     {
         $startAt = new \DateTimeImmutable($start, null === $timezone ? null : new \DateTimeZone($timezone));
 
-        return Booking::create(UserId::fromInt(1), TimeSlot::create($startAt, $startAt->modify('+1 hour')), ServiceType::RECORDING);
+        return Booking::create(UserId::fromInt(1), TimeSlot::create($startAt, $startAt->modify('+1 hour')), ServiceFixture::service());
     }
 }

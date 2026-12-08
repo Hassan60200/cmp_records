@@ -8,8 +8,8 @@ use App\Booking\Application\Exception\BookingSlotLockUnavailableException;
 use App\Booking\Application\Port\BookingNotifierInterface;
 use App\Booking\Application\Port\BookingSlotLockInterface;
 use App\Booking\Domain\Entity\Booking;
-use App\Booking\Domain\Enum\ServiceType;
 use App\Booking\Domain\Entity\StudioClosure;
+use App\Booking\Domain\Exception\ServiceNotBookableException;
 use App\Booking\Domain\Exception\SlotAlreadyTakenException;
 use App\Booking\Domain\Exception\SlotNotBookableException;
 use App\Booking\Domain\Policy\BookableSlotPolicy;
@@ -19,6 +19,8 @@ use App\Booking\Domain\Repository\StudioClosureRepositoryInterface;
 use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Booking\Domain\ValueObject\WeeklyOpeningHours;
 use App\Shared\Domain\ValueObject\UserId;
+use App\Tests\Unit\Booking\InMemoryServiceRepository;
+use App\Tests\Unit\Booking\ServiceFixture;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
 
@@ -29,6 +31,7 @@ final class CreateBookingHandlerTest extends TestCase
 {
     /** @var list<string> */
     private array $journal = [];
+    private ?InMemoryServiceRepository $services = null;
     private bool $lockAvailable = true;
     private bool $slotTaken = false;
 
@@ -61,11 +64,47 @@ final class CreateBookingHandlerTest extends TestCase
                 UserId::fromInt(1),
                 new \DateTimeImmutable('+1 day 07:00'),
                 new \DateTimeImmutable('+1 day 08:00'),
-                ServiceType::RECORDING,
+                'recording',
             ));
         } finally {
             $this->assertSame([], $this->journal);
         }
+    }
+
+    public function testUnknownServiceIsRefusedBeforeTakingTheLock(): void
+    {
+        $this->expectException(ServiceNotBookableException::class);
+        $this->expectExceptionMessage('Service inconnu : "karaoke".');
+
+        try {
+            $this->handler()(self::command('karaoke'));
+        } finally {
+            $this->assertSame([], $this->journal);
+        }
+    }
+
+    public function testInactiveServiceIsRefusedBeforeTakingTheLock(): void
+    {
+        $service = ServiceFixture::service();
+        $service->deactivate();
+        $this->services = new InMemoryServiceRepository([$service]);
+
+        $this->expectException(ServiceNotBookableException::class);
+
+        try {
+            $this->handler()(self::command());
+        } finally {
+            $this->assertSame([], $this->journal);
+        }
+    }
+
+    public function testCreatedBookingCarriesItsFrozenPrice(): void
+    {
+        $this->services = new InMemoryServiceRepository([ServiceFixture::service(hourlyPriceCents: 4550)]);
+
+        $created = $this->handler()(self::command());
+
+        $this->assertSame(4550, $created->priceCents);
     }
 
     public function testUnavailableLockPreventsTheBooking(): void
@@ -136,7 +175,9 @@ final class CreateBookingHandlerTest extends TestCase
             public function findAll(): array { return []; }
         };
 
-        return new CreateBookingHandler($repository, $notifier, $lock, $openingHours, $closures, new BookableSlotPolicy());
+        $this->services ??= new InMemoryServiceRepository([ServiceFixture::service()]);
+
+        return new CreateBookingHandler($repository, $notifier, $lock, $openingHours, $closures, new BookableSlotPolicy(), $this->services);
     }
 
     public function log(string $entry): void
@@ -154,13 +195,13 @@ final class CreateBookingHandlerTest extends TestCase
         return $this->lockAvailable;
     }
 
-    private static function command(): CreateBookingCommand
+    private static function command(string $service = 'recording'): CreateBookingCommand
     {
         return new CreateBookingCommand(
             UserId::fromInt(1),
             new \DateTimeImmutable('+1 day 10:00'),
             new \DateTimeImmutable('+1 day 11:00'),
-            ServiceType::RECORDING,
+            $service,
         );
     }
 }

@@ -3,7 +3,6 @@
 namespace App\Tests\Unit\Booking\Infrastructure;
 
 use App\Booking\Domain\Entity\Booking;
-use App\Booking\Domain\Enum\ServiceType;
 use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Booking\Infrastructure\Notification\MailerBookingNotifier;
 use App\Shared\Domain\ValueObject\UserId;
@@ -13,6 +12,8 @@ use App\User\Domain\ValueObject\Email;
 use App\User\Domain\ValueObject\PersonName;
 use App\User\Domain\ValueObject\PhoneNumber;
 use App\User\Domain\ValueObject\ResetTokenHash;
+use App\Tests\Unit\Booking\InMemoryServiceRepository;
+use App\Tests\Unit\Booking\ServiceFixture;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Mailer\Envelope;
@@ -116,6 +117,7 @@ final class MailerBookingNotifierTest extends TestCase
                 'emails/booking_cancellation_confirmation.html.twig' => $template,
             ])),
             $users,
+            new InMemoryServiceRepository([self::service()]),
             new NullLogger(),
             'no-reply@test.com',
         );
@@ -141,12 +143,19 @@ final class MailerBookingNotifierTest extends TestCase
         );
     }
 
+    private static ?\App\Booking\Domain\Entity\Service $service = null;
+
+    private static function service(): \App\Booking\Domain\Entity\Service
+    {
+        return self::$service ??= ServiceFixture::service();
+    }
+
     private static function booking(): Booking
     {
         return Booking::create(
             UserId::fromInt(1),
             TimeSlot::create(new \DateTimeImmutable('+1 day 10:00'), new \DateTimeImmutable('+1 day 11:00')),
-            ServiceType::RECORDING,
+            self::service(),
         );
     }
 }

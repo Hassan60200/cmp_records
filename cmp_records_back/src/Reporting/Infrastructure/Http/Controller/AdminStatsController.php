@@ -75,8 +75,7 @@ final class AdminStatsController extends AbstractController
                 'bookedHours' => self::hours($stats->confirmedMinutes),
                 'newCustomers' => $stats->newCustomers,
                 'unreadMessages' => $stats->unreadMessages,
-                // Pas encore de prix dans le modèle : place réservée pour le chiffre d'affaires
-                'revenue' => null,
+                ...self::revenue($stats->revenueCents, $stats->unpriced),
             ],
             'monthly' => array_map(static fn (array $m): array => [
                 'month' => $m['month'],
@@ -84,18 +83,22 @@ final class AdminStatsController extends AbstractController
                 'cancelledBookings' => $m['cancelled'],
                 'newCustomers' => $m['newCustomers'],
                 'bookedHours' => self::hours($m['confirmedMinutes']),
-                'revenue' => null,
+                ...self::revenue($m['revenueCents'], $m['unpriced']),
             ], $stats->monthly),
             'services' => array_map(static fn (ServiceFigures $s): array => [
                 'service' => $s->service,
+                'name' => $s->name,
+                'active' => $s->active,
                 'confirmedBookings' => $s->confirmed,
                 'bookedHours' => self::hours($s->confirmedMinutes),
+                ...self::revenue($s->revenueCents, $s->unpriced),
             ], $stats->services),
             'upcomingBookings' => array_map(static fn (UpcomingBooking $b): array => [
                 'id' => $b->number,
                 'startAt' => $b->startAt->format('Y-m-d H:i:s'),
                 'endAt' => $b->endAt->format('Y-m-d H:i:s'),
                 'service' => $b->service,
+                'serviceName' => $b->serviceName,
                 'customerName' => trim($b->customerFirstName.' '.$b->customerLastName),
             ], $stats->upcoming),
             'popularSlots' => array_map(static fn (PopularSlot $s): array => [
@@ -104,6 +107,22 @@ final class AdminStatsController extends AbstractController
                 'endHour' => $s->startHour + 1,
                 'confirmedBookings' => $s->confirmed,
             ], $stats->popularSlots),
+        ];
+    }
+
+    /**
+     * Chiffre d'affaires des réservations confirmées (prix figés) : "revenueCents" (entier exact, centimes TTC,
+     * référence pour tout calcul) et "revenue" (euros, 2 décimales, pour l'affichage, clé historique du front) ;
+     * "unpricedBookings" : confirmées sans prix figé (service sans tarif), exclues du chiffre d'affaires.
+     *
+     * @return array{revenue: float, revenueCents: int, unpricedBookings: int}
+     */
+    private static function revenue(int $cents, int $unpriced): array
+    {
+        return [
+            'revenue' => round($cents / 100, 2),
+            'revenueCents' => $cents,
+            'unpricedBookings' => $unpriced,
         ];
     }
 

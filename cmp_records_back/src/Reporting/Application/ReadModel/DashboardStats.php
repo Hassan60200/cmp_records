@@ -10,9 +10,9 @@ use App\Reporting\Domain\ValueObject\StatsPeriod;
 final class DashboardStats
 {
     /**
-     * @param list<array{month: string, confirmed: int, cancelled: int, newCustomers: int, confirmedMinutes: int}> $monthly
+     * @param list<array{month: string, confirmed: int, cancelled: int, newCustomers: int, confirmedMinutes: int, revenueCents: int, unpriced: int}> $monthly
      *        tous les mois de la période, à 0 s'ils n'ont aucune donnée
-     * @param list<ServiceFigures> $services tous les services, à 0 s'ils n'ont aucune réservation confirmée
+     * @param list<ServiceFigures> $services services actifs (à 0 si besoin) et services inactifs ayant des réservations confirmées
      * @param list<UpcomingBooking> $upcoming
      * @param list<PopularSlot> $popularSlots
      */
@@ -31,5 +31,9 @@ final class DashboardStats
         public readonly array $services,
         public readonly array $upcoming,
         public readonly array $popularSlots,
+        /** Chiffre d'affaires : prix figés des réservations confirmées de la période, en centimes TTC. */
+        public readonly int $revenueCents = 0,
+        /** Réservations confirmées « sans tarif » (prix figé null), exclues du chiffre d'affaires. */
+        public readonly int $unpriced = 0,
     ) {}
 }

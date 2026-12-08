@@ -2,7 +2,6 @@
 
 namespace App\User\Infrastructure\Http\Controller;
 
-use App\Booking\Infrastructure\Http\ServiceCatalog;
 use App\Shared\Domain\ValueObject\UserId;
 use App\User\Application\Command\ChangePassword\ChangePasswordCommand;
 use App\User\Application\Command\ChangePassword\ChangePasswordHandler;
@@ -120,7 +119,8 @@ final class AccountController extends AbstractController
             'bookings' => array_map(static fn (ExportedBooking $b): array => [
                 'id' => $b->number,
                 'service' => $b->service,
-                'serviceLabel' => ServiceCatalog::SERVICES[$b->service]['name'] ?? $b->service,
+                'serviceLabel' => $b->serviceLabel,
+                'priceCents' => $b->priceCents,
                 'startAt' => $date($b->startAt),
                 'endAt' => $date($b->endAt),
                 'totalTime' => $b->totalTime,

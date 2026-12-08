@@ -1,23 +1,12 @@
 // Helpers partagés pour afficher les réservations renvoyées par le back
-// (GET /api/bookings/user/{id} et GET /admin/bookings : dates "Y-m-d H:i:s" sans fuseau, service = nom du cas de l'enum).
-
-export type ServiceKey = "RECORDING" | "MIXING" | "PRODUCTION"
+// (GET /api/bookings/user/{id} et GET /admin/bookings : dates "Y-m-d H:i:s" sans fuseau ; service et prix figé :
+// voir ApiBookingService et getServiceLabel dans src/lib/services.ts, formatPrice dans src/lib/money.ts).
 
 // Position dans le temps (calculée côté front à partir de endAt)
 export type BookingTiming = "upcoming" | "past"
 
 // Statut du cycle de vie renvoyé par le back (enum BookingStatus) ; "pending" n'est pas produit aujourd'hui
 export type BookingStatus = "pending" | "confirmed" | "cancelled"
-
-// Mêmes libellés que ServiceCatalog côté back
-const SERVICE_LABELS: Record<ServiceKey, string> = {
-    RECORDING: "Enregistrement",
-    MIXING: "Mixage & Mastering",
-    PRODUCTION: "Production",
-}
-
-export const getServiceLabel = (service: string): string =>
-    SERVICE_LABELS[service as ServiceKey] ?? service
 
 // Le back renvoie des dates sans fuseau : on les lit en heure locale
 export const parseApiDate = (value: string): Date => new Date(value.replace(" ", "T"))

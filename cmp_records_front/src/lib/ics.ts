@@ -13,6 +13,7 @@ export const ICS_TIMEZONE = "Europe/Paris"
 
 export interface BookingCalendarEvent {
     bookingId: number
+    /** Nom réel du service (service.label de l'API), repris dans SUMMARY : « Séance <service> – CMP Records » */
     serviceLabel: string
     /** Heure murale du studio, "YYYY-MM-DD HH:mm:ss" (ou "YYYY-MM-DDTHH:mm:ss") telle que renvoyée par le back */
     start: string

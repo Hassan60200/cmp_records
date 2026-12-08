@@ -12,5 +12,7 @@ final class BookingCreated
     public function __construct(
         public readonly Uuid $id,
         public readonly int $number,
+        /** Prix figé de la séance en centimes TTC ; null si le service est sans tarif. */
+        public readonly ?int $priceCents = null,
     ) {}
 }

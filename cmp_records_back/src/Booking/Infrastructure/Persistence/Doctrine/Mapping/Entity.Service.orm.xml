@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Services réservables, table `service` (Version20261208120000) : clé primaire UUID v4, slug unique et stable,
+    prix horaire TTC en centimes (NULL = sans tarif, distinct de 0), durée minimale en minutes.
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                          https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Booking\Domain\Entity\Service" table="service">
+        <unique-constraints>
+            <unique-constraint name="UNIQ_SERVICE_SLUG" columns="slug"/>
+        </unique-constraints>
+
+        <id name="id" type="uuid" column="id"/>
+
+        <field name="slug" type="string" column="slug" length="50"/>
+        <field name="name" type="string" column="name" length="100"/>
+        <field name="description" type="string" column="description" length="1000"/>
+        <field name="hourlyPriceCents" type="integer" column="hourly_price_cents" nullable="true"/>
+        <field name="minDurationMinutes" type="integer" column="min_duration_minutes"/>
+        <field name="active" type="boolean" column="is_active"/>
+        <field name="displayOrder" type="integer" column="display_order"/>
+        <field name="createdAt" type="datetime_immutable" column="created_at"/>
+        <field name="updatedAt" type="datetime_immutable" column="updated_at" nullable="true"/>
+    </entity>
+</doctrine-mapping>

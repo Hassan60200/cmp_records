@@ -3,7 +3,6 @@
 namespace App\Booking\Application\ReadModel;
 
 use App\Booking\Domain\Enum\BookingStatus;
-use App\Booking\Domain\Enum\ServiceType;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -18,11 +17,18 @@ final class BookingView
         public readonly \DateTimeImmutable $startAt,
         public readonly \DateTimeImmutable $endAt,
         public readonly string $totalTime,
-        public readonly ServiceType $service,
+        /** Slug du service ("recording"…). */
+        public readonly string $serviceSlug,
+        /** Nom actuel du service ("Enregistrement"…). */
+        public readonly string $serviceName,
         public readonly \DateTimeImmutable $createdAt,
         public readonly ?\DateTimeImmutable $updatedAt,
         public readonly BookingStatus $status,
         public readonly ?\DateTimeImmutable $cancelledAt,
         public readonly ?CustomerView $customer = null,
+        /** Prix figé de la séance (centimes TTC) ; null si le service était sans tarif à la réservation. */
+        public readonly ?int $priceCents = null,
+        /** Prix horaire figé (centimes TTC) ; null si le service était sans tarif à la réservation. */
+        public readonly ?int $hourlyPriceCents = null,
     ) {}
 }

@@ -1,14 +1,16 @@
 "use client"
 
-import { AlertCircle, CalendarClock, Clock, Euro, Loader2, Mail, TrendingUp, UserPlus, XCircle } from "lucide-react"
+import { AlertCircle, CalendarClock, CircleHelp, Clock, Euro, Loader2, Mail, TrendingUp, UserPlus, XCircle } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { MonthlyBookingsChart, ServiceHoursChart } from "@/components/admin/stats-charts"
+import { Badge } from "@/components/ui/badge"
+import { MonthlyBookingsChart, MonthlyRevenueChart, ServiceHoursChart } from "@/components/admin/stats-charts"
 import { STATS_PERIOD_MONTHS, useAdminStats } from "@/hooks/useAdminStats"
 import type { AdminStats } from "@/hooks/useAdminStats"
-import { dateFormatter, getServiceLabel, parseApiDate, shortDateFormatter, timeFormatter } from "@/lib/bookings"
+import { dateFormatter, parseApiDate, shortDateFormatter, timeFormatter } from "@/lib/bookings"
+import { formatCents } from "@/lib/money"
 import { cn } from "@/lib/utils"
 
 const numberFormatter = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 })
@@ -24,10 +26,12 @@ const formatMonth = (month: string): string => {
 // "2026-03-01" -> "01/03/2026"
 const formatDay = (day: string): string => shortDateFormatter.format(parseApiDate(`${day} 00:00:00`))
 
-// Les codes du back sont en minuscules ("recording"), le catalogue front en majuscules ("RECORDING")
-const serviceLabel = (service: string): string => getServiceLabel(service.toUpperCase())
-
 const formatHours = (hours: number): string => `${numberFormatter.format(hours)} h`
+
+const plural = (count: number, singular: string, pluralForm: string): string =>
+    `${count} ${count > 1 ? pluralForm : singular}`
+
+const unpricedLabel = (count: number): string => plural(count, "réservation sans tarif", "réservations sans tarif")
 
 function KpiCard({
     title,
@@ -65,11 +69,12 @@ function Dashboard({ stats }: { stats: AdminStats }) {
     const hasBookings = totals.confirmedBookings + totals.cancelledBookings > 0
     const serviceSlices = stats.services
         .filter((s) => s.bookedHours > 0)
-        .map((s) => ({ label: serviceLabel(s.service), hours: s.bookedHours }))
+        .map((s) => ({ label: s.active ? s.name : `${s.name} (inactif)`, hours: s.bookedHours }))
+    const hasRevenue = stats.monthly.some((m) => m.revenueCents > 0)
 
     return (
         <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <KpiCard
                     title="Réservations confirmées"
                     value={String(totals.confirmedBookings)}
@@ -93,9 +98,16 @@ function Dashboard({ stats }: { stats: AdminStats }) {
                 <KpiCard title="Messages non lus" value={String(totals.unreadMessages)} icon={Mail} />
                 <KpiCard
                     title="Chiffre d'affaires"
-                    value={totals.revenue === null ? "—" : `${numberFormatter.format(totals.revenue)} €`}
-                    hint={totals.revenue === null ? "Bientôt disponible" : undefined}
+                    value={formatCents(totals.revenueCents)}
+                    hint="Réservations confirmées, prix TTC figés à la réservation"
                     icon={Euro}
+                    highlight
+                />
+                <KpiCard
+                    title="Réservations sans tarif"
+                    value={String(totals.unpricedBookings)}
+                    hint="Confirmées sur un service sans tarif : non comptées dans le chiffre d'affaires"
+                    icon={CircleHelp}
                 />
             </div>
 
@@ -146,6 +158,77 @@ function Dashboard({ stats }: { stats: AdminStats }) {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <Card className="bg-gray-900/50 border-gray-700 lg:col-span-2">
                     <CardHeader>
+                        <CardTitle className="text-white">Chiffre d&apos;affaires par mois</CardTitle>
+                        <CardDescription className="text-gray-400">
+                            Réservations confirmées, par mois de séance (prix TTC figés)
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {hasRevenue ? (
+                            <MonthlyRevenueChart
+                                points={stats.monthly.map((m) => ({ label: formatMonth(m.month), revenueCents: m.revenueCents }))}
+                                ariaLabel={`Chiffre d'affaires par mois : ${stats.monthly
+                                    .map(
+                                        (m) =>
+                                            `${formatMonth(m.month)}, ${formatCents(m.revenueCents)}${
+                                                m.unpricedBookings > 0 ? `, ${unpricedLabel(m.unpricedBookings)}` : ""
+                                            }`,
+                                    )
+                                    .join(" ; ")}`}
+                            />
+                        ) : (
+                            <EmptyChart
+                                message={
+                                    totals.unpricedBookings > 0
+                                        ? `Aucun chiffre d'affaires sur la période (${unpricedLabel(totals.unpricedBookings)}).`
+                                        : "Aucun chiffre d'affaires sur la période."
+                                }
+                            />
+                        )}
+                    </CardContent>
+                </Card>
+
+                <Card className="bg-gray-900/50 border-gray-700">
+                    <CardHeader>
+                        <CardTitle className="text-white">Par service</CardTitle>
+                        <CardDescription className="text-gray-400">
+                            Réservations confirmées et chiffre d&apos;affaires sur la période
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {stats.services.length === 0 ? (
+                            <p className="text-sm text-gray-400 py-6 text-center">Aucun service.</p>
+                        ) : (
+                            <ul className="divide-y divide-gray-800">
+                                {stats.services.map((service) => (
+                                    <li key={service.service} className="py-3 text-sm">
+                                        <div className="flex items-center justify-between gap-3">
+                                            <span className="flex items-center gap-2 font-medium text-white">
+                                                {service.name}
+                                                {!service.active && (
+                                                    <Badge className="bg-gray-800 text-gray-400 border-gray-600">Inactif</Badge>
+                                                )}
+                                            </span>
+                                            <span className="whitespace-nowrap font-semibold text-yellow-400">
+                                                {formatCents(service.revenueCents)}
+                                            </span>
+                                        </div>
+                                        <p className="mt-1 text-xs text-gray-400">
+                                            {plural(service.confirmedBookings, "réservation confirmée", "réservations confirmées")} ·{" "}
+                                            {formatHours(service.bookedHours)}
+                                            {service.unpricedBookings > 0 && ` · ${unpricedLabel(service.unpricedBookings)}`}
+                                        </p>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </CardContent>
+                </Card>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <Card className="bg-gray-900/50 border-gray-700 lg:col-span-2">
+                    <CardHeader>
                         <CardTitle className="text-white">Prochaines réservations</CardTitle>
                         <CardDescription className="text-gray-400">
                             Les 5 prochaines séances confirmées, quelle que soit la période
@@ -174,7 +257,7 @@ function Dashboard({ stats }: { stats: AdminStats }) {
                                                 <TableRow key={booking.id} className="border-gray-700 hover:bg-gray-800/50">
                                                     <TableCell className="font-medium text-white">#{booking.id}</TableCell>
                                                     <TableCell className="text-white">{booking.customerName || "Client supprimé"}</TableCell>
-                                                    <TableCell className="text-gray-300">{serviceLabel(booking.service)}</TableCell>
+                                                    <TableCell className="text-gray-300">{booking.serviceName || booking.service}</TableCell>
                                                     <TableCell className="text-gray-300">{dateFormatter.format(startAt)}</TableCell>
                                                     <TableCell className="text-gray-300">
                                                         {timeFormatter.format(startAt)} – {timeFormatter.format(endAt)}

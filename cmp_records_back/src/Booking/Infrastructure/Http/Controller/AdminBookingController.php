@@ -5,6 +5,7 @@ namespace App\Booking\Infrastructure\Http\Controller;
 use App\Booking\Application\Query\ListAllBookings\ListAllBookingsHandler;
 use App\Booking\Application\Query\ListAllBookings\ListAllBookingsQuery;
 use App\Booking\Application\ReadModel\BookingView;
+use App\Booking\Infrastructure\Http\ServiceJson;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
@@ -31,10 +32,9 @@ final class AdminBookingController extends AbstractController
                 'lastName' => $b->customer?->lastName,
                 'email' => $b->customer?->email,
             ],
-            'service' => [
-                'id' => $b->service->value,
-                'name' => $b->service->name,
-            ],
+            'service' => ServiceJson::ofBooking($b),
+            // Prix figé à la réservation (centimes TTC) ; null si le service était sans tarif
+            'priceCents' => $b->priceCents,
         ], $listAllBookings(new ListAllBookingsQuery())));
     }
 }

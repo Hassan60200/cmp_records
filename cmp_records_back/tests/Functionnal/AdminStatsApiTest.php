@@ -63,27 +63,30 @@ final class AdminStatsApiTest extends ApiTestCase
                 'bookedHours' => 15.0,
                 'newCustomers' => 3,
                 'unreadMessages' => 2,
-                'revenue' => null,
+                // Confirmées de la période : 80,00 + 90,00 + 150,00 + 100,01 + 80,00 + 80,50 ; 2 sans tarif (n° 4 et 10)
+                'revenue' => 580.51,
+                'revenueCents' => 58051,
+                'unpricedBookings' => 2,
             ],
             'monthly' => [
-                self::month('2025-12', 1, 0, 1, 2.0),
-                self::month('2026-01', 2, 1, 0, 3.0),
-                self::month('2026-02', 0, 0, 0, 0.0),
-                self::month('2026-03', 1, 0, 0, 3.0),
-                self::month('2026-04', 1, 1, 1, 2.5),
-                self::month('2026-05', 3, 1, 1, 4.5),
+                self::month('2025-12', 1, 0, 1, 2.0, 8000, 0),
+                self::month('2026-01', 2, 1, 0, 3.0, 9000, 1),
+                self::month('2026-02', 0, 0, 0, 0.0, 0, 0),
+                self::month('2026-03', 1, 0, 0, 3.0, 15000, 0),
+                self::month('2026-04', 1, 1, 1, 2.5, 10001, 0),
+                self::month('2026-05', 3, 1, 1, 4.5, 16050, 1),
             ],
             'services' => [
-                ['service' => 'recording', 'confirmedBookings' => 5, 'bookedHours' => 9.5],
-                ['service' => 'mixing', 'confirmedBookings' => 2, 'bookedHours' => 2.5],
-                ['service' => 'production', 'confirmedBookings' => 1, 'bookedHours' => 3.0],
+                ['service' => 'recording', 'name' => 'Enregistrement', 'active' => true, 'confirmedBookings' => 5, 'bookedHours' => 9.5, 'revenue' => 340.51, 'revenueCents' => 34051, 'unpricedBookings' => 1],
+                ['service' => 'mixing', 'name' => 'Mixage & Mastering', 'active' => true, 'confirmedBookings' => 2, 'bookedHours' => 2.5, 'revenue' => 90.0, 'revenueCents' => 9000, 'unpricedBookings' => 1],
+                ['service' => 'production', 'name' => 'Production', 'active' => true, 'confirmedBookings' => 1, 'bookedHours' => 3.0, 'revenue' => 150.0, 'revenueCents' => 15000, 'unpricedBookings' => 0],
             ],
             'upcomingBookings' => [
-                ['id' => 9, 'startAt' => '2026-05-20 18:00:00', 'endAt' => '2026-05-20 20:00:00', 'service' => 'recording', 'customerName' => 'David Leroy'],
-                ['id' => 10, 'startAt' => '2026-05-31 23:00:00', 'endAt' => '2026-05-31 23:30:00', 'service' => 'mixing', 'customerName' => 'Bruno Durand'],
-                ['id' => 11, 'startAt' => '2026-06-01 00:00:00', 'endAt' => '2026-06-01 01:00:00', 'service' => 'recording', 'customerName' => 'Alice Martin'],
-                ['id' => 15, 'startAt' => '2026-07-01 10:00:00', 'endAt' => '2026-07-01 11:00:00', 'service' => 'production', 'customerName' => 'Chloé Petit'],
-                ['id' => 16, 'startAt' => '2026-09-01 10:00:00', 'endAt' => '2026-09-01 12:00:00', 'service' => 'recording', 'customerName' => 'Chloé Petit'],
+                ['id' => 9, 'startAt' => '2026-05-20 18:00:00', 'endAt' => '2026-05-20 20:00:00', 'service' => 'recording', 'serviceName' => 'Enregistrement', 'customerName' => 'David Leroy'],
+                ['id' => 10, 'startAt' => '2026-05-31 23:00:00', 'endAt' => '2026-05-31 23:30:00', 'service' => 'mixing', 'serviceName' => 'Mixage & Mastering', 'customerName' => 'Bruno Durand'],
+                ['id' => 11, 'startAt' => '2026-06-01 00:00:00', 'endAt' => '2026-06-01 01:00:00', 'service' => 'recording', 'serviceName' => 'Enregistrement', 'customerName' => 'Alice Martin'],
+                ['id' => 15, 'startAt' => '2026-07-01 10:00:00', 'endAt' => '2026-07-01 11:00:00', 'service' => 'production', 'serviceName' => 'Production', 'customerName' => 'Chloé Petit'],
+                ['id' => 16, 'startAt' => '2026-09-01 10:00:00', 'endAt' => '2026-09-01 12:00:00', 'service' => 'recording', 'serviceName' => 'Enregistrement', 'customerName' => 'Chloé Petit'],
             ],
             'popularSlots' => [
                 ['dayOfWeek' => 1, 'startHour' => 10, 'endHour' => 11, 'confirmedBookings' => 3],
@@ -113,13 +116,15 @@ final class AdminStatsApiTest extends ApiTestCase
             'bookedHours' => 6.5,
             'newCustomers' => 1,
             'unreadMessages' => 2,
-            'revenue' => null,
+            'revenue' => 250.01,
+            'revenueCents' => 25001,
+            'unpricedBookings' => 1,
         ], $stats['totals']);
         $this->assertSame([
-            self::month('2026-01', 1, 1, 0, 1.0),
-            self::month('2026-02', 0, 0, 0, 0.0),
-            self::month('2026-03', 1, 0, 0, 3.0),
-            self::month('2026-04', 1, 0, 1, 2.5),
+            self::month('2026-01', 1, 1, 0, 1.0, 0, 1),
+            self::month('2026-02', 0, 0, 0, 0.0, 0, 0),
+            self::month('2026-03', 1, 0, 0, 3.0, 15000, 0),
+            self::month('2026-04', 1, 0, 1, 2.5, 10001, 0),
         ], $stats['monthly']);
         // Les prochaines réservations ne dépendent pas de la période
         $this->assertCount(5, $stats['upcomingBookings']);
@@ -136,10 +141,39 @@ final class AdminStatsApiTest extends ApiTestCase
         $stats = $this->responseJson();
         $this->assertSame(0.0, $stats['totals']['cancellationRate']);
         $this->assertSame(0.0, $stats['totals']['bookedHours']);
-        $this->assertSame([self::month('2026-05', 0, 0, 0, 0.0)], $stats['monthly']);
+        $this->assertSame([self::month('2026-05', 0, 0, 0, 0.0, 0, 0)], $stats['monthly']);
+        $this->assertSame(0.0, $stats['totals']['revenue']);
+        $this->assertSame(0, $stats['totals']['revenueCents']);
+        $this->assertSame(0, $stats['totals']['unpricedBookings']);
         $this->assertSame([0, 0, 0], array_column($stats['services'], 'confirmedBookings'));
+        $this->assertSame([0, 0, 0], array_column($stats['services'], 'revenueCents'));
         $this->assertSame([], $stats['upcomingBookings']);
         $this->assertSame([], $stats['popularSlots']);
+    }
+
+    public function testServiceBreakdownKeepsInactiveServicesOnlyWhenTheyHaveBookings(): void
+    {
+        $admin = $this->createAdmin();
+        $customer = (int) $this->createUser('client@test.com')->getId()?->toInt();
+        $this->createService('karaoke', 'Karaoké', hourlyPriceCents: 2000, displayOrder: 4, active: false);
+        $this->createService('archive', 'Ancien service', displayOrder: 5, active: false);
+        $this->createService('podcast', 'Podcast', hourlyPriceCents: 0, displayOrder: 6);
+        $this->booking($customer, '2026-05-04 10:00', '2026-05-04 11:30', 'karaoke', 'confirmed', 3000);
+        $this->booking($customer, '2026-05-05 10:00', '2026-05-05 11:00', 'podcast', 'confirmed', 0);
+        // Hors période : n'affiche pas le service inactif
+        $this->booking($customer, '2026-04-05 10:00', '2026-04-05 11:00', 'archive', 'confirmed');
+
+        $this->api('GET', '/admin/stats?from=2026-05-01&to=2026-05-31', $admin);
+
+        $this->assertResponseIsSuccessful();
+        $stats = $this->responseJson();
+        $this->assertSame(['recording', 'mixing', 'production', 'karaoke', 'podcast'], array_column($stats['services'], 'service'));
+        $this->assertSame([true, true, true, false, true], array_column($stats['services'], 'active'));
+        $this->assertSame([0, 0, 0, 3000, 0], array_column($stats['services'], 'revenueCents'));
+        // Séance gratuite (prix 0) : comptée dans le chiffre d'affaires (0 €), pas « sans tarif »
+        $this->assertSame(3000, $stats['totals']['revenueCents']);
+        $this->assertSame(30.0, $stats['totals']['revenue']);
+        $this->assertSame(0, $stats['totals']['unpricedBookings']);
     }
 
     public function testOneYearIsTheMaximumRange(): void
@@ -198,7 +232,7 @@ final class AdminStatsApiTest extends ApiTestCase
     /**
      * @return array<string, mixed>
      */
-    private static function month(string $month, int $confirmed, int $cancelled, int $newCustomers, float $hours): array
+    private static function month(string $month, int $confirmed, int $cancelled, int $newCustomers, float $hours, int $revenueCents, int $unpriced): array
     {
         return [
             'month' => $month,
@@ -206,7 +240,9 @@ final class AdminStatsApiTest extends ApiTestCase
             'cancelledBookings' => $cancelled,
             'newCustomers' => $newCustomers,
             'bookedHours' => $hours,
-            'revenue' => null,
+            'revenue' => round($revenueCents / 100, 2),
+            'revenueCents' => $revenueCents,
+            'unpricedBookings' => $unpriced,
         ];
     }
 
@@ -227,20 +263,20 @@ final class AdminStatsApiTest extends ApiTestCase
         $this->customer('legacy@test.com', 'Ancien', 'Compte', null);
 
         // Réservations, numérotées 1 à 17 dans l'ordre d'insertion
-        $this->booking($alice, '2025-11-30 22:00', '2025-11-30 23:30', 'recording', 'confirmed');   // 1 : hors période
-        $this->booking($alice, '2025-12-01 09:00', '2025-12-01 11:00', 'recording', 'confirmed');   // 2 : lundi 9 h
-        $this->booking($bruno, '2026-01-12 10:00', '2026-01-12 12:00', 'mixing', 'confirmed');      // 3 : lundi 10 h
-        $this->booking($bruno, '2026-01-19 10:30', '2026-01-19 11:30', 'recording', 'confirmed');   // 4 : lundi 10 h
-        $this->booking($bruno, '2026-01-20 14:00', '2026-01-20 15:00', 'recording', 'cancelled');   // 5
-        $this->booking($chloe, '2026-03-29 10:00', '2026-03-29 13:00', 'production', 'confirmed');  // 6 : dimanche, passage à l'heure d'été
-        $this->booking($chloe, '2026-04-06 10:00', '2026-04-06 12:30', 'recording', 'confirmed');   // 7 : lundi 10 h
-        $this->booking($chloe, '2026-04-07 10:00', '2026-04-07 11:00', 'mixing', 'cancelled');      // 8
-        $this->booking($david, '2026-05-20 18:00', '2026-05-20 20:00', 'recording', 'confirmed');   // 9 : à venir
-        $this->booking($bruno, '2026-05-31 23:00', '2026-05-31 23:30', 'mixing', 'confirmed');      // 10 : à venir
-        $this->booking($alice, '2026-06-01 00:00', '2026-06-01 01:00', 'recording', 'confirmed');   // 11 : à venir, hors période
-        $this->booking($david, '2026-05-16 09:00', '2026-05-16 10:00', 'recording', 'pending');     // 12 : en attente
-        $this->booking($david, '2026-05-18 10:00', '2026-05-18 11:00', 'recording', 'cancelled');   // 13 : annulée, pas « à venir »
-        $this->booking($alice, '2026-05-15 11:00', '2026-05-15 13:00', 'recording', 'confirmed');   // 14 : en cours, pas « à venir »
+        $this->booking($alice, '2025-11-30 22:00', '2025-11-30 23:30', 'recording', 'confirmed', 9999);   // 1 : hors période
+        $this->booking($alice, '2025-12-01 09:00', '2025-12-01 11:00', 'recording', 'confirmed', 8000);   // 2 : lundi 9 h, 80,00 €
+        $this->booking($bruno, '2026-01-12 10:00', '2026-01-12 12:00', 'mixing', 'confirmed', 9000);      // 3 : lundi 10 h, 90,00 €
+        $this->booking($bruno, '2026-01-19 10:30', '2026-01-19 11:30', 'recording', 'confirmed');   // 4 : lundi 10 h, sans tarif
+        $this->booking($bruno, '2026-01-20 14:00', '2026-01-20 15:00', 'recording', 'cancelled', 4000);   // 5 : annulée, prix ignoré
+        $this->booking($chloe, '2026-03-29 10:00', '2026-03-29 13:00', 'production', 'confirmed', 15000);  // 6 : dimanche, passage à l'heure d'été, 150,00 €
+        $this->booking($chloe, '2026-04-06 10:00', '2026-04-06 12:30', 'recording', 'confirmed', 10001);   // 7 : lundi 10 h, 100,01 €
+        $this->booking($chloe, '2026-04-07 10:00', '2026-04-07 11:00', 'mixing', 'cancelled', 4500);      // 8 : annulée, prix ignoré
+        $this->booking($david, '2026-05-20 18:00', '2026-05-20 20:00', 'recording', 'confirmed', 8000);   // 9 : à venir, 80,00 €
+        $this->booking($bruno, '2026-05-31 23:00', '2026-05-31 23:30', 'mixing', 'confirmed');      // 10 : à venir, sans tarif
+        $this->booking($alice, '2026-06-01 00:00', '2026-06-01 01:00', 'recording', 'confirmed', 4000);   // 11 : à venir, hors période
+        $this->booking($david, '2026-05-16 09:00', '2026-05-16 10:00', 'recording', 'pending', 4000);     // 12 : en attente, prix ignoré
+        $this->booking($david, '2026-05-18 10:00', '2026-05-18 11:00', 'recording', 'cancelled', 4000);   // 13 : annulée, pas « à venir »
+        $this->booking($alice, '2026-05-15 11:00', '2026-05-15 13:00', 'recording', 'confirmed', 8050);   // 14 : en cours, pas « à venir », 80,50 €
         $this->booking($chloe, '2026-07-01 10:00', '2026-07-01 11:00', 'production', 'confirmed');  // 15 : à venir
         $this->booking($chloe, '2026-09-01 10:00', '2026-09-01 12:00', 'recording', 'confirmed');   // 16 : à venir
         $this->booking($chloe, '2026-10-01 10:00', '2026-10-01 11:00', 'recording', 'confirmed');   // 17 : 6e à venir, hors limite
@@ -273,7 +309,10 @@ final class AdminStatsApiTest extends ApiTestCase
         $this->connection()->update('users', ['first_name' => $firstName, 'last_name' => $lastName, 'created_at' => $createdAt], ['id' => $userId]);
     }
 
-    private function booking(int $userId, string $start, string $end, string $service, string $status): void
+    /**
+     * $priceCents : prix figé à la réservation (null : service sans tarif à l'époque).
+     */
+    private function booking(int $userId, string $start, string $end, string $service, string $status, ?int $priceCents = null): void
     {
         $this->connection()->insert('booking', [
             'uuid' => Uuid::v4()->toBinary(),
@@ -281,7 +320,8 @@ final class AdminStatsApiTest extends ApiTestCase
             'start_at' => $start.':00',
             'end_at' => $end.':00',
             'total_time' => (new \DateTimeImmutable($start))->diff(new \DateTimeImmutable($end))->format('%H:%I:%S'),
-            'service' => $service,
+            'service_id' => $this->service($service)->getId()->toBinary(),
+            'price_cents' => $priceCents,
             'created_at' => '2025-01-01 00:00:00',
             'status' => $status,
             'cancelled_at' => 'cancelled' === $status ? '2026-05-15 08:00:00' : null,

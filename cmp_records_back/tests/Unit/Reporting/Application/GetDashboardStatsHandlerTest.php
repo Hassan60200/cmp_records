@@ -18,7 +18,7 @@ final class GetDashboardStatsHandlerTest extends TestCase
         $readModel = new class implements DashboardStatsReadModelInterface {
             public function bookingFiguresByMonth(StatsPeriod $period): array
             {
-                return [new MonthlyBookingFigures('2026-01', 2, 1, 1, 150), new MonthlyBookingFigures('2026-03', 1, 0, 0, 60)];
+                return [new MonthlyBookingFigures('2026-01', 2, 1, 1, 150, 12050, 1), new MonthlyBookingFigures('2026-03', 1, 0, 0, 60, 4001, 0)];
             }
 
             public function newCustomersByMonth(StatsPeriod $period): array
@@ -28,7 +28,10 @@ final class GetDashboardStatsHandlerTest extends TestCase
 
             public function confirmedByService(StatsPeriod $period): array
             {
-                return [new ServiceFigures('mixing', 3, 210)];
+                return [
+                    new ServiceFigures('recording', 'Enregistrement', true, 0, 0),
+                    new ServiceFigures('mixing', 'Mixage & Mastering', false, 3, 210),
+                ];
             }
 
             public function popularSlots(StatsPeriod $period, int $limit): array
@@ -55,9 +58,9 @@ final class GetDashboardStatsHandlerTest extends TestCase
         ));
 
         $this->assertSame([
-            ['month' => '2026-01', 'confirmed' => 2, 'cancelled' => 1, 'newCustomers' => 0, 'confirmedMinutes' => 150],
-            ['month' => '2026-02', 'confirmed' => 0, 'cancelled' => 0, 'newCustomers' => 4, 'confirmedMinutes' => 0],
-            ['month' => '2026-03', 'confirmed' => 1, 'cancelled' => 0, 'newCustomers' => 0, 'confirmedMinutes' => 60],
+            ['month' => '2026-01', 'confirmed' => 2, 'cancelled' => 1, 'newCustomers' => 0, 'confirmedMinutes' => 150, 'revenueCents' => 12050, 'unpriced' => 1],
+            ['month' => '2026-02', 'confirmed' => 0, 'cancelled' => 0, 'newCustomers' => 4, 'confirmedMinutes' => 0, 'revenueCents' => 0, 'unpriced' => 0],
+            ['month' => '2026-03', 'confirmed' => 1, 'cancelled' => 0, 'newCustomers' => 0, 'confirmedMinutes' => 60, 'revenueCents' => 4001, 'unpriced' => 0],
         ], $stats->monthly);
         $this->assertSame(3, $stats->confirmed);
         $this->assertSame(1, $stats->cancelled);
@@ -66,8 +69,11 @@ final class GetDashboardStatsHandlerTest extends TestCase
         $this->assertSame(210, $stats->confirmedMinutes);
         $this->assertSame(4, $stats->newCustomers);
         $this->assertSame(7, $stats->unreadMessages);
-        $this->assertSame(['recording', 'mixing', 'production'], array_map(static fn (ServiceFigures $s) => $s->service, $stats->services));
-        $this->assertSame([0, 3, 0], array_map(static fn (ServiceFigures $s) => $s->confirmed, $stats->services));
+        $this->assertSame(16051, $stats->revenueCents);
+        $this->assertSame(1, $stats->unpriced);
+        // Répartition par service reprise telle quelle du read model (services actifs + inactifs avec réservations)
+        $this->assertSame(['recording', 'mixing'], array_map(static fn (ServiceFigures $s) => $s->service, $stats->services));
+        $this->assertSame([0, 3], array_map(static fn (ServiceFigures $s) => $s->confirmed, $stats->services));
     }
 
     /**

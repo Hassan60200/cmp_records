@@ -179,21 +179,25 @@ export function availableStartTimes(params: {
     return times
 }
 
-/** Heures de fin proposées pour un début donné : jusqu'à la fermeture ou la première indisponibilité. */
+/**
+ * Heures de fin proposées pour un début donné : jusqu'à la fermeture ou la première indisponibilité, et au plus tôt
+ * à `start + minDuration` (durée minimale du service, par défaut un créneau).
+ */
 export function availableEndTimes(params: {
     day: AvailabilityDay
     start: number
     slotMinutes: number
+    minDuration?: number
     closures: MinuteInterval[]
     blocked: MinuteInterval[]
     now: { date: string; minutes: number }
 }): string[] {
-    const { day, start, slotMinutes } = params
+    const { day, start, slotMinutes, minDuration = slotMinutes } = params
     const times: string[] = []
     for (let end = start + slotMinutes; end <= toMinutes(day.closesAt); end += slotMinutes) {
         // Les intervalles s'allongent : au premier refus, les suivants le seront aussi
         if (slotUnavailableReason({ ...params, end }) !== null) break
-        times.push(fromMinutes(end))
+        if (end - start >= minDuration) times.push(fromMinutes(end))
     }
     return times
 }

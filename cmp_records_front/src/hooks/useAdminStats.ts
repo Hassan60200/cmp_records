@@ -4,9 +4,20 @@ import { useCallback, useEffect, useState } from "react"
 import { apiFetch, readApiError } from "@/lib/api"
 
 // Réponse brute de GET /admin/stats (AdminStatsController, contexte Reporting)
-export type StatsServiceKey = "recording" | "mixing" | "production"
 
-export interface AdminStatsTotals {
+/**
+ * Chiffre d'affaires des réservations **confirmées** (prix figés à la réservation), présent dans les totaux, chaque
+ * mois et chaque service. `revenueCents` (entier exact) est la référence pour l'affichage ; `revenue` (euros arrondis
+ * à 0,01, toujours un nombre) n'est gardé que pour les graphiques. Les confirmées sans tarif (prix null) sont exclues
+ * du chiffre d'affaires et comptées dans `unpricedBookings`.
+ */
+export interface AdminStatsRevenue {
+    revenue: number
+    revenueCents: number
+    unpricedBookings: number
+}
+
+export interface AdminStatsTotals extends AdminStatsRevenue {
     confirmedBookings: number
     cancelledBookings: number
     pendingBookings: number
@@ -14,20 +25,21 @@ export interface AdminStatsTotals {
     bookedHours: number
     newCustomers: number
     unreadMessages: number
-    revenue: number | null // toujours null : pas encore de prix dans le modèle
 }
 
-export interface AdminStatsMonth {
+export interface AdminStatsMonth extends AdminStatsRevenue {
     month: string // "YYYY-MM"
     confirmedBookings: number
     cancelledBookings: number
     newCustomers: number
     bookedHours: number
-    revenue: number | null
 }
 
-export interface AdminStatsService {
-    service: StatsServiceKey
+/** Services actifs (même à 0) et inactifs ayant des réservations confirmées sur la période, dans l'ordre du catalogue. */
+export interface AdminStatsService extends AdminStatsRevenue {
+    service: string // slug
+    name: string // nom actuel
+    active: boolean
     confirmedBookings: number
     bookedHours: number
 }
@@ -36,7 +48,8 @@ export interface AdminStatsUpcomingBooking {
     id: number
     startAt: string // "YYYY-MM-DD HH:mm:ss", heure locale du studio, sans fuseau
     endAt: string
-    service: StatsServiceKey
+    service: string // slug
+    serviceName: string
     customerName: string
 }
 
