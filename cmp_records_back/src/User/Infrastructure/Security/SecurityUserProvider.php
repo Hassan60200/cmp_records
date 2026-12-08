@@ -29,7 +29,8 @@ final class SecurityUserProvider implements UserProviderInterface
             $user = null;
         }
 
-        if (null === $user) {
+        // Compte supprimé : un JWT encore valide (il porte l'ancienne adresse, déjà libérée) n'authentifie plus
+        if (null === $user || $user->isDeleted()) {
             $exception = new UserNotFoundException();
             $exception->setUserIdentifier($identifier);
 

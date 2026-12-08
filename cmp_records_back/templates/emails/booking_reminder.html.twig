@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rappel de votre séance</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            background-color: #2c3e50;
+            color: white;
+            padding: 20px;
+            text-align: center;
+            border-radius: 8px 8px 0 0;
+        }
+        .content {
+            background-color: #f8f9fa;
+            padding: 30px;
+            border-radius: 0 0 8px 8px;
+        }
+        .booking-details {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border-left: 4px solid #27ae60;
+        }
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #eee;
+        }
+        .detail-row:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+        }
+        .label {
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        .value {
+            color: #555;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #ddd;
+            color: #666;
+            font-size: 14px;
+        }
+        .btn {
+            display: inline-block;
+            background-color: #3498db;
+            color: white;
+            padding: 12px 24px;
+            text-decoration: none;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+<div class="header">
+    <h1>🎵 Studio d'Enregistrement</h1>
+    <p>Rappel de votre séance</p>
+</div>
+
+<div class="content">
+    <h2>Bonjour {{ user.firstName }},</h2>
+
+    <p>Nous vous rappelons que votre séance au studio a lieu <strong>demain</strong>. Nous avons hâte de vous accueillir !</p>
+
+    <div class="booking-details">
+        <h3>Votre réservation</h3>
+
+        <div class="detail-row">
+            <span class="label">Numéro de réservation :</span>
+            <span class="value">#{{ booking.id }}</span>
+        </div>
+
+        <div class="detail-row">
+            <span class="label">Service :</span>
+            <span class="value">{{ booking.serviceLabel }}</span>
+        </div>
+
+        {# Heures de séance = heure locale du studio, affichées telles quelles (false : pas de conversion vers le fuseau PHP par défaut) #}
+        <div class="detail-row">
+            <span class="label">Date et heure de début :</span>
+            <span class="value">{{ booking.startAt|date('d/m/Y à H:i', false) }}</span>
+        </div>
+
+        <div class="detail-row">
+            <span class="label">Date et heure de fin :</span>
+            <span class="value">{{ booking.endAt|date('d/m/Y à H:i', false) }}</span>
+        </div>
+
+        <div class="detail-row">
+            <span class="label">Durée :</span>
+            <span class="value">{{ booking.totalTime }}</span>
+        </div>
+    </div>
+
+    <p>Merci d'arriver quelques minutes avant le début de la séance pour profiter pleinement de votre créneau.</p>
+
+    <p>En cas d'empêchement, merci de nous prévenir au plus vite en nous contactant.</p>
+
+    <p>À demain,<br>
+        L'équipe du Studio d'Enregistrement</p>
+</div>
+
+<div class="footer">
+    <p>Studio d'Enregistrement | Email: contact@studio.com | Téléphone: 01 23 45 67 89</p>
+    <p>Cet email a été envoyé automatiquement, merci de ne pas y répondre.</p>
+</div>
+</body>
+</html>

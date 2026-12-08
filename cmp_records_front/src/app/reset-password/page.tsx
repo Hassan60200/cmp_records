@@ -1,6 +1,6 @@
 "use client"
 
-import { apiUrl } from "@/lib/api"
+import { apiFetch, readApiError } from "@/lib/api"
 import type React from "react"
 
 import { useState, useEffect } from "react"
@@ -50,23 +50,21 @@ export default function ResetPasswordConfirmPage() {
     setIsLoading(true)
 
     try {
-      const response = await fetch(apiUrl("/reset/password"), {
+      const response = await apiFetch("/reset/password", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        auth: false,
         body: JSON.stringify({ token, password }),
       })
 
       if (response.ok) {
         setIsSuccess(true)
       } else {
-        const data = await response.json()
-        setError(data.message || "Une erreur est survenue")
+        // 400 {error} jeton invalide, 403 {message} origine refusée…
+        setError(await readApiError(response, "Une erreur est survenue"))
       }
-    } catch (err) {
+    } catch {
+      // Échec réseau (API injoignable) : le message suffit, aucun détail technique à afficher
       setError("Erreur de connexion au serveur")
-      console.log("Erreur de connexion:", err)
     } finally {
       setIsLoading(false)
     }

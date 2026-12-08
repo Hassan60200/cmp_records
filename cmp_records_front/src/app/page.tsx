@@ -1,12 +1,22 @@
+import type { Metadata } from "next"
 import Link from "next/link"
 import Image from "next/image"
 import {Music, Mic, Headphones} from "lucide-react"
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card"
 import {Badge} from "@/components/ui/badge"
+import { AccountDeletedNotice } from "@/components/account/account-deleted-notice"
+
+// Accueil : titre complet, sans le suffixe du modèle
+export const metadata: Metadata = {
+    title: { absolute: "CMP Records - Studio de Rap Professionnel" },
+    description:
+        "Studio d'enregistrement professionnel spécialisé dans le rap à Paris : enregistrement, mixage, mastering et production. Réservez votre séance en ligne.",
+}
 
 export default function HomePage() {
     return (
         <div className="min-h-screen bg-black text-white">
+            <AccountDeletedNotice />
             <section className="relative py-20 px-4 text-center overflow-hidden">
                 <div className="container mx-auto relative z-10">
                     <div

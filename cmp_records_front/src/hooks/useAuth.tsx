@@ -1,15 +1,10 @@
 "use client"
 
-import { apiFetch, apiUrl } from "@/lib/api"
-import { createContext, useContext, useState, useEffect } from "react"
+import { apiFetch, setUnauthorizedHandler } from "@/lib/api"
+import { rememberAccountDeleted } from "@/lib/account-deleted-notice"
+import { createContext, useContext, useState, useEffect, useCallback } from "react"
 import type { ReactNode } from "react"
-import { jwtDecode } from "jwt-decode"
-
-interface JwtPayload {
-    username: string
-    exp: number
-    [key: string]: unknown
-}
+import { useRouter } from "next/navigation"
 
 // Interface qui correspond exactement à l'entité User Symfony avec les groupes user:read
 export interface User {
@@ -38,188 +33,146 @@ interface AuthState {
     isAuthenticated: boolean
     user: User | null
     isLoading: boolean
-    token: string | null
+}
+
+// Seule donnée d'auth gardée dans le navigateur : l'id de l'utilisateur (pas un secret), pour retrouver son
+// profil au rechargement. Le JWT est dans le cookie HttpOnly BEARER, illisible en JavaScript.
+const USER_ID_KEY = "userId"
+// Clés des versions précédentes (JWT et e-mail en localStorage), supprimées au chargement. "pendingDepositPayments" :
+// palliatif temporaire de la branche de l'acompte (URL Stripe des paiements en attente), remplacé par `payment` des
+// réservations ; nettoyage des navigateurs qui l'ont encore, à retirer quand plus aucun ne peut l'avoir.
+const LEGACY_KEYS = ["jwt", "token", "email", "pendingDepositPayments"]
+
+const LOGGED_OUT: AuthState = { isAuthenticated: false, user: null, isLoading: false }
+
+const readStoredUserId = (): number | null => {
+    const raw = window.localStorage.getItem(USER_ID_KEY)
+    const id = raw ? Number.parseInt(raw, 10) : Number.NaN
+    return Number.isInteger(id) && id > 0 ? id : null
 }
 
 // L'état d'authentification est créé UNE fois par AuthProvider (dans app/layout.tsx) et partagé :
-// le token est lu et GET /api/users/{id} est appelé une seule fois au chargement, pas à chaque composant.
+// GET /api/users/{id} est appelé une seule fois au chargement, pas à chaque composant.
+// Connecté = cette route répond 200 avec le cookie ; l'expiration du JWT n'est connue que par un 401.
 function useAuthState() {
+    const router = useRouter()
     const [authState, setAuthState] = useState<AuthState>({
         isAuthenticated: false,
         user: null,
         isLoading: true,
-        token: null,
     })
 
-    useEffect(() => {
-        checkAuthStatus()
+    const clearAuth = useCallback(() => {
+        window.localStorage.removeItem(USER_ID_KEY)
+        setAuthState(LOGGED_OUT)
     }, [])
 
-    const fetchUserInfo = async (token: string, userId: number): Promise<User | null> => {
-        try {
-            const response = await fetch(apiUrl(`/api/users/${userId}`), {
-                method: "GET",
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                    "Content-Type": "application/json",
-                },
-            })
+    // 401 sur une route protégée (apiFetch) : session expirée, retour à la page de connexion
+    useEffect(() => {
+        setUnauthorizedHandler(() => {
+            clearAuth()
+            if (window.location.pathname !== "/login") router.replace("/login")
+        })
+        return () => setUnauthorizedHandler(null)
+    }, [clearAuth, router])
 
+    // `auth: false` : vérification de session, un 401 veut juste dire « déconnecté » (pas de redirection)
+    const fetchUserInfo = async (
+        userId: number,
+        auth: boolean,
+    ): Promise<{ user: User } | { user: null; unauthorized: boolean }> => {
+        try {
+            const response = await apiFetch(`/api/users/${userId}`, { auth })
             if (response.ok) {
-                const userData = await response.json()
-                return userData
-            } else {
-                console.error("Erreur lors de la récupération des informations utilisateur")
-                return null
+                const userData: User = await response.json()
+                return { user: userData }
             }
+            // 401 : pas de cookie ou JWT expiré ; 403 / 404 : l'id stocké n'est pas (ou plus) celui de la session
+            const unauthorized = [401, 403, 404].includes(response.status)
+            if (!unauthorized) console.error("Erreur lors de la récupération des informations utilisateur")
+            return { user: null, unauthorized }
         } catch (error) {
             console.error("Erreur réseau:", error)
-            return null
+            return { user: null, unauthorized: false }
         }
     }
-
-
 
     const checkAuthStatus = async () => {
-        try {
-            const token = localStorage.getItem("jwt")
-            const email = localStorage.getItem("email")
-            const userId = localStorage.getItem("userId")
+        const userId = readStoredUserId()
+        if (!userId) {
+            clearAuth()
+            return
+        }
 
-            if (!token || !email) {
-                setAuthState({
-                    isAuthenticated: false,
-                    user: null,
-                    isLoading: false,
-                    token: null,
-                })
-                return
-            }
-
-            // Vérifier si le token est expiré
-            const decoded = jwtDecode<JwtPayload>(token)
-            const currentTime = Date.now() / 1000
-
-            if (decoded.exp < currentTime) {
-                // Token expiré, nettoyer le localStorage
-                localStorage.removeItem("jwt")
-                localStorage.removeItem("email")
-                localStorage.removeItem("userId")
-                setAuthState({
-                    isAuthenticated: false,
-                    user: null,
-                    isLoading: false,
-                    token: null,
-                })
-                return
-            }
-
-            // Token valide, récupérer les informations complètes de l'utilisateur
-            if (userId) {
-                const userInfo = await fetchUserInfo(token, Number.parseInt(userId))
-
-                if (userInfo) {
-                    setAuthState({
-                        isAuthenticated: true,
-                        user: userInfo,
-                        isLoading: false,
-                        token: token,
-                    })
-                } else {
-                    // Erreur lors de la récupération des infos, déconnecter
-                    localStorage.removeItem("jwt")
-                    localStorage.removeItem("email")
-                    localStorage.removeItem("userId")
-                    setAuthState({
-                        isAuthenticated: false,
-                        user: null,
-                        isLoading: false,
-                        token: null,
-                    })
-                }
-            } else {
-                // Pas d'ID utilisateur disponible, utiliser les infos basiques du token
-                setAuthState({
-                    isAuthenticated: true,
-                    user: {
-                        id: 0,
-                        email: email,
-                        roles: ["ROLE_USER"],
-                        lastName: null,
-                        firstName: null,
-                        cellPhone: null,
-                    },
-                    isLoading: false,
-                    token: token,
-                })
-            }
-        } catch (error) {
-            console.error("Erreur lors de la vérification du token:", error)
-            // En cas d'erreur, nettoyer le localStorage
-            localStorage.removeItem("jwt")
-            localStorage.removeItem("email")
-            localStorage.removeItem("userId")
-            setAuthState({
-                isAuthenticated: false,
-                user: null,
-                isLoading: false,
-                token: null,
-            })
+        const result = await fetchUserInfo(userId, false)
+        if (result.user) {
+            setAuthState({ isAuthenticated: true, user: result.user, isLoading: false })
+        } else if (result.unauthorized) {
+            clearAuth()
+        } else {
+            // Erreur réseau ou serveur : affiché comme déconnecté, mais l'id est gardé pour réessayer au rechargement
+            setAuthState(LOGGED_OUT)
         }
     }
 
-    const logout = () => {
-        localStorage.removeItem("jwt")
-        localStorage.removeItem("email")
-        localStorage.removeItem("userId")
-        setAuthState({
-            isAuthenticated: false,
-            user: null,
-            isLoading: false,
-            token: null,
-        })
+    useEffect(() => {
+        LEGACY_KEYS.forEach((key) => window.localStorage.removeItem(key))
+        checkAuthStatus()
+        // Une seule vérification au montage du provider
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+
+    // Déconnexion : seul le back peut supprimer le cookie HttpOnly (POST /api/logout). L'état local est vidé
+    // même si l'appel échoue (réseau coupé) : le cookie expirera de lui-même.
+    const logout = async (): Promise<void> => {
+        try {
+            const response = await apiFetch("/api/logout", { method: "POST", auth: false })
+            if (!response.ok) console.error(`Déconnexion : réponse ${response.status} de l'API`)
+        } catch (error) {
+            console.error("Erreur réseau lors de la déconnexion:", error)
+        }
+        clearAuth()
         // Rediriger vers la page d'accueil
         window.location.href = "/"
     }
 
-    const login = async (token: string, email: string, userId?: number): Promise<void> => {
-        localStorage.setItem("jwt", token)
-        localStorage.setItem("email", email)
-        if (userId) {
-            localStorage.setItem("userId", userId.toString())
-        }
+    /**
+     * Fin de session après suppression du compte (DELETE /api/me → 204) : le back a déjà expiré le cookie BEARER,
+     * POST /api/logout serait inutile. Même nettoyage que `logout` (userId effacé, rechargement complet vers
+     * l'accueil, qui repart d'un état déconnecté), avec deux différences voulues :
+     * - le gestionnaire de 401 est retiré d'abord : une requête encore en vol qui reviendrait en 401 ne doit pas
+     *   rediriger vers /login pendant la transition ;
+     * - l'état React n'est pas remis à « déconnecté » avant de partir : AccountShell redirigerait alors vers /login
+     *   en concurrence avec le rechargement. Cet état disparaît avec le rechargement.
+     */
+    const endSessionAfterAccountDeletion = (): void => {
+        setUnauthorizedHandler(null)
+        window.localStorage.removeItem(USER_ID_KEY)
+        rememberAccountDeleted()
+        // replace : le retour arrière ne ramène pas sur la page de sécurité d'un compte qui n'existe plus
+        window.location.replace("/")
+    }
 
-        let user: User = {
-            id: userId || 0,
-            email: email,
-            roles: ["ROLE_USER"],
-            lastName: null,
-            firstName: null,
-            cellPhone: null,
-        }
-
-        if (userId) {
-            const userInfo = await fetchUserInfo(token, userId)
-            if (userInfo) user = userInfo
-        }
+    // Appelé après POST /api/login réussi (cookie déjà posé par le back) avec l'utilisateur de la réponse
+    const login = async (user: User): Promise<void> => {
+        window.localStorage.setItem(USER_ID_KEY, user.id.toString())
 
         return new Promise((resolve) => {
             setAuthState({
                 isAuthenticated: true,
                 user,
                 isLoading: false,
-                token,
             })
             // Laisse le temps à React de rerender
             setTimeout(resolve, 10)
         })
     }
 
-
     const updateUserInfo = async () => {
-        if (authState.token && authState.user && authState.user.id > 0) {
-            const userInfo = await fetchUserInfo(authState.token, authState.user.id)
-            if (userInfo) {
+        if (authState.user && authState.user.id > 0) {
+            const result = await fetchUserInfo(authState.user.id, true)
+            if (result.user) {
+                const userInfo = result.user
                 setAuthState((prev) => ({
                     ...prev,
                     user: userInfo,
@@ -316,6 +269,7 @@ function useAuthState() {
     return {
         ...authState,
         logout,
+        endSessionAfterAccountDeletion,
         login,
         checkAuthStatus,
         updateUserInfo,

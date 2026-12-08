@@ -43,3 +43,6 @@ next-env.d.ts
 
 # IDE JetBrains
 /.idea/
+
+# Généré par next dev (Next.js 16), recréé à chaque lancement
+/AGENTS.md

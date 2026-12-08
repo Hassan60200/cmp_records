@@ -3,3 +3,37 @@ lexik_jwt_authentication:
     public_key: '%env(resolve:JWT_PUBLIC_KEY)%'
     pass_phrase: '%env(JWT_PASSPHRASE)%'
     token_ttl: 3600
+
+    # Le JWT est posé par AuthController::login dans un cookie HttpOnly (illisible en JavaScript) et n'apparaît
+    # plus dans le corps de la réponse. Le service lexik_jwt_authentication.cookie_provider.BEARER fabrique ce
+    # cookie (JwtCookieFactory) ; lifetime absent = token_ttl (le cookie expire en même temps que le token).
+    set_cookies:
+        BEARER:
+            samesite: lax
+            path: /
+            domain: null
+            httpOnly: true
+            # Secure par défaut (.env : JWT_COOKIE_SECURE=1). Mettre 0 dans .env.local seulement pour un navigateur
+            # qui refuse les cookies Secure sur http://localhost (Safari). Forcé à true en prod (when@prod).
+            secure: '%env(bool:JWT_COOKIE_SECURE)%'
+
+    # Le firewall lit d'abord l'en-tête Authorization (tests, outils, curl), puis le cookie (navigateur)
+    token_extractors:
+        authorization_header:
+            enabled: true
+            prefix: Bearer
+            name: Authorization
+        cookie:
+            enabled: true
+            name: BEARER
+
+when@prod:
+    lexik_jwt_authentication:
+        set_cookies:
+            BEARER:
+                samesite: lax
+                path: /
+                domain: null
+                httpOnly: true
+                # Jamais de cookie d'authentification sans Secure en production, quelle que soit JWT_COOKIE_SECURE
+                secure: true

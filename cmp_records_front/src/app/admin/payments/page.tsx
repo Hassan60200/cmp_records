@@ -1,218 +1,183 @@
 "use client"
 
-import { useState } from "react"
+import { AlertCircle, Calendar, CreditCard, Loader2, User } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Search, CreditCard, Download, Eye, RefreshCw } from "lucide-react"
+import { useAdminPayments } from "@/hooks/useAdminPayments"
+import type { AdminPayment } from "@/hooks/useAdminPayments"
+import { BOOKING_STATUS_BADGES, dateFormatter, shortDateFormatter, timeFormatter } from "@/lib/bookings"
+import { formatCents, formatPrice } from "@/lib/money"
+import { PAYMENT_STATUSES, PAYMENT_STATUS_BADGES, isPaymentStatus } from "@/lib/payments"
 
-// Données simulées
-const payments = [
-    {
-        id: 1,
-        transactionId: "TXN-2024-001",
-        clientName: "John Doe",
-        email: "john.doe@email.com",
-        service: "Enregistrement",
-        amount: "200€",
-        method: "Carte bancaire",
-        status: "Payé",
-        date: "2024-01-20 14:30",
-        bookingId: "BK-001",
-    },
-    {
-        id: 2,
-        transactionId: "TXN-2024-002",
-        clientName: "Jane Smith",
-        email: "jane.smith@email.com",
-        service: "Mixage & Mastering",
-        amount: "150€",
-        method: "PayPal",
-        status: "En attente",
-        date: "2024-01-19 10:15",
-        bookingId: "BK-002",
-    },
-    {
-        id: 3,
-        transactionId: "TXN-2024-003",
-        clientName: "Mike Johnson",
-        email: "mike.johnson@email.com",
-        service: "Production",
-        amount: "300€",
-        method: "Virement",
-        status: "Échoué",
-        date: "2024-01-18 16:45",
-        bookingId: "BK-003",
-    },
-]
+const formatDateTime = (date: Date): string => `${shortDateFormatter.format(date)} ${timeFormatter.format(date)}`
 
+/** Date la plus parlante selon le statut : payé le, remboursé le, expiré le, ou échéance d'un paiement en attente. */
+function paymentDateLabel(payment: AdminPayment): string {
+    switch (payment.status) {
+        case "paid":
+            return payment.paidAt ? `payé le ${formatDateTime(payment.paidAt)}` : ""
+        case "refunded":
+            return payment.refundedAt ? `remboursé le ${formatDateTime(payment.refundedAt)}` : ""
+        case "expired":
+            return payment.expiredAt ? `expiré le ${formatDateTime(payment.expiredAt)}` : ""
+        case "pending":
+            return `à payer avant le ${formatDateTime(payment.expiresAt)}`
+    }
+}
+
+// Acomptes payés en ligne (Stripe Checkout), lus dans GET /admin/payments ; montants en centimes formatés en euros.
 export default function PaymentsPage() {
-    const [searchTerm, setSearchTerm] = useState("")
-
-    const filteredPayments = payments.filter(
-        (payment) =>
-            payment.clientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            payment.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            payment.transactionId.toLowerCase().includes(searchTerm.toLowerCase()),
-    )
+    const { payments, status, setStatus, isLoading, error, refresh } = useAdminPayments()
+    const totalCents = payments.reduce((sum, p) => sum + p.amountCents, 0)
 
     return (
         <div className="space-y-6">
-            {/* Header */}
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-3xl font-bold text-white">Gestion des paiements</h1>
-                    <p className="text-gray-400 mt-2">Suivez tous les paiements et transactions</p>
-                </div>
-                <Button className="bg-yellow-400 text-black hover:bg-yellow-500">
-                    <Download className="mr-2 h-4 w-4" />
-                    Exporter
-                </Button>
+            <div className="flex items-center justify-center mt-5">
+                <p className="text-gray-400 mt-2">Acomptes payés en ligne lors des réservations</p>
             </div>
 
-            {/* Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                <Card className="bg-gray-900/50 border-gray-700">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium text-gray-400">Revenus totaux</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold text-white">12,450€</div>
-                        <p className="text-xs text-green-400">+15% ce mois</p>
-                    </CardContent>
-                </Card>
-
-                <Card className="bg-gray-900/50 border-gray-700">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium text-gray-400">Paiements réussis</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold text-green-400">89</div>
-                        <p className="text-xs text-green-400">94% de réussite</p>
-                    </CardContent>
-                </Card>
-
-                <Card className="bg-gray-900/50 border-gray-700">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium text-gray-400">En attente</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold text-yellow-400">5</div>
-                        <p className="text-xs text-yellow-400">À traiter</p>
-                    </CardContent>
-                </Card>
-
-                <Card className="bg-gray-900/50 border-gray-700">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium text-gray-400">Échecs</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold text-red-400">3</div>
-                        <p className="text-xs text-red-400">À relancer</p>
-                    </CardContent>
-                </Card>
-            </div>
-
-            {/* Payments List */}
             <Card className="bg-gray-900/50 border-gray-700">
                 <CardHeader>
-                    <CardTitle className="text-white">Historique des paiements</CardTitle>
-                    <CardDescription className="text-gray-400">Consultez toutes les transactions et leur statut</CardDescription>
+                    <CardTitle className="text-white">Paiements d&apos;acompte</CardTitle>
+                    <CardDescription className="text-gray-400">
+                        Les plus récents d&apos;abord. Le reste du prix de la séance est réglé au studio.
+                    </CardDescription>
                 </CardHeader>
-                <CardContent>
-                    <div className="flex items-center space-x-4 mb-6">
-                        <div className="relative flex-1">
-                            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-                            <Input
-                                placeholder="Rechercher par client, email ou ID transaction..."
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                className="pl-10 bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400"
-                            />
+                <CardContent className="space-y-6">
+                    <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                        <div className="flex items-center gap-2">
+                            <Label htmlFor="payment-status-filter" className="text-gray-300 whitespace-nowrap">
+                                Statut
+                            </Label>
+                            <Select
+                                value={status ?? "all"}
+                                onValueChange={(value) => setStatus(isPaymentStatus(value) ? value : null)}
+                            >
+                                <SelectTrigger
+                                    id="payment-status-filter"
+                                    className="w-44 bg-gray-800/50 border-gray-600 text-white focus:border-yellow-400 focus:ring-yellow-400"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent className="bg-gray-800 border-gray-600">
+                                    <SelectItem value="all" className="text-white hover:bg-gray-700">
+                                        Tous les statuts
+                                    </SelectItem>
+                                    {PAYMENT_STATUSES.map((s) => (
+                                        <SelectItem key={s} value={s} className="text-white hover:bg-gray-700">
+                                            {PAYMENT_STATUS_BADGES[s].filterLabel}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
+                        {!isLoading && !error && (
+                            <p className="text-sm text-gray-400" aria-live="polite">
+                                {payments.length} paiement{payments.length > 1 ? "s" : ""}
+                                {/* Total affiché pour un seul statut : additionner payés, expirés et remboursés n'aurait pas de sens */}
+                                {status && (
+                                    <>
+                                        {" "}
+                                        · total <span className="font-semibold text-yellow-400">{formatCents(totalCents)}</span>
+                                    </>
+                                )}
+                            </p>
+                        )}
                     </div>
 
-                    {/* Payments Table */}
-                    <div className="rounded-lg border border-gray-700 overflow-hidden">
-                        <Table>
-                            <TableHeader>
-                                <TableRow className="border-gray-700 hover:bg-gray-800/50">
-                                    <TableHead className="text-gray-300">Transaction</TableHead>
-                                    <TableHead className="text-gray-300">Client</TableHead>
-                                    <TableHead className="text-gray-300">Service</TableHead>
-                                    <TableHead className="text-gray-300">Montant</TableHead>
-                                    <TableHead className="text-gray-300">Méthode</TableHead>
-                                    <TableHead className="text-gray-300">Statut</TableHead>
-                                    <TableHead className="text-gray-300">Date</TableHead>
-                                    <TableHead className="text-gray-300">Actions</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {filteredPayments.map((payment) => (
-                                    <TableRow key={payment.id} className="border-gray-700 hover:bg-gray-800/50">
-                                        <TableCell>
-                                            <div>
-                                                <div className="font-medium text-white">{payment.transactionId}</div>
-                                                <div className="text-sm text-gray-400">Réservation: {payment.bookingId}</div>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <div>
-                                                <div className="font-medium text-white">{payment.clientName}</div>
-                                                <div className="text-sm text-gray-400">{payment.email}</div>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Badge className="bg-blue-900/50 text-blue-300 border-blue-700">{payment.service}</Badge>
-                                        </TableCell>
-                                        <TableCell className="text-yellow-400 font-bold">{payment.amount}</TableCell>
-                                        <TableCell>
-                                            <div className="flex items-center text-gray-300">
-                                                <CreditCard className="mr-2 h-4 w-4" />
-                                                {payment.method}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Badge
-                                                className={
-                                                    payment.status === "Payé"
-                                                        ? "bg-green-900/50 text-green-300 border-green-700"
-                                                        : payment.status === "En attente"
-                                                            ? "bg-yellow-900/50 text-yellow-300 border-yellow-700"
-                                                            : "bg-red-900/50 text-red-300 border-red-700"
-                                                }
-                                            >
-                                                {payment.status}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell className="text-gray-300">{payment.date}</TableCell>
-                                        <TableCell>
-                                            <div className="flex items-center space-x-2">
-                                                <Button
-                                                    size="sm"
-                                                    variant="outline"
-                                                    className="border-gray-600 text-gray-300 hover:bg-gray-800 hover:text-yellow-400 bg-transparent"
-                                                >
-                                                    <Eye className="h-3 w-3" />
-                                                </Button>
-                                                {payment.status === "Échoué" && (
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        className="border-yellow-600 text-yellow-400 hover:bg-yellow-900/50 hover:text-yellow-300 bg-transparent"
-                                                    >
-                                                        <RefreshCw className="h-3 w-3" />
-                                                    </Button>
-                                                )}
-                                            </div>
-                                        </TableCell>
+                    {error ? (
+                        <div
+                            role="alert"
+                            className="flex flex-wrap items-center gap-3 rounded-lg border border-red-700 bg-red-900/50 p-4 text-red-200"
+                        >
+                            <AlertCircle className="h-5 w-5" aria-hidden="true" />
+                            <span className="flex-1">{error}</span>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={refresh}
+                                className="border-red-600 bg-transparent text-red-200 hover:bg-red-900"
+                            >
+                                Réessayer
+                            </Button>
+                        </div>
+                    ) : isLoading ? (
+                        <p className="flex items-center justify-center py-8 text-gray-400" role="status">
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin text-yellow-400" aria-hidden="true" />
+                            Chargement des paiements…
+                        </p>
+                    ) : payments.length === 0 ? (
+                        <div className="py-8 text-center">
+                            <CreditCard className="mx-auto mb-4 h-10 w-10 text-gray-600" aria-hidden="true" />
+                            <p className="text-gray-400">
+                                {status ? "Aucun paiement avec ce statut." : "Aucun paiement d'acompte pour le moment."}
+                            </p>
+                        </div>
+                    ) : (
+                        <div className="rounded-lg border border-gray-700 overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow className="border-gray-700 hover:bg-gray-800/50">
+                                        <TableHead className="text-gray-300">Réservation</TableHead>
+                                        <TableHead className="text-gray-300">Client</TableHead>
+                                        <TableHead className="text-gray-300">Séance</TableHead>
+                                        <TableHead className="text-gray-300 text-right">Acompte</TableHead>
+                                        <TableHead className="text-gray-300 text-right">Prix de la séance</TableHead>
+                                        <TableHead className="text-gray-300">Statut</TableHead>
+                                        <TableHead className="text-gray-300">Créé le</TableHead>
                                     </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
+                                </TableHeader>
+                                <TableBody>
+                                    {payments.map((payment) => {
+                                        const badge = PAYMENT_STATUS_BADGES[payment.status]
+                                        const bookingBadge = BOOKING_STATUS_BADGES[payment.bookingStatus]
+                                        return (
+                                            <TableRow key={payment.id} className="border-gray-700 hover:bg-gray-800/50">
+                                                <TableCell>
+                                                    <div className="font-medium text-white">#{payment.bookingId}</div>
+                                                    <Badge className={`mt-1 ${bookingBadge.className}`}>{bookingBadge.label}</Badge>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <div className="flex items-center font-medium text-white">
+                                                        <User className="mr-2 h-4 w-4" aria-hidden="true" />
+                                                        {payment.customerName}
+                                                    </div>
+                                                    <div className="text-sm text-gray-400">{payment.customerEmail}</div>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <div className="text-white">{payment.serviceLabel}</div>
+                                                    <div className="flex items-center text-sm text-gray-400">
+                                                        <Calendar className="mr-1.5 h-3 w-3" aria-hidden="true" />
+                                                        <span className="capitalize">{dateFormatter.format(payment.bookingStartAt)}</span>
+                                                        <span className="ml-1">
+                                                            {timeFormatter.format(payment.bookingStartAt)} – {timeFormatter.format(payment.bookingEndAt)}
+                                                        </span>
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="text-right font-semibold whitespace-nowrap text-yellow-400">
+                                                    {formatCents(payment.amountCents)}
+                                                </TableCell>
+                                                <TableCell className="text-right whitespace-nowrap text-gray-300">
+                                                    {formatPrice(payment.bookingPriceCents)}
+                                                </TableCell>
+                                                <TableCell>
+                                                    <Badge className={badge.className}>{badge.label}</Badge>
+                                                    <div className="mt-1 text-xs text-gray-500">{paymentDateLabel(payment)}</div>
+                                                </TableCell>
+                                                <TableCell className="text-gray-300 whitespace-nowrap">
+                                                    {formatDateTime(payment.createdAt)}
+                                                </TableCell>
+                                            </TableRow>
+                                        )
+                                    })}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
         </div>

@@ -6,6 +6,13 @@
 parameters:
     app.frontend_url: '%env(APP_FRONTEND_URL)%'
     app.email_from: '%env(APP_EMAIL_FROM)%'
+    # Destinataire des notifications du formulaire de contact
+    app.contact_email: '%env(APP_CONTACT_EMAIL)%'
+    # Heure du passage quotidien des rappels de la veille (expression cron, fuseau Europe/Paris)
+    app.booking_reminder.cron: '%env(BOOKING_REMINDER_CRON)%'
+    # Acompte en ligne (Stripe Checkout) : % du prix figé de la séance et délai de paiement (30 à 1440 min)
+    app.booking_deposit.percent: '%env(int:BOOKING_DEPOSIT_PERCENT)%'
+    app.booking_payment.timeout_minutes: '%env(int:BOOKING_PAYMENT_TIMEOUT_MINUTES)%'
 
 services:
     # default configuration for services in *this* file
@@ -18,5 +25,31 @@ services:
     App\:
         resource: '../src/'
 
+    # Politique d'acompte du domaine (pourcentage et délai de paiement lus dans l'environnement)
+    App\Booking\Domain\Policy\DepositPolicy:
+        arguments:
+            $percent: '%app.booking_deposit.percent%'
+            $timeoutMinutes: '%app.booking_payment.timeout_minutes%'
+
+    # Prestataire de paiement : Stripe Checkout (remplacé par un faux adaptateur dans les tests, voir when@test)
+    App\Booking\Application\Port\PaymentGatewayInterface: '@App\Booking\Infrastructure\Payment\Stripe\StripePaymentGateway'
+
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+    # Authenticator JWT du firewall main : celui de Lexik, sauf qu'un token invalide ou expiré (cookie BEARER
+    # périmé) est ignoré sur une route publique au lieu de répondre 401 (voir la classe)
+    App\User\Infrastructure\Security\JwtAuthenticator:
+        parent: lexik_jwt_authentication.security.jwt_authenticator
+        abstract: true
+        autowire: false
+        autoconfigure: false
+        arguments:
+            $accessMap: '@security.access_map'
+
+when@test:
+    services:
+        # Faux prestataire de paiement : les tests n'appellent jamais Stripe (aucune clé réelle utilisée)
+        App\Tests\Support\Payment\FakePaymentGateway:
+            public: true
+        App\Booking\Application\Port\PaymentGatewayInterface: '@App\Tests\Support\Payment\FakePaymentGateway'

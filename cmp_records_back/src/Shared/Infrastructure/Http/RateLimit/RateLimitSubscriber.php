@@ -20,7 +20,9 @@ use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
  *
  * Un listener plutôt que login_throttling : /api/login est un contrôleur (AuthController::login) et non un
  * authenticator du firewall, donc login_throttling (qui écoute les échecs d'authentification du firewall)
- * ne s'appliquerait pas. Le listener couvre aussi l'inscription, le mot de passe oublié et la réservation.
+ * ne s'appliquerait pas. Le listener couvre aussi l'inscription, le mot de passe oublié, la réservation,
+ * le formulaire de contact et les opérations du compte qui vérifient le mot de passe actuel (changement de
+ * mot de passe, suppression du compte).
  *
  * Dépassement : 429, message JSON en français, en-têtes Retry-After / X-RateLimit-*.
  */
@@ -39,6 +41,10 @@ final class RateLimitSubscriber implements EventSubscriberInterface
         private readonly RateLimiterFactoryInterface $forgotPasswordEmail,
         #[Autowire(service: 'limiter.booking_create')]
         private readonly RateLimiterFactoryInterface $bookingCreate,
+        #[Autowire(service: 'limiter.contact')]
+        private readonly RateLimiterFactoryInterface $contact,
+        #[Autowire(service: 'limiter.account_password')]
+        private readonly RateLimiterFactoryInterface $accountPassword,
         private readonly Security $security,
     ) {}
 
@@ -54,7 +60,7 @@ final class RateLimitSubscriber implements EventSubscriberInterface
     public function onKernelRequest(RequestEvent $event): void
     {
         $request = $event->getRequest();
-        if (!$event->isMainRequest() || !$request->isMethod('POST')) {
+        if (!$event->isMainRequest() || !\in_array($request->getMethod(), ['POST', 'PATCH', 'DELETE'], true)) {
             return;
         }
 
@@ -66,6 +72,9 @@ final class RateLimitSubscriber implements EventSubscriberInterface
                 $this->forgotPasswordEmail->create($this->emailFromBody($request)),
             ],
             'api_booking_create' => [$this->bookingCreate->create($this->userKey($request))],
+            'api_contact' => [$this->contact->create($this->ip($request))],
+            // Même compteur pour les deux routes : elles permettent toutes deux de tester le mot de passe du compte
+            'api_me_password', 'api_me_delete' => [$this->accountPassword->create($this->userKey($request))],
             default => [],
         };
 

@@ -5,26 +5,41 @@ export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "https://localho
 
 export const apiUrl = (path: string): string => `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`
 
-const TOKEN_KEY = "jwt"
+// Appelé quand une route protégée répond 401 (session absente ou expirée). Enregistré par AuthProvider (useAuth).
+let unauthorizedHandler: (() => void) | null = null
 
-const getStoredToken = (): string | null =>
-    typeof window === "undefined" ? null : window.localStorage.getItem(TOKEN_KEY)
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+    unauthorizedHandler = handler
+}
+
+export type ApiFetchInit = RequestInit & {
+    /**
+     * `false` pour une route publique (login, logout, inscription, créneaux, contact…) ou une simple
+     * vérification de session : un 401 y est rendu tel quel à l'appelant, sans déconnexion ni redirection.
+     */
+    auth?: boolean
+}
 
 /**
- * fetch vers l'API : ajoute le JWT stocké (header Authorization) et le Content-Type JSON
- * quand il y a un body. Mettre `auth: false` pour ne jamais envoyer le token.
+ * fetch vers l'API. Le JWT est dans le cookie HttpOnly `BEARER` posé par POST /api/login : illisible en
+ * JavaScript, il part tout seul grâce à `credentials: "include"` (jamais de token stocké ni d'en-tête
+ * Authorization côté front). Protection CSRF : le back vérifie l'en-tête Origin, que le navigateur pose
+ * lui-même sur ces requêtes cross-origin ; rien à ajouter ici.
+ * Ajoute le Content-Type JSON quand il y a un body. Un 401 sur une route protégée déclenche le
+ * gestionnaire de session expirée (voir `auth`).
  */
-export function apiFetch(path: string, init: RequestInit & { auth?: boolean } = {}): Promise<Response> {
+export async function apiFetch(path: string, init: ApiFetchInit = {}): Promise<Response> {
     const { auth = true, headers, ...rest } = init
     const finalHeaders = new Headers(headers)
 
     if (!finalHeaders.has("Accept")) finalHeaders.set("Accept", "application/json")
     if (rest.body && !finalHeaders.has("Content-Type")) finalHeaders.set("Content-Type", "application/json")
 
-    const token = auth ? getStoredToken() : null
-    if (token && !finalHeaders.has("Authorization")) finalHeaders.set("Authorization", `Bearer ${token}`)
+    const response = await fetch(apiUrl(path), { ...rest, headers: finalHeaders, credentials: "include" })
 
-    return fetch(apiUrl(path), { ...rest, headers: finalHeaders })
+    if (response.status === 401 && auth) unauthorizedHandler?.()
+
+    return response
 }
 
 /**

@@ -2,9 +2,13 @@
 
 namespace App\User\Infrastructure\Http\EventSubscriber;
 
+use App\User\Domain\Exception\AccountDeletedException;
+use App\User\Domain\Exception\AdminAccountDeletionForbiddenException;
 use App\User\Domain\Exception\EmailAlreadyUsedException;
+use App\User\Domain\Exception\InvalidCurrentPasswordException;
 use App\User\Domain\Exception\InvalidResetTokenException;
 use App\User\Domain\Exception\InvalidUserDataException;
+use App\User\Domain\Exception\PasswordUnchangedException;
 use App\User\Domain\Exception\UserNotFoundException;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -28,9 +32,13 @@ final class UserExceptionSubscriber implements EventSubscriberInterface
 
         $response = match (true) {
             $exception instanceof InvalidUserDataException,
-            $exception instanceof EmailAlreadyUsedException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_BAD_REQUEST),
+            $exception instanceof EmailAlreadyUsedException,
+            $exception instanceof InvalidCurrentPasswordException,
+            $exception instanceof PasswordUnchangedException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_BAD_REQUEST),
             $exception instanceof InvalidResetTokenException => new JsonResponse(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST),
-            $exception instanceof UserNotFoundException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_NOT_FOUND),
+            $exception instanceof UserNotFoundException,
+            $exception instanceof AccountDeletedException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_NOT_FOUND),
+            $exception instanceof AdminAccountDeletionForbiddenException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_FORBIDDEN),
             default => null,
         };
 

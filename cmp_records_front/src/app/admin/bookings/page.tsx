@@ -5,6 +5,8 @@ import {Button} from "@/components/ui/button"
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card"
 import {Input} from "@/components/ui/input"
 import {Badge} from "@/components/ui/badge"
+import {Label} from "@/components/ui/label"
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select"
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table"
 import {
     AlertDialog,
@@ -19,11 +21,30 @@ import {
 import {Search, Calendar, Clock, User, AlertCircle, CheckCircle, Loader2, XCircle} from "lucide-react"
 import {useAdminBookings} from "@/hooks/useAdminBookings"
 import type {AdminBooking} from "@/hooks/useAdminBookings"
-import {STATUS_BADGES, dateFormatter, shortDateFormatter, timeFormatter} from "@/lib/bookings"
+import {
+    BOOKING_STATUSES,
+    BOOKING_STATUS_BADGES,
+    TIMING_BADGES,
+    dateFormatter,
+    isBookingStatus,
+    shortDateFormatter,
+    timeFormatter,
+} from "@/lib/bookings"
+import type {BookingStatus} from "@/lib/bookings"
+import {formatPrice} from "@/lib/money"
+
+type StatusFilter = BookingStatus | "all"
+
+const STATUS_FILTER_LABELS: Record<BookingStatus, string> = {
+    confirmed: "Confirmées",
+    pending: "En attente",
+    cancelled: "Annulées",
+}
 
 export default function BookingsPage() {
     const [searchTerm, setSearchTerm] = useState("")
-    const {bookings, upcomingCount, pastCount, isLoading, error, refresh, cancelBooking} = useAdminBookings()
+    const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
+    const {bookings, upcomingCount, pastCount, cancelledCount, isLoading, error, refresh, cancelBooking} = useAdminBookings()
     const [toCancel, setToCancel] = useState<AdminBooking | null>(null)
     const [isCancelling, setIsCancelling] = useState(false)
     const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
@@ -42,12 +63,13 @@ export default function BookingsPage() {
     }
 
     const needle = searchTerm.trim().toLowerCase()
-    const filteredBookings = needle
-        ? bookings.filter((booking) =>
-            [booking.clientName, booking.email ?? "", booking.serviceLabel, String(booking.id)]
-                .some((value) => value.toLowerCase().includes(needle)),
-        )
-        : bookings
+    const filteredBookings = bookings.filter(
+        (booking) =>
+            (statusFilter === "all" || booking.status === statusFilter) &&
+            (!needle ||
+                [booking.clientName, booking.email ?? "", booking.serviceLabel, String(booking.id)]
+                    .some((value) => value.toLowerCase().includes(needle))),
+    )
 
     if (error) {
         return (
@@ -90,7 +112,6 @@ export default function BookingsPage() {
             {/* Header */}
             <div className="flex items-center justify-center mt-5">
                 <div>
-                    <h1 className="text-3xl font-bold text-white">Gestion des réservations</h1>
                     <p className="text-gray-400 mt-2">Planifiez et gérez toutes les sessions de studio</p>
                 </div>
             </div>
@@ -109,7 +130,7 @@ export default function BookingsPage() {
             )}
 
             {/* Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 <Card className="bg-gray-900/50 border-gray-700">
                     <CardHeader className="pb-2">
                         <CardTitle className="text-sm font-medium text-gray-400">Total réservations</CardTitle>
@@ -138,6 +159,16 @@ export default function BookingsPage() {
                         <p className="text-xs text-gray-400">{percent(pastCount)}% du total</p>
                     </CardContent>
                 </Card>
+
+                <Card className="bg-gray-900/50 border-gray-700">
+                    <CardHeader className="pb-2">
+                        <CardTitle className="text-sm font-medium text-gray-400">Annulées</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold text-red-400">{cancelledCount}</div>
+                        <p className="text-xs text-red-400">{percent(cancelledCount)}% du total</p>
+                    </CardContent>
+                </Card>
             </div>
 
             {/* Bookings List */}
@@ -147,16 +178,44 @@ export default function BookingsPage() {
                     <CardDescription className="text-gray-400">Gérez toutes les réservations de studio</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="flex items-center space-x-4 mb-6">
+                    <div className="flex flex-col gap-4 mb-6 md:flex-row md:items-center">
                         <div className="relative flex-1">
                             <Search
+                                aria-hidden="true"
                                 className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4"/>
                             <Input
+                                aria-label="Rechercher une réservation"
                                 placeholder="Rechercher par n°, client, email ou service..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                                 className="pl-10 bg-gray-800/50 border-gray-600 text-white placeholder-gray-400 focus:border-yellow-400 focus:ring-yellow-400"
                             />
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Label htmlFor="status-filter" className="text-gray-300 whitespace-nowrap">
+                                Statut
+                            </Label>
+                            <Select
+                                value={statusFilter}
+                                onValueChange={(value) => setStatusFilter(isBookingStatus(value) ? value : "all")}
+                            >
+                                <SelectTrigger
+                                    id="status-filter"
+                                    className="w-44 bg-gray-800/50 border-gray-600 text-white focus:border-yellow-400 focus:ring-yellow-400"
+                                >
+                                    <SelectValue/>
+                                </SelectTrigger>
+                                <SelectContent className="bg-gray-800 border-gray-600">
+                                    <SelectItem value="all" className="text-white hover:bg-gray-700">
+                                        Tous les statuts
+                                    </SelectItem>
+                                    {BOOKING_STATUSES.map((status) => (
+                                        <SelectItem key={status} value={status} className="text-white hover:bg-gray-700">
+                                            {STATUS_FILTER_LABELS[status]}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
                     </div>
 
@@ -170,6 +229,7 @@ export default function BookingsPage() {
                                     <TableHead className="text-gray-300">Service</TableHead>
                                     <TableHead className="text-gray-300">Date & Heure</TableHead>
                                     <TableHead className="text-gray-300">Durée</TableHead>
+                                    <TableHead className="text-gray-300">Prix</TableHead>
                                     <TableHead className="text-gray-300">Statut</TableHead>
                                     <TableHead className="text-gray-300">Réservé le</TableHead>
                                     <TableHead className="text-gray-300">Actions</TableHead>
@@ -178,13 +238,15 @@ export default function BookingsPage() {
                             <TableBody>
                                 {filteredBookings.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={8} className="text-center text-gray-400 py-6">
-                                            {bookings.length === 0 ? "Aucune réservation pour le moment." : "Aucune réservation ne correspond à la recherche."}
+                                        <TableCell colSpan={9} className="text-center text-gray-400 py-6">
+                                            {bookings.length === 0 ? "Aucune réservation pour le moment." : "Aucune réservation ne correspond aux filtres."}
                                         </TableCell>
                                     </TableRow>
                                 ) : (
                                     filteredBookings.map((booking) => {
-                                        const badge = STATUS_BADGES[booking.status]
+                                        const statusBadge = BOOKING_STATUS_BADGES[booking.status]
+                                        const timingBadge = TIMING_BADGES[booking.timing]
+                                        const isCancelled = booking.status === "cancelled"
 
                                         return (
                                             <TableRow key={booking.id} className="border-gray-700 hover:bg-gray-800/50">
@@ -216,16 +278,32 @@ export default function BookingsPage() {
                                                     </div>
                                                 </TableCell>
                                                 <TableCell className="text-gray-300">{booking.duration}</TableCell>
+                                                <TableCell
+                                                    className={booking.priceCents === null ? "text-gray-500 italic" : "text-gray-300 whitespace-nowrap"}
+                                                >
+                                                    {formatPrice(booking.priceCents)}
+                                                </TableCell>
                                                 <TableCell>
-                                                    <Badge className={badge.className}>{badge.label}</Badge>
+                                                    <div className="flex flex-wrap gap-1">
+                                                        <Badge className={statusBadge.className}>{statusBadge.label}</Badge>
+                                                        {!isCancelled && (
+                                                            <Badge className={timingBadge.className}>{timingBadge.label}</Badge>
+                                                        )}
+                                                    </div>
+                                                    {booking.cancelledAt && (
+                                                        <div className="text-xs text-gray-500 mt-1">
+                                                            le {shortDateFormatter.format(booking.cancelledAt)}
+                                                        </div>
+                                                    )}
                                                 </TableCell>
                                                 <TableCell className="text-gray-300">{shortDateFormatter.format(booking.createdAt)}</TableCell>
                                                 <TableCell>
-                                                    {booking.status === "upcoming" && (
+                                                    {booking.timing === "upcoming" && !isCancelled && (
                                                         <Button
                                                             size="sm"
                                                             variant="outline"
                                                             onClick={() => setToCancel(booking)}
+                                                            aria-label={`Annuler la réservation #${booking.id}`}
                                                             className="border-red-600 text-red-400 hover:bg-red-900/50 hover:text-red-300 bg-transparent"
                                                         >
                                                             <XCircle className="mr-1 h-3 w-3"/>
@@ -255,8 +333,8 @@ export default function BookingsPage() {
                                     {dateFormatter.format(toCancel.startAt)} de {timeFormatter.format(toCancel.startAt)} à{" "}
                                     {timeFormatter.format(toCancel.endAt)}.
                                     <br/>
-                                    La réservation sera supprimée, le créneau libéré et le client prévenu par e-mail.
-                                    Cette action est irréversible.
+                                    La réservation passera au statut « Annulée » (elle reste dans la liste), le créneau
+                                    sera libéré et le client prévenu par e-mail. Cette action est irréversible.
                                 </>
                             )}
                         </AlertDialogDescription>

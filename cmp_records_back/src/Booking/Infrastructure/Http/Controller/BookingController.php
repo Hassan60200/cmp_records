@@ -2,16 +2,26 @@
 
 namespace App\Booking\Infrastructure\Http\Controller;
 
+use App\Booking\Application\Command\CancelBookingByCustomer\CancelBookingByCustomerCommand;
+use App\Booking\Application\Command\CancelBookingByCustomer\CancelBookingByCustomerHandler;
 use App\Booking\Application\Command\CreateBooking\CreateBookingCommand;
 use App\Booking\Application\Command\CreateBooking\CreateBookingHandler;
+use App\Booking\Application\Query\GetBooking\GetBookingHandler;
+use App\Booking\Application\Query\GetBooking\GetBookingQuery;
+use App\Booking\Application\Query\ListBookableServices\ListBookableServicesHandler;
+use App\Booking\Application\Query\ListBookableServices\ListBookableServicesQuery;
 use App\Booking\Application\Query\ListBusySlots\ListBusySlotsHandler;
 use App\Booking\Application\Query\ListBusySlots\ListBusySlotsQuery;
 use App\Booking\Application\Query\ListUserBookings\ListUserBookingsHandler;
 use App\Booking\Application\Query\ListUserBookings\ListUserBookingsQuery;
 use App\Booking\Application\ReadModel\BookingView;
-use App\Booking\Domain\Enum\ServiceType;
+use App\Booking\Application\ReadModel\ServiceView;
+use App\Booking\Domain\Enum\BookingStatus;
+use App\Booking\Domain\Exception\BookingNotFoundException;
+use App\Booking\Domain\Policy\DepositPolicy;
 use App\Booking\Domain\ValueObject\TimeSlot;
-use App\Booking\Infrastructure\Http\ServiceCatalog;
+use App\Booking\Infrastructure\Clock\StudioClock;
+use App\Booking\Infrastructure\Http\ServiceJson;
 use App\Shared\Domain\ValueObject\UserId;
 use App\User\Infrastructure\Security\SecurityUser;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -23,7 +33,9 @@ use Symfony\Component\Routing\Attribute\Route;
 /**
  * Routes de réservation sous /api. Contrôleur fin : valide l'entrée HTTP, appelle le cas d'usage,
  * formate la réponse. Les exceptions du domaine sont traduites par BookingExceptionSubscriber
- * (400 créneau invalide/passé, 404 client inconnu, 409 créneau déjà pris).
+ * (400 créneau invalide/passé, service inconnu / désactivé / durée minimale non atteinte, 404 client ou réservation
+ * inconnus, 403 réservation d'un autre client,
+ * 409 créneau déjà pris / réservation déjà annulée / annulation à moins de 48 h).
  */
 #[Route('/api')]
 final class BookingController extends AbstractController
@@ -32,8 +44,18 @@ final class BookingController extends AbstractController
     // Le front envoie l'heure locale du studio, sans fuseau
     private const STUDIO_TIMEZONE = 'Europe/Paris';
 
+    /**
+     * Corps : {"service": slug ou ancien id numérique (1, 2, 3), "startAt", "endAt"}. Le prix est figé à la création
+     * et renvoyé dans "priceCents" (null si le service est sans tarif).
+     *
+     * Réponse 201 : {message, id, priceCents, status, depositCents, paymentUrl, paymentExpiresAt}.
+     * - service sans tarif : status "confirmed", champs de paiement à null (comme avant) ;
+     * - service avec prix : status "pending", acompte à payer sur paymentUrl (page Stripe Checkout) avant
+     *   paymentExpiresAt ("YYYY-MM-DD HH:MM:SS", heure de Paris), sinon la réservation est annulée.
+     * Prestataire de paiement indisponible → 503 (rien n'est réservé).
+     */
     #[Route('/bookings', name: 'api_booking_create', methods: ['POST'])]
-    public function create(Request $request, CreateBookingHandler $createBooking, ServiceCatalog $catalog): JsonResponse
+    public function create(Request $request, CreateBookingHandler $createBooking, StudioClock $clock): JsonResponse
     {
         $data = json_decode($request->getContent(), true);
         if (!\is_array($data)) {
@@ -49,11 +71,9 @@ final class BookingController extends AbstractController
             return $this->badRequest('"service" must be a string or an integer.');
         }
 
-        $service = $catalog->fromValueOrId($data['service']);
-        if (!$service instanceof ServiceType) {
-            $allowed = array_map(static fn (array $a) => "{$a['id']} ({$a['value']})", $catalog->allowed());
-
-            return $this->badRequest('Invalid "service". Allowed: '.implode(', ', $allowed));
+        $serviceSlug = ServiceJson::slugFromReference($data['service']);
+        if (null === $serviceSlug) {
+            return $this->badRequest(sprintf('Service inconnu : "%s".', $data['service']));
         }
 
         // Format strict attendu du front : "YYYY-MM-DDTHH:mm:ss" (pas de "+10 years" ni "now")
@@ -65,16 +85,51 @@ final class BookingController extends AbstractController
         }
 
         // Le client est toujours l'utilisateur du JWT : une clé "user" envoyée dans le body est ignorée.
-        $created = $createBooking(new CreateBookingCommand($this->currentUserId(), $start, $end, $service));
+        $created = $createBooking(new CreateBookingCommand($this->currentUserId(), $start, $end, $serviceSlug, $clock->now()));
 
         return new JsonResponse([
-            'message' => 'Booking created',
+            'message' => BookingStatus::PENDING === $created->status ? 'Booking pending deposit payment' : 'Booking created',
             'id' => $created->number,
+            'priceCents' => $created->priceCents,
+            'status' => $created->status->value,
+            'depositCents' => $created->depositCents,
+            'paymentUrl' => $created->paymentUrl,
+            'paymentExpiresAt' => $created->paymentExpiresAt?->setTimezone(new \DateTimeZone(StudioClock::TIMEZONE))->format('Y-m-d H:i:s'),
         ], Response::HTTP_CREATED);
     }
 
+    /**
+     * Annulation par le client de sa propre réservation ({id} = numéro de réservation), au plus tard 48 h
+     * avant le début de la séance. 200 avec le nouveau statut ; 403 réservation d'un autre client (admin compris :
+     * le studio annule via DELETE /api/bookings/{id}) ; 404 inconnue ; 409 déjà annulée ou à moins de 48 h.
+     * "deposit" : sort de l'acompte ("none", "refunded", "voided" : jamais payé, session fermée) ; 503 si le
+     * remboursement échoue (rien n'est annulé).
+     */
+    #[Route('/bookings/{id}/cancel', name: 'api_booking_cancel', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function cancel(int $id, GetBookingHandler $getBooking, CancelBookingByCustomerHandler $cancelBooking, StudioClock $clock): JsonResponse
+    {
+        $customerId = $this->currentUserId();
+        $view = $getBooking(new GetBookingQuery($id)) ?? throw new BookingNotFoundException();
+
+        $now = $clock->now();
+        $deposit = $cancelBooking(new CancelBookingByCustomerCommand($view->id, $customerId, $now));
+
+        return new JsonResponse([
+            'message' => 'Booking cancelled',
+            'id' => $view->number,
+            'status' => BookingStatus::CANCELLED->value,
+            'cancelledAt' => $now->format('Y-m-d H:i:s'),
+            'deposit' => $deposit->value,
+        ]);
+    }
+
+    /**
+     * Réservations d'un client (lui-même ou admin). "payment" : null sans acompte, sinon
+     * {status, amountCents, expiresAt, paidAt, refundedAt, paymentUrl} (dates "Y-m-d H:i:s", heure de Paris ;
+     * paymentUrl non null seulement tant que le paiement est en attente et que l'échéance n'est pas atteinte).
+     */
     #[Route('/bookings/user/{userId}', name: 'api_booking_get', requirements: ['userId' => '\d+'], methods: ['GET'])]
-    public function listForUser(int $userId, ListUserBookingsHandler $listUserBookings): JsonResponse
+    public function listForUser(int $userId, ListUserBookingsHandler $listUserBookings, StudioClock $clock): JsonResponse
     {
         if ($this->currentUserId()->toInt() !== $userId && !$this->isGranted('ROLE_ADMIN')) {
             return new JsonResponse(['message' => 'Access denied.'], Response::HTTP_FORBIDDEN);
@@ -84,6 +139,7 @@ final class BookingController extends AbstractController
         }
 
         $bookings = $listUserBookings(new ListUserBookingsQuery(UserId::fromInt($userId)));
+        $now = $clock->now();
 
         return new JsonResponse(array_map(static fn (BookingView $b) => [
             'id' => $b->number,
@@ -92,8 +148,18 @@ final class BookingController extends AbstractController
             'totalTime' => $b->totalTime,
             'createdAt' => $b->createdAt->format('Y-m-d H:i:s'),
             'updatedAt' => $b->updatedAt?->format('Y-m-d H:i:s'),
-            'service' => [
-                'name' => $b->service->name,
+            'status' => $b->status->value,
+            'cancelledAt' => $b->cancelledAt?->format('Y-m-d H:i:s'),
+            'service' => ServiceJson::ofBooking($b),
+            // Prix figé à la réservation (centimes TTC) ; null si le service était sans tarif
+            'priceCents' => $b->priceCents,
+            'payment' => null === $b->payment ? null : [
+                'status' => $b->payment->status->value,
+                'amountCents' => $b->payment->amountCents,
+                'expiresAt' => $b->payment->expiresAt->format('Y-m-d H:i:s'),
+                'paidAt' => $b->payment->paidAt?->format('Y-m-d H:i:s'),
+                'refundedAt' => $b->payment->refundedAt?->format('Y-m-d H:i:s'),
+                'paymentUrl' => $b->payment->paymentUrlAt($now),
             ],
         ], $bookings));
     }
@@ -120,10 +186,17 @@ final class BookingController extends AbstractController
         ], $listBusySlots($query)));
     }
 
+    /**
+     * Catalogue public : services actifs, dans l'ordre d'affichage, avec prix horaire (null = sans tarif), durée minimale
+     * et réglages de l'acompte (depositPercent, minDepositCents : voir ServiceJson::public).
+     */
     #[Route('/booking/services', name: 'api_service_booking', methods: ['GET'])]
-    public function services(ServiceCatalog $catalog): JsonResponse
+    public function services(ListBookableServicesHandler $listServices, DepositPolicy $depositPolicy): JsonResponse
     {
-        return new JsonResponse($catalog->getAll());
+        return new JsonResponse(array_map(
+            static fn (ServiceView $s): array => ServiceJson::public($s, $depositPolicy),
+            $listServices(new ListBookableServicesQuery()),
+        ));
     }
 
     private function currentUserId(): UserId

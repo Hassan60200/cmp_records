@@ -1,6 +1,5 @@
 "use client"
 
-import { apiUrl } from "@/lib/api"
 import type React from "react"
 
 import Link from "next/link"
@@ -23,8 +22,13 @@ import {
     Instagram,
     Youtube,
     Loader2,
+    AlertCircle,
+    CheckCircle,
 } from "lucide-react"
 import { useState } from "react"
+import { useContactForm } from "@/hooks/useContactForm"
+import { CONTACT_SUBJECTS } from "@/lib/contact"
+import { PrivacyPolicyLink } from "@/components/legal/privacy-policy-link"
 
 export default function ContactPage() {
     const [name, setName] = useState("")
@@ -32,49 +36,24 @@ export default function ContactPage() {
     const [phone, setPhone] = useState("")
     const [subject, setSubject] = useState("")
     const [message, setMessage] = useState("")
-    const [isLoading, setIsLoading] = useState(false)
-    const [successMessage, setSuccessMessage] = useState<string | null>(null)
-    const [error, setError] = useState("")
+    const { send, isSending, error, setError, successMessage } = useContactForm()
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        setError("")
-        setSuccessMessage(null)
 
-        // Validation côté client
-        if (!name || !email || !subject || !message) {
-            setError("Tous les champs marqués * sont obligatoires")
+        // Validation côté client (le back revalide)
+        if (!name.trim() || !email.trim() || !subject || !message.trim()) {
+            setError("Tous les champs marqués * sont obligatoires.")
             return
         }
 
-        setIsLoading(true)
-
-        try {
-            // Simuler un appel API - remplacez par votre endpoint
-            const response = await fetch(apiUrl("/api/contact"), {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({ name, email, phone, subject, message }),
-            })
-
-            if (response.ok) {
-                setSuccessMessage("Message envoyé avec succès ! Nous vous répondrons dans les plus brefs délais. 🎉")
-                setName("")
-                setEmail("")
-                setPhone("")
-                setSubject("")
-                setMessage("")
-            } else {
-                const data = await response.json()
-                setError(`Erreur : ${data.error || "Envoi échoué"}`)
-            }
-        } catch (err) {
-            console.log(err)
-            setError("Erreur de connexion au serveur.")
-        } finally {
-            setIsLoading(false)
+        const sent = await send({ name, email, phone, subject, message })
+        if (sent) {
+            setName("")
+            setEmail("")
+            setPhone("")
+            setSubject("")
+            setMessage("")
         }
     }
 
@@ -109,18 +88,26 @@ export default function ContactPage() {
                                 <CardContent>
                                     {/* Messages d'erreur et de succès */}
                                     {error && (
-                                        <div className="bg-red-900/50 border border-red-700 text-red-200 px-4 py-3 rounded-lg mb-6">
+                                        <div
+                                            role="alert"
+                                            className="bg-red-900/50 border border-red-700 text-red-200 px-4 py-3 rounded-lg mb-6 flex items-start"
+                                        >
+                                            <AlertCircle className="h-5 w-5 mr-2 flex-shrink-0" aria-hidden="true" />
                                             {error}
                                         </div>
                                     )}
 
                                     {successMessage && (
-                                        <div className="bg-green-900/50 border border-green-700 text-green-200 px-4 py-3 rounded-lg mb-6">
+                                        <div
+                                            role="status"
+                                            className="bg-green-900/50 border border-green-700 text-green-200 px-4 py-3 rounded-lg mb-6 flex items-start"
+                                        >
+                                            <CheckCircle className="h-5 w-5 mr-2 flex-shrink-0" aria-hidden="true" />
                                             {successMessage}
                                         </div>
                                     )}
 
-                                    <form onSubmit={handleSubmit} className="space-y-6">
+                                    <form onSubmit={handleSubmit} className="space-y-6" aria-busy={isSending}>
                                         <div className="grid md:grid-cols-2 gap-4">
                                             <div className="space-y-2">
                                                 <Label htmlFor="name" className="text-gray-300">
@@ -172,28 +159,15 @@ export default function ContactPage() {
                                                 Sujet *
                                             </Label>
                                             <Select value={subject} onValueChange={setSubject}>
-                                                <SelectTrigger className="bg-gray-800/50 border-gray-600 text-white focus:border-yellow-400 focus:ring-yellow-400">
+                                                <SelectTrigger id="subject" aria-required="true" className="bg-gray-800/50 border-gray-600 text-white focus:border-yellow-400 focus:ring-yellow-400">
                                                     <SelectValue placeholder="Sélectionnez un sujet" />
                                                 </SelectTrigger>
                                                 <SelectContent className="bg-gray-800 border-gray-600">
-                                                    <SelectItem value="booking" className="text-white hover:bg-gray-700">
-                                                        Réservation de studio
-                                                    </SelectItem>
-                                                    <SelectItem value="pricing" className="text-white hover:bg-gray-700">
-                                                        Tarifs et devis
-                                                    </SelectItem>
-                                                    <SelectItem value="services" className="text-white hover:bg-gray-700">
-                                                        Informations sur nos services
-                                                    </SelectItem>
-                                                    <SelectItem value="collaboration" className="text-white hover:bg-gray-700">
-                                                        Collaboration artistique
-                                                    </SelectItem>
-                                                    <SelectItem value="technical" className="text-white hover:bg-gray-700">
-                                                        Support technique
-                                                    </SelectItem>
-                                                    <SelectItem value="other" className="text-white hover:bg-gray-700">
-                                                        Autre
-                                                    </SelectItem>
+                                                    {CONTACT_SUBJECTS.map(({ value, label }) => (
+                                                        <SelectItem key={value} value={value} className="text-white hover:bg-gray-700">
+                                                            {label}
+                                                        </SelectItem>
+                                                    ))}
                                                 </SelectContent>
                                             </Select>
                                         </div>
@@ -212,12 +186,17 @@ export default function ContactPage() {
                                             />
                                         </div>
 
+                                        <p className="text-sm text-gray-400">
+                                            Vos données sont utilisées uniquement pour répondre à votre message. En savoir
+                                            plus : <PrivacyPolicyLink />.
+                                        </p>
+
                                         <Button
                                             type="submit"
                                             className="w-full bg-yellow-400 text-black hover:bg-yellow-500 font-semibold"
-                                            disabled={isLoading}
+                                            disabled={isSending}
                                         >
-                                            {isLoading ? (
+                                            {isSending ? (
                                                 <>
                                                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                                     Envoi en cours...

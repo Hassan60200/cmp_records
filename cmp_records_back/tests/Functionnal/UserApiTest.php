@@ -33,6 +33,79 @@ final class UserApiTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(400);
     }
 
+    public function testRegistrationSendsAWelcomeEmail(): void
+    {
+        $this->api('POST', '/api/registration', body: [
+            'email' => 'Bienvenue@Test.com',
+            'password' => self::PASSWORD,
+            'firstName' => 'Nouveau',
+            'lastName' => 'Client',
+            'cellPhone' => '0611223344',
+        ]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertEmailCount(1);
+        $email = $this->getMailerMessage();
+        $this->assertEmailAddressContains($email, 'To', 'bienvenue@test.com');
+        $this->assertEmailHeaderSame($email, 'Subject', 'Bienvenue chez CMP Records');
+        $this->assertEmailHtmlBodyContains($email, 'Bonjour Nouveau');
+        $this->assertEmailHtmlBodyContains($email, static::getContainer()->getParameter('app.frontend_url').'/booking');
+    }
+
+    public function testRefusedRegistrationSendsNoEmail(): void
+    {
+        $this->createUser('pris@test.com');
+
+        $this->api('POST', '/api/registration', body: [
+            'email' => 'pris@test.com',
+            'password' => self::PASSWORD,
+            'firstName' => 'New',
+            'lastName' => 'User',
+            'cellPhone' => '0611223344',
+        ]);
+
+        $this->assertResponseStatusCodeSame(400);
+        $this->assertEmailCount(0);
+    }
+
+    public function testRegistrationStoresTheNormalizedPhoneNumber(): void
+    {
+        $this->api('POST', '/api/registration', body: [
+            'email' => 'tel@test.com',
+            'password' => self::PASSWORD,
+            'firstName' => 'New',
+            'lastName' => 'User',
+            'cellPhone' => '06 12 34 56 78',
+        ]);
+
+        $this->assertResponseIsSuccessful();
+
+        $this->em->clear();
+        $stored = $this->em->getConnection()->fetchOne('SELECT cell_phone FROM users WHERE email = ?', ['tel@test.com']);
+        $this->assertSame('0612345678', $stored);
+    }
+
+    public function testRegistrationRejectsAnInvalidPhoneNumber(): void
+    {
+        $this->api('POST', '/api/registration', body: [
+            'email' => 'tel@test.com',
+            'password' => self::PASSWORD,
+            'firstName' => 'New',
+            'lastName' => 'User',
+            'cellPhone' => '+44 7911 123456',
+        ]);
+
+        $this->assertResponseStatusCodeSame(400);
+        $this->assertSame(
+            'Le numéro de téléphone doit contenir 10 chiffres et commencer par 0 (ex. 06 12 34 56 78).',
+            $this->responseJson()['message'],
+        );
+        $this->assertFalse(
+            $this->em->getConnection()->fetchOne('SELECT id FROM users WHERE email = ?', ['tel@test.com']),
+            'aucun compte créé',
+        );
+    }
+
     public function testRegisteredUserCanLogIn(): void
     {
         $this->api('POST', '/api/registration', body: [
@@ -130,6 +203,17 @@ final class UserApiTest extends ApiTestCase
         $this->assertArrayNotHasKey('password', $data);
     }
 
+    public function testProfileEditNormalizesThePhoneNumber(): void
+    {
+        $customer = $this->createUser('client@test.com');
+
+        $this->api('PATCH', '/api/user/'.$customer->getId(), $customer, ['cellPhone' => '+33 7 00 00 00 01']);
+        $this->assertResponseIsSuccessful();
+
+        $this->api('GET', '/api/users/'.$customer->getId(), $customer);
+        $this->assertSame('0700000001', $this->responseJson()['cellPhone']);
+    }
+
     public function testProfileEditRejectsATooLongPhoneNumber(): void
     {
         $customer = $this->createUser('client@test.com');
@@ -152,10 +236,13 @@ final class UserApiTest extends ApiTestCase
         $this->api('GET', '/admin/bookings', $admin);
         $this->assertResponseIsSuccessful();
         $booking = $this->responseJson()[0];
-        $this->assertSame(['id', 'startAt', 'endAt', 'totalTime', 'createdAt', 'user', 'service'], array_keys($booking));
+        $this->assertSame(['id', 'startAt', 'endAt', 'totalTime', 'createdAt', 'status', 'cancelledAt', 'user', 'service', 'priceCents'], array_keys($booking));
+        $this->assertSame('confirmed', $booking['status']);
         $this->assertSame('01:30:00', $booking['totalTime']);
         $this->assertSame('client@test.com', $booking['user']['email']);
-        $this->assertSame(['id' => 'recording', 'name' => 'RECORDING'], $booking['service']);
+        // "id" et "name" : contrat historique (slug et code en majuscules de l'ancienne énumération) ; "label" : nom du service
+        $this->assertSame(['id' => 'recording', 'name' => 'RECORDING', 'slug' => 'recording', 'label' => 'Enregistrement'], $booking['service']);
+        $this->assertNull($booking['priceCents'], 'service sans tarif');
     }
 
     /**

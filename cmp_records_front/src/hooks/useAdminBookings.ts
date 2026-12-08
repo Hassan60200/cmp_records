@@ -1,9 +1,11 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { apiFetch } from "@/lib/api"
-import { formatDuration, getBookingStatus, getServiceLabel, parseApiDate, sortBookings } from "@/lib/bookings"
-import type { BookingStatus } from "@/lib/bookings"
+import { apiFetch, readApiError } from "@/lib/api"
+import { formatDuration, getBookingTiming, parseApiDate, sortBookings } from "@/lib/bookings"
+import type { BookingStatus, BookingTiming } from "@/lib/bookings"
+import { getServiceLabel, getServiceSlug } from "@/lib/services"
+import type { ApiBookingService } from "@/lib/services"
 
 // Réponse brute de GET /admin/bookings (AdminBookingController)
 interface ApiAdminBooking {
@@ -12,6 +14,8 @@ interface ApiAdminBooking {
     endAt: string
     totalTime: string | null
     createdAt: string
+    status: BookingStatus
+    cancelledAt: string | null // "YYYY-MM-DD HH:mm:ss"
     // Tous les champs sont null si le client a été supprimé
     user: {
         id: number | null
@@ -19,22 +23,24 @@ interface ApiAdminBooking {
         lastName: string | null
         email: string | null
     }
-    service: {
-        id: string // "recording" | "mixing" | "production"
-        name: string // "RECORDING" | ...
-    }
+    service: ApiBookingService
+    priceCents: number | null // prix figé ; null = service sans tarif
 }
 
 export interface AdminBooking {
     id: number
     clientName: string
     email: string | null
+    serviceSlug: string
     serviceLabel: string
+    priceCents: number | null
     startAt: Date
     endAt: Date
     duration: string
     createdAt: Date
     status: BookingStatus
+    cancelledAt: Date | null
+    timing: BookingTiming
 }
 
 const toAdminBooking = (raw: ApiAdminBooking, now: Date): AdminBooking => {
@@ -44,12 +50,38 @@ const toAdminBooking = (raw: ApiAdminBooking, now: Date): AdminBooking => {
         id: raw.id,
         clientName: fullName || raw.user.email || "Client supprimé",
         email: raw.user.email,
-        serviceLabel: getServiceLabel(raw.service.name),
+        serviceSlug: getServiceSlug(raw.service),
+        serviceLabel: getServiceLabel(raw.service),
+        priceCents: raw.priceCents ?? null,
         startAt: parseApiDate(raw.startAt),
         endAt,
         duration: formatDuration(raw.totalTime),
         createdAt: parseApiDate(raw.createdAt),
-        status: getBookingStatus(endAt, now),
+        status: raw.status,
+        cancelledAt: raw.cancelledAt ? parseApiDate(raw.cancelledAt) : null,
+        timing: getBookingTiming(endAt, now),
+    }
+}
+
+export type AdminCancellationResult =
+    | { outcome: "cancelled" }
+    | { outcome: "alreadyCancelled" | "notFound" | "error"; message: string }
+
+/**
+ * Annulation par le studio : DELETE /api/bookings/{id} (annulation logique, 204 sans corps).
+ * 409 = déjà annulée (seul cas de 409 côté admin, par le client entre-temps par exemple), 404 = inconnue.
+ */
+export async function requestAdminCancellation(id: number): Promise<AdminCancellationResult> {
+    try {
+        const res = await apiFetch(`/api/bookings/${id}`, { method: "DELETE" })
+        if (res.status === 404) return { outcome: "notFound", message: "Cette réservation n'existe plus." }
+        if (res.status === 409)
+            return { outcome: "alreadyCancelled", message: await readApiError(res, "Cette réservation est déjà annulée.") }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return { outcome: "cancelled" }
+    } catch (err) {
+        console.error("Erreur lors de l'annulation :", err)
+        return { outcome: "error", message: "Impossible d'annuler la réservation. Réessayez." }
     }
 }
 
@@ -80,24 +112,35 @@ export function useAdminBookings() {
         void refresh()
     }, [refresh])
 
-    /** Annule (supprime) une réservation ; le back prévient le client par e-mail si la séance est à venir. */
+    /**
+     * Annulation par le studio (DELETE /api/bookings/{id}, annulation logique, 204) : la réservation reste
+     * dans la liste avec le statut "cancelled". Le back prévient le client par e-mail si la séance n'a pas commencé.
+     */
     const cancelBooking = useCallback(async (id: number): Promise<{ ok: true } | { ok: false; message: string }> => {
-        try {
-            const res = await apiFetch(`/api/bookings/${id}`, { method: "DELETE" })
-            if (res.status === 404) {
-                setBookings((prev) => prev.filter((b) => b.id !== id))
-                return { ok: false, message: "Cette réservation n'existe plus." }
-            }
-            if (!res.ok) throw new Error(`HTTP ${res.status}`)
-            setBookings((prev) => prev.filter((b) => b.id !== id))
-            return { ok: true }
-        } catch (err) {
-            console.error("Erreur lors de l'annulation :", err)
-            return { ok: false, message: "Impossible d'annuler la réservation. Réessayez." }
-        }
+        const markCancelled = (cancelledAt: Date | null) =>
+            setBookings((prev) =>
+                prev.map((b) => (b.id === id ? { ...b, status: "cancelled", cancelledAt: cancelledAt ?? b.cancelledAt } : b)),
+            )
+        const result = await requestAdminCancellation(id)
+        if (result.outcome === "notFound") setBookings((prev) => prev.filter((b) => b.id !== id))
+        // 204 sans corps : date d'annulation approximée côté navigateur
+        else if (result.outcome === "cancelled") markCancelled(new Date())
+        else if (result.outcome === "alreadyCancelled") markCancelled(null)
+        return result.outcome === "cancelled" ? { ok: true } : { ok: false, message: result.message }
     }, [])
 
-    const upcomingCount = bookings.filter((b) => b.status === "upcoming").length
+    const active = bookings.filter((b) => b.status !== "cancelled")
+    const upcomingCount = active.filter((b) => b.timing === "upcoming").length
+    const cancelledCount = bookings.length - active.length
 
-    return { bookings, upcomingCount, pastCount: bookings.length - upcomingCount, isLoading, error, refresh, cancelBooking }
+    return {
+        bookings,
+        upcomingCount,
+        pastCount: active.length - upcomingCount,
+        cancelledCount,
+        isLoading,
+        error,
+        refresh,
+        cancelBooking,
+    }
 }

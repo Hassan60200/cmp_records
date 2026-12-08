@@ -15,6 +15,7 @@ final class GetUserHandler
     {
         $user = $this->users->findById($query->userId);
 
-        return null === $user ? null : UserView::fromUser($user);
+        // Un compte supprimé (anonymisé) n'existe plus pour l'API
+        return null === $user || $user->isDeleted() ? null : UserView::fromUser($user);
     }
 }

@@ -3,7 +3,9 @@
 namespace App\User\Application\Command\RegisterUser;
 
 use App\Shared\Domain\ValueObject\UserId;
+use App\User\Application\Policy\PasswordPolicy;
 use App\User\Application\Port\PasswordHasherInterface;
+use App\User\Application\Port\UserNotifierInterface;
 use App\User\Domain\Entity\User;
 use App\User\Domain\Exception\EmailAlreadyUsedException;
 use App\User\Domain\Exception\InvalidUserDataException;
@@ -17,6 +19,7 @@ final class RegisterUserHandler
     public function __construct(
         private readonly UserRepositoryInterface $users,
         private readonly PasswordHasherInterface $hasher,
+        private readonly UserNotifierInterface $notifier,
     ) {}
 
     /**
@@ -25,9 +28,7 @@ final class RegisterUserHandler
      */
     public function __invoke(RegisterUserCommand $command): UserId
     {
-        if ('' === $command->plainPassword) {
-            throw new InvalidUserDataException('"password" must not be blank.');
-        }
+        PasswordPolicy::assertAcceptable($command->plainPassword);
 
         $email = Email::fromString($command->email);
         if (null !== $this->users->findByEmail($email)) {
@@ -42,6 +43,9 @@ final class RegisterUserHandler
         );
 
         $this->users->save($user);
+
+        // Après l'enregistrement : le compte existe même si l'e-mail de bienvenue ne part pas
+        $this->notifier->userRegistered($user);
 
         return $user->getId() ?? throw new \LogicException('The user id is assigned on save.');
     }

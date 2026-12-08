@@ -2,7 +2,6 @@
 
 namespace App\Booking\Application\Command\CreateBooking;
 
-use App\Booking\Domain\Enum\ServiceType;
 use App\Shared\Domain\ValueObject\UserId;
 
 final class CreateBookingCommand
@@ -11,6 +10,9 @@ final class CreateBookingCommand
         public readonly UserId $userId,
         public readonly \DateTimeImmutable $startAt,
         public readonly \DateTimeImmutable $endAt,
-        public readonly ServiceType $service,
+        /** Slug du service ("recording"…). */
+        public readonly string $serviceSlug,
+        /** Heure courante du studio (départ du délai de paiement de l'acompte) ; null : maintenant. */
+        public readonly ?\DateTimeImmutable $now = null,
     ) {}
 }

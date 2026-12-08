@@ -1,6 +1,6 @@
 "use client"
 
-import { apiUrl, readApiError } from "@/lib/api"
+import { apiFetch, readApiError } from "@/lib/api"
 import type React from "react"
 
 import {useState} from "react"
@@ -37,11 +37,9 @@ export default function ForgotPasswordPage() {
         }
 
         try {
-            const response = await fetch(apiUrl("/forgot/password"), {
+            const response = await apiFetch("/forgot/password", {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
+                auth: false,
                 body: JSON.stringify({email}),
             })
 

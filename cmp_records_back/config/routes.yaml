@@ -10,3 +10,15 @@ user_controllers:
         path: ../src/User/Infrastructure/Http/Controller/
         namespace: App\User\Infrastructure\Http\Controller
     type: attribute
+
+contact_controllers:
+    resource:
+        path: ../src/Contact/Infrastructure/Http/Controller/
+        namespace: App\Contact\Infrastructure\Http\Controller
+    type: attribute
+
+reporting_controllers:
+    resource:
+        path: ../src/Reporting/Infrastructure/Http/Controller/
+        namespace: App\Reporting\Infrastructure\Http\Controller
+    type: attribute

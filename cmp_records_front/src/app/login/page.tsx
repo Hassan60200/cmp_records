@@ -1,6 +1,6 @@
 "use client"
 
-import { apiUrl } from "@/lib/api"
+import { apiFetch, readApiError } from "@/lib/api"
 import {useState} from "react"
 import {useRouter} from "next/navigation"
 import Link from "next/link"
@@ -11,6 +11,7 @@ import {Label} from "@/components/ui/label"
 import {Alert, AlertDescription} from "@/components/ui/alert"
 import {Eye, EyeOff, Loader2, Mail, Lock, AlertCircle, CheckCircle} from 'lucide-react'
 import {useAuth} from "@/hooks/useAuth"
+import type {User} from "@/hooks/useAuth"
 
 export default function LoginPage() {
     const router = useRouter()
@@ -31,28 +32,33 @@ export default function LoginPage() {
         setSuccess("")
 
         try {
-            const response = await fetch(apiUrl("/api/login"), {
+            // Le back pose le JWT dans le cookie HttpOnly BEARER et ne renvoie que l'utilisateur.
+            // auth: false : un 401 ici signifie « identifiants invalides », pas « session expirée »
+            const response = await apiFetch("/api/login", {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
+                auth: false,
                 body: JSON.stringify({
                     email: formData.email,
                     password: formData.password,
                 }),
             })
 
-            const data = await response.json()
+            if (!response.ok) {
+                // 401 identifiants invalides, 403 origine refusée, 429 trop de tentatives : message de l'API
+                setError(await readApiError(response, "Email ou mot de passe incorrect"))
+                return
+            }
 
-            if (response.ok && data.token && data.user) {
+            const data: { user?: User } = await response.json()
+            if (data.user) {
                 setSuccess("Connexion réussie ! Redirection en cours...")
 
                 // Utiliser la fonction login du hook useAuth
-                await login(data.token, formData.email, data.user.id)
-                router.push("/profile")
+                await login(data.user)
+                router.push("/account/profile")
                 router.refresh()
             } else {
-                setError(data.message || "Email ou mot de passe incorrect")
+                setError("Réponse inattendue du serveur. Veuillez réessayer.")
             }
         } catch (error) {
             console.error("Erreur de connexion:", error)

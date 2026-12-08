@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Semaine type du studio : une ligne par jour (day_of_week ISO, 1 = lundi), créée par Version20261207125258
+    avec les horaires par défaut (ouvert, 09:00-22:00). Heures "HH:MM" en VARCHAR(5) (type time_of_day, 24:00 = minuit).
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                          https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Booking\Domain\Entity\OpeningDay" table="opening_hours">
+        <id name="dayOfWeek" type="smallint" column="day_of_week">
+            <generator strategy="NONE"/>
+        </id>
+
+        <field name="open" type="boolean" column="is_open"/>
+        <field name="opensAt" type="time_of_day" column="opens_at" length="5"/>
+        <field name="closesAt" type="time_of_day" column="closes_at" length="5"/>
+    </entity>
+</doctrine-mapping>

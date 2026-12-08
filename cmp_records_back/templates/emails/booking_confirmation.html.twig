@@ -95,18 +95,37 @@
 
         <div class="detail-row">
             <span class="label">Date et heure de début :</span>
-            <span class="value">{{ booking.startAt|date('d/m/Y à H:i') }}</span>
+            <span class="value">{{ booking.startAt|date('d/m/Y à H:i', false) }}</span>
         </div>
 
         <div class="detail-row">
             <span class="label">Date et heure de fin :</span>
-            <span class="value">{{ booking.endAt|date('d/m/Y à H:i') }}</span>
+            <span class="value">{{ booking.endAt|date('d/m/Y à H:i', false) }}</span>
         </div>
 
         <div class="detail-row">
             <span class="label">Durée totale :</span>
             <span class="value">{{ booking.totalTime }} heures</span>
         </div>
+
+        <div class="detail-row">
+            <span class="label">Prix TTC :</span>
+            <span class="value">{{ booking.price ?? 'tarif communiqué par le studio' }}</span>
+        </div>
+
+        {% if deposit is defined and deposit and deposit.paid %}
+        <div class="detail-row">
+            <span class="label">Acompte payé en ligne :</span>
+            <span class="value">{{ deposit.amount }}</span>
+        </div>
+
+        {% if deposit.balance %}
+        <div class="detail-row">
+            <span class="label">Reste à régler au studio :</span>
+            <span class="value">{{ deposit.balance }}</span>
+        </div>
+        {% endif %}
+        {% endif %}
 
         <div class="detail-row">
             <span class="label">Date de réservation :</span>

@@ -5,6 +5,8 @@ import { UserInfo } from "./user-info"
 import { ServiceSelection } from "./service-selection"
 import { DateTimeSelection } from "./date-time-selection"
 import { SubmitButton } from "./submit-button"
+import { BookingSummary } from "./booking-summary"
+import { DepositTerms } from "./deposit-terms"
 import type { User } from "@/hooks/useAuth"
 import type { useBooking } from "@/hooks/useBooking"
 
@@ -47,26 +49,49 @@ export function BookingForm({ isAuthenticated, user, booking }: BookingFormProps
               services={booking.services}
               selectedServiceId={booking.selectedServiceId}
               selectedService={booking.selectedService}
-              selectedDuration={booking.selectedDuration}
               isLoadingServices={booking.isLoadingServices}
+              servicesError={booking.servicesError}
               onServiceChange={booking.handleServiceChange}
-              onDurationChange={booking.handleDurationChange}
-              calculatePrice={booking.calculatePrice}
+              onRetry={() => void booking.getServices()}
             />
 
             <DateTimeSelection
                 selectedDate={booking.selectedDate}
                 selectedStartTime={booking.selectedStartTime}
                 selectedEndTime={booking.selectedEndTime}
-                selectedDuration={booking.selectedDuration}
-                timeSlots={booking.timeSlots}
+                minDuration={booking.selectedService ? booking.minDuration : null}
+                startTimeSlots={booking.startTimeSlots}
+                endTimeSlots={booking.endTimeSlots}
+                minDate={booking.availability?.period.from}
+                maxDate={booking.availability?.period.to}
+                dateUnavailableMessage={booking.dateUnavailableMessage}
                 onDateChange={booking.handleDateChange}
                 onTimeChange={() => {}} // fallback non utilisé ici
                 onStartTimeChange={booking.handleStartTimeChange}
                 onEndTimeChange={booking.handleEndTimeChange}
             />
 
-            <SubmitButton isLoading={booking.isLoading} isFormValid={booking.isFormValid()} />
+            <BookingSummary
+              service={booking.selectedService}
+              durationMinutes={booking.selectedDurationMinutes}
+              estimatedPriceCents={booking.estimatedPriceCents}
+              depositEstimate={booking.depositEstimate}
+            />
+
+            {booking.requiresDeposit && (
+              <DepositTerms
+                accepted={booking.cgvAccepted}
+                onAcceptedChange={booking.setCgvAccepted}
+                disabled={booking.isLoading || booking.isRedirectingToPayment}
+              />
+            )}
+
+            <SubmitButton
+              isLoading={booking.isLoading}
+              isRedirecting={booking.isRedirectingToPayment}
+              isFormValid={booking.isFormValid()}
+              requiresDeposit={booking.requiresDeposit}
+            />
           </form>
         </CardContent>
       </Card>

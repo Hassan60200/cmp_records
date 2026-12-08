@@ -2,10 +2,12 @@
 
 namespace App\Booking\Infrastructure\Persistence\Doctrine;
 
+use App\Booking\Application\ReadModel\BookingPaymentView;
 use App\Booking\Application\ReadModel\BookingReadModelInterface;
 use App\Booking\Application\ReadModel\BookingView;
 use App\Booking\Application\ReadModel\CustomerView;
-use App\Booking\Domain\Enum\ServiceType;
+use App\Booking\Domain\Enum\BookingStatus;
+use App\Booking\Domain\Enum\PaymentStatus;
 use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Shared\Domain\ValueObject\UserId;
 use Doctrine\DBAL\Connection;
@@ -61,6 +63,9 @@ final class DbalBookingReadModel implements BookingReadModelInterface
             ->from('booking', 'b')
             ->where('b.start_at < :to')
             ->andWhere('b.end_at > :from')
+            // Une réservation annulée libère son créneau
+            ->andWhere('b.status <> :cancelled')
+            ->setParameter('cancelled', BookingStatus::CANCELLED->value)
             ->setParameter('from', $from, Types::DATETIME_IMMUTABLE)
             ->setParameter('to', $to, Types::DATETIME_IMMUTABLE)
             ->orderBy('b.start_at', 'ASC')
@@ -73,6 +78,25 @@ final class DbalBookingReadModel implements BookingReadModelInterface
             ),
             $rows,
         );
+    }
+
+    public function findConfirmedOverlapping(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        $rows = $this->select()
+            ->addSelect('u.first_name AS customer_first_name', 'u.last_name AS customer_last_name', 'u.email AS customer_email')
+            ->innerJoin('b', 'users', 'u', 'u.id = b.user_id')
+            ->where('b.start_at < :to')
+            ->andWhere('b.end_at > :from')
+            ->andWhere('b.status = :confirmed')
+            ->setParameter('confirmed', BookingStatus::CONFIRMED->value)
+            // Heures murales du studio : DBAL écrit "Y-m-d H:i:s" de l'objet, sans conversion de fuseau
+            ->setParameter('from', $from, Types::DATETIME_IMMUTABLE)
+            ->setParameter('to', $to, Types::DATETIME_IMMUTABLE)
+            ->orderBy('b.start_at', 'ASC')
+            ->addOrderBy('b.id', 'ASC')
+            ->fetchAllAssociative();
+
+        return array_map($this->toView(...), $rows);
     }
 
     public function customerExists(UserId $userId): bool
@@ -88,8 +112,14 @@ final class DbalBookingReadModel implements BookingReadModelInterface
     private function select(): QueryBuilder
     {
         return $this->connection->createQueryBuilder()
-            ->select('b.id', 'b.uuid', 'b.user_id', 'b.start_at', 'b.end_at', 'b.total_time', 'b.service', 'b.created_at', 'b.updated_at')
-            ->from('booking', 'b');
+            ->select('b.id', 'b.uuid', 'b.user_id', 'b.start_at', 'b.end_at', 'b.total_time', 'b.created_at', 'b.updated_at', 'b.status', 'b.cancelled_at', 'b.price_cents', 'b.hourly_price_cents')
+            ->addSelect('s.slug AS service_slug', 's.name AS service_name')
+            ->addSelect('p.status AS payment_status', 'p.amount_cents AS payment_amount_cents', 'p.expires_at AS payment_expires_at')
+            ->addSelect('p.paid_at AS payment_paid_at', 'p.refunded_at AS payment_refunded_at', 'p.checkout_url AS payment_checkout_url')
+            ->from('booking', 'b')
+            ->innerJoin('b', 'service', 's', 's.id = b.service_id')
+            // Un paiement au plus par réservation (payment.booking_id unique)
+            ->leftJoin('b', 'payment', 'p', 'p.booking_id = b.uuid');
     }
 
     /**
@@ -114,10 +144,35 @@ final class DbalBookingReadModel implements BookingReadModelInterface
             startAt: new \DateTimeImmutable($row['start_at']),
             endAt: new \DateTimeImmutable($row['end_at']),
             totalTime: (string) $row['total_time'],
-            service: ServiceType::from($row['service']),
+            serviceSlug: (string) $row['service_slug'],
+            serviceName: (string) $row['service_name'],
             createdAt: new \DateTimeImmutable($row['created_at']),
             updatedAt: null === $row['updated_at'] ? null : new \DateTimeImmutable($row['updated_at']),
+            status: BookingStatus::from($row['status']),
+            cancelledAt: null === $row['cancelled_at'] ? null : new \DateTimeImmutable($row['cancelled_at']),
             customer: $customer,
+            priceCents: null === $row['price_cents'] ? null : (int) $row['price_cents'],
+            hourlyPriceCents: null === $row['hourly_price_cents'] ? null : (int) $row['hourly_price_cents'],
+            payment: $this->toPaymentView($row),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function toPaymentView(array $row): ?BookingPaymentView
+    {
+        if (null === $row['payment_status']) {
+            return null;
+        }
+
+        return new BookingPaymentView(
+            status: PaymentStatus::from($row['payment_status']),
+            amountCents: (int) $row['payment_amount_cents'],
+            expiresAt: new \DateTimeImmutable($row['payment_expires_at']),
+            paidAt: null === $row['payment_paid_at'] ? null : new \DateTimeImmutable($row['payment_paid_at']),
+            refundedAt: null === $row['payment_refunded_at'] ? null : new \DateTimeImmutable($row['payment_refunded_at']),
+            checkoutUrl: null === $row['payment_checkout_url'] ? null : (string) $row['payment_checkout_url'],
         );
     }
 }
