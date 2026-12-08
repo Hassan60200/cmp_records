@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { AlertCircle, Search, Edit, Trash2, Mail, Phone } from "lucide-react"
-import { isAdminUser, useAdminUsers } from "@/hooks/useAdminUsers"
+import { formatRegistrationDate, isAdminUser, useAdminUsers } from "@/hooks/useAdminUsers"
 import type { AdminUser } from "@/hooks/useAdminUsers"
 
 const ROLE_BADGES = {
@@ -16,6 +16,41 @@ const ROLE_BADGES = {
 } as const
 
 const fullName = (user: AdminUser): string => `${user.firstName} ${user.lastName}`.trim() || user.email
+
+const TABLE_COLUMNS = 6
+
+const pluralize = (count: number, singular: string, plural: string): string => (count > 1 ? plural : singular)
+
+const unknownDateHint = (count: number): string =>
+    count > 0
+        ? `Mois en cours, heure de Paris ; ${count} ${pluralize(count, "compte", "comptes")} à date inconnue non ${pluralize(count, "compté", "comptés")}`
+        : "Mois en cours, heure de Paris ; comptes à date inconnue non comptés"
+
+function RegistrationDate({ createdAt }: { createdAt: string | null }) {
+    const formatted = formatRegistrationDate(createdAt)
+    return formatted ? (
+        <time dateTime={createdAt?.slice(0, 10)}>{formatted}</time>
+    ) : (
+        <span className="text-gray-500">Date inconnue</span>
+    )
+}
+
+function BookingCounts({ user }: { user: AdminUser }) {
+    const { bookingsCount, cancelledBookingsCount } = user
+    return (
+        <div>
+            <div className="text-white">
+                {bookingsCount}
+                <span className="sr-only"> {pluralize(bookingsCount, "réservation", "réservations")}</span>
+            </div>
+            {cancelledBookingsCount > 0 && (
+                <div className="text-xs text-gray-500">
+                    +{cancelledBookingsCount} {pluralize(cancelledBookingsCount, "annulée", "annulées")}
+                </div>
+            )}
+        </div>
+    )
+}
 
 function StatCard({ title, value, hint }: { title: string; value: string; hint?: string }) {
     return (
@@ -33,7 +68,8 @@ function StatCard({ title, value, hint }: { title: string; value: string; hint?:
 
 export default function UsersPage() {
     const [searchTerm, setSearchTerm] = useState("")
-    const { users, adminCount, customerCount, isLoading, error, refresh } = useAdminUsers()
+    const { users, adminCount, customerCount, newThisMonthCount, unknownDateCount, isLoading, error, refresh } =
+        useAdminUsers()
 
     const needle = searchTerm.trim().toLowerCase()
     const filteredUsers = needle
@@ -57,10 +93,15 @@ export default function UsersPage() {
             </div>
 
             {/* Stats Cards : calculées sur la liste renvoyée par GET /admin/users */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6" aria-busy={isLoading}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6" aria-busy={isLoading}>
                 <StatCard title="Total comptes" value={count(users.length)} hint="Comptes supprimés exclus" />
                 <StatCard title="Clients" value={count(customerCount)} />
                 <StatCard title="Administrateurs" value={count(adminCount)} />
+                <StatCard
+                    title="Nouveaux ce mois"
+                    value={count(newThisMonthCount)}
+                    hint={isLoading || error ? "Mois en cours, heure de Paris" : unknownDateHint(unknownDateCount)}
+                />
             </div>
 
             {error && (
@@ -112,21 +153,23 @@ export default function UsersPage() {
                             <TableHeader>
                                 <TableRow className="border-gray-700 hover:bg-gray-800/50">
                                     <TableHead className="text-gray-300">Utilisateur</TableHead>
-                                    <TableHead className="text-gray-300">Contact</TableHead>
+                                    <TableHead className="hidden md:table-cell text-gray-300">Contact</TableHead>
                                     <TableHead className="text-gray-300">Rôle</TableHead>
+                                    <TableHead className="hidden sm:table-cell text-gray-300">Inscrit le</TableHead>
+                                    <TableHead className="text-gray-300">Réservations</TableHead>
                                     <TableHead className="text-gray-300">Actions</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody aria-busy={isLoading}>
                                 {isLoading ? (
                                     <TableRow>
-                                        <TableCell colSpan={4} className="text-center text-gray-400 py-6" role="status">
+                                        <TableCell colSpan={TABLE_COLUMNS} className="text-center text-gray-400 py-6" role="status">
                                             Chargement des utilisateurs...
                                         </TableCell>
                                     </TableRow>
                                 ) : filteredUsers.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={4} className="text-center text-gray-400 py-6">
+                                        <TableCell colSpan={TABLE_COLUMNS} className="text-center text-gray-400 py-6">
                                             {error
                                                 ? "Liste indisponible."
                                                 : users.length === 0
@@ -144,9 +187,20 @@ export default function UsersPage() {
                                                     <div>
                                                         <div className="font-medium text-white">{name}</div>
                                                         <div className="text-sm text-gray-400">ID : {user.id}</div>
+                                                        {/* Sur petit écran : e-mail et date d'inscription sous le nom (colonnes masquées) */}
+                                                        <div className="md:hidden text-sm text-gray-300 break-all">{user.email}</div>
+                                                        <div className="sm:hidden text-xs text-gray-400">
+                                                            {formatRegistrationDate(user.createdAt) ? (
+                                                                <>
+                                                                    Inscrit le <RegistrationDate createdAt={user.createdAt} />
+                                                                </>
+                                                            ) : (
+                                                                "Date d'inscription inconnue"
+                                                            )}
+                                                        </div>
                                                     </div>
                                                 </TableCell>
-                                                <TableCell>
+                                                <TableCell className="hidden md:table-cell">
                                                     <div className="space-y-1">
                                                         <div className="flex items-center text-gray-300">
                                                             <Mail className="mr-2 h-3 w-3" aria-hidden="true" />
@@ -164,6 +218,12 @@ export default function UsersPage() {
                                                 </TableCell>
                                                 <TableCell>
                                                     <Badge className={role.className}>{role.label}</Badge>
+                                                </TableCell>
+                                                <TableCell className="hidden sm:table-cell text-gray-300">
+                                                    <RegistrationDate createdAt={user.createdAt} />
+                                                </TableCell>
+                                                <TableCell>
+                                                    <BookingCounts user={user} />
                                                 </TableCell>
                                                 <TableCell>
                                                     {/* Boutons pas encore branchés (aucune action côté front) */}
