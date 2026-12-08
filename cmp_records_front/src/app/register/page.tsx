@@ -79,8 +79,8 @@ export default function RegisterPage() {
             } else {
                 setError(`Erreur : ${await readApiError(response, "Inscription échouée")}`)
             }
-        } catch (err) {
-            console.log(err)
+        } catch {
+            // Échec réseau (API injoignable) : le message suffit, aucun détail technique à afficher
             setError("Erreur de connexion au serveur.")
         } finally {
             setIsLoading(false)

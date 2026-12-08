@@ -62,9 +62,9 @@ export default function ResetPasswordConfirmPage() {
         // 400 {error} jeton invalide, 403 {message} origine refusée…
         setError(await readApiError(response, "Une erreur est survenue"))
       }
-    } catch (err) {
+    } catch {
+      // Échec réseau (API injoignable) : le message suffit, aucun détail technique à afficher
       setError("Erreur de connexion au serveur")
-      console.log("Erreur de connexion:", err)
     } finally {
       setIsLoading(false)
     }
