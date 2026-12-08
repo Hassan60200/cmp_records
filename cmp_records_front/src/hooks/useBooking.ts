@@ -18,6 +18,8 @@ import {
 } from "@/lib/studio-availability"
 import type { StudioAvailability } from "@/lib/studio-availability"
 import { formatPrice, prorateCents } from "@/lib/money"
+import { estimateDeposit, isTrustedCheckoutUrl, serviceMayRequireDeposit } from "@/lib/deposit"
+import type { DepositEstimate } from "@/lib/deposit"
 import { minDurationProblem, sortServices } from "@/lib/services"
 import type { BookableService } from "@/lib/services"
 
@@ -26,6 +28,11 @@ interface ApiCreatedBooking {
     message: string
     id: number
     priceCents: number | null // prix figé à la création ; null = service sans tarif
+    // "pending" : acompte à payer sur paymentUrl (Stripe Checkout) avant paymentExpiresAt ; "confirmed" : aucun acompte
+    status: "pending" | "confirmed"
+    depositCents: number | null
+    paymentUrl: string | null
+    paymentExpiresAt: string | null // "YYYY-MM-DD HH:mm:ss", heure murale de Paris
 }
 
 /** Réservation qui vient d'être créée (affichée dans le message de succès). */
@@ -85,6 +92,10 @@ export function useBooking() {
     const [servicesError, setServicesError] = useState<string>("")
     const [error, setError] = useState<string>("")
     const [success, setSuccess] = useState<string>("")
+    // Case « J'accepte les CGV » (obligatoire si un acompte est demandé ; non envoyée au back, qui ne l'enregistre pas)
+    const [cgvAccepted, setCgvAccepted] = useState(false)
+    // Réservation créée en attente d'acompte : le navigateur part vers Stripe Checkout
+    const [isRedirectingToPayment, setIsRedirectingToPayment] = useState(false)
 
     // Service choisi, retrouvé par son id (= slug, chaîne comme la valeur du <select>)
     const selectedService = useMemo(
@@ -142,6 +153,15 @@ export function useBooking() {
         selectedService?.hourlyPriceCents != null && selectedDurationMinutes !== null
             ? prorateCents(selectedService.hourlyPriceCents, selectedDurationMinutes)
             : null
+    // Acompte en ligne : pourcentage et minimum du service (GET /api/booking/services), même calcul que le back.
+    // Durée choisie : l'estimation tranche (acompte < minimum → aucun) ; sinon, tout service à prix positif en demande un.
+    const depositEstimate: DepositEstimate | null = selectedService
+        ? estimateDeposit(selectedService, estimatedPriceCents)
+        : null
+    const requiresDeposit =
+        depositEstimate !== null
+            ? depositEstimate.depositCents !== null
+            : serviceMayRequireDeposit(selectedService?.hourlyPriceCents ?? null)
 
     /** Raison du refus de la séance choisie (null si réservable d'après les infos du front ; le back tranche). */
     const selectedSlotProblem = (): string | null => {
@@ -271,6 +291,7 @@ export function useBooking() {
         if (toMinutes(selectedEndTime) <= toMinutes(selectedStartTime)) return false
         // Horaires, fermetures, passé, chevauchement (en heure murale du studio) et durée minimale du service
         if (!selectedDay || selectedSlotProblem() !== null) return false
+        if (requiresDeposit && !cgvAccepted) return false
         return !!user
     }
 
@@ -280,6 +301,7 @@ export function useBooking() {
         setSelectedDate("")
         setSelectedStartTime("")
         setSelectedEndTime("")
+        setCgvAccepted(false)
     }
 
     // Création (sans ISO)
@@ -294,7 +316,13 @@ export function useBooking() {
             else if (!selectedStartTime) setError("Veuillez choisir une heure de début")
             else if (!selectedEndTime) setError("Veuillez choisir une heure de fin")
             else if (dateUnavailableMessage) setError(dateUnavailableMessage)
-            else setError(selectedSlotProblem() ?? "Créneau invalide ou déjà réservé")
+            else {
+                const slotProblem = selectedSlotProblem()
+                if (slotProblem) setError(slotProblem)
+                else if (requiresDeposit && !cgvAccepted)
+                    setError("Veuillez accepter les conditions générales de vente pour réserver.")
+                else setError("Créneau invalide ou déjà réservé")
+            }
             return false
         }
 
@@ -325,6 +353,24 @@ export function useBooking() {
 
             if (response.ok) {
                 const created = (await response.json()) as ApiCreatedBooking
+
+                // Acompte à payer : redirection vers la page Stripe Checkout renvoyée par le back
+                if (created.status === "pending") {
+                    if (!isTrustedCheckoutUrl(created.paymentUrl)) {
+                        console.error("URL de paiement refusée :", created.paymentUrl)
+                        setError(
+                            `Votre réservation #${created.id} est en attente d'acompte, mais le lien de paiement reçu est invalide. ` +
+                                "Sans paiement, elle sera annulée automatiquement et le créneau libéré. Retrouvez-la dans « Mes réservations » ou contactez le studio si le problème persiste.",
+                        )
+                        void getBookings()
+                        resetForm()
+                        return false
+                    }
+                    setIsRedirectingToPayment(true)
+                    window.location.assign(created.paymentUrl)
+                    return true
+                }
+
                 setSuccess(
                     createdBookingMessage({ id: created.id, serviceName: selectedService.name, priceCents: created.priceCents }),
                 )
@@ -344,8 +390,23 @@ export function useBooking() {
 
                 resetForm()
                 return true
+            } else if (response.status === 409) {
+                // Créneau pris entre-temps (par un autre client, réservation confirmée ou en attente d'acompte)
+                const message = await readApiError(response, "Ce créneau est déjà réservé.")
+                setError(`${message} Le calendrier a été mis à jour : choisissez un autre créneau.`)
+                void getBookings()
+                return false
+            } else if (response.status === 503) {
+                // Prestataire de paiement indisponible (rien n'est réservé) ou verrou de réservation non obtenu
+                setError(
+                    await readApiError(
+                        response,
+                        "Le paiement en ligne est momentanément indisponible. Aucune réservation n'a été enregistrée, veuillez réessayer dans quelques minutes.",
+                    ),
+                )
+                return false
             } else {
-                // 400 (service, durée minimale, horaires, fermeture), 409 (créneau pris) : message du back affiché tel quel
+                // 400 (service, durée minimale, horaires, fermeture), 429 : message du back affiché tel quel
                 setError(await readApiError(response, "Erreur lors de la création de la réservation"))
                 return false
             }
@@ -357,6 +418,17 @@ export function useBooking() {
             setIsLoading(false)
         }
     }
+
+    // Retour arrière depuis Stripe avec une page restaurée du cache (bfcache) : bouton réactivé, créneaux relus
+    useEffect(() => {
+        const onPageShow = (event: PageTransitionEvent) => {
+            if (!event.persisted) return
+            setIsRedirectingToPayment(false)
+            void getBookings()
+        }
+        window.addEventListener("pageshow", onPageShow)
+        return () => window.removeEventListener("pageshow", onPageShow)
+    }, [])
 
     // Initialisation
     useEffect(() => {
@@ -375,6 +447,10 @@ export function useBooking() {
         selectedEndTime,
         selectedDurationMinutes,
         estimatedPriceCents,
+        requiresDeposit,
+        depositEstimate,
+        cgvAccepted,
+        isRedirectingToPayment,
         minDuration,
         calendarEvents,
         isLoading,
@@ -395,6 +471,7 @@ export function useBooking() {
         handleDateChange,
         handleStartTimeChange,
         handleEndTimeChange,
+        setCgvAccepted,
         createBooking,
         resetForm,
 

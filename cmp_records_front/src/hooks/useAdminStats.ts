@@ -17,17 +17,29 @@ export interface AdminStatsRevenue {
     unpricedBookings: number
 }
 
-export interface AdminStatsTotals extends AdminStatsRevenue {
+/**
+ * Acomptes payés en ligne (totaux et chaque mois, pas par service), rattachés au mois de la séance :
+ * `depositsCollectedCents` = payés (y compris remboursés ensuite), `depositsRefundedCents` = remboursés,
+ * `depositsNetCents` = différence. Indépendants du chiffre d'affaires (prix figés des confirmées).
+ */
+export interface AdminStatsDeposits {
+    depositsCollectedCents: number
+    depositsRefundedCents: number
+    depositsNetCents: number
+}
+
+export interface AdminStatsTotals extends AdminStatsRevenue, AdminStatsDeposits {
     confirmedBookings: number
     cancelledBookings: number
-    pendingBookings: number
+    pendingBookings: number // en attente d'acompte, exclues de tous les autres chiffres
+    unpaidExpiredBookings: number // annulées faute de paiement de l'acompte (ni annulation, ni taux d'annulation)
     cancellationRate: number // pourcentage arrondi à 0,1
     bookedHours: number
     newCustomers: number
     unreadMessages: number
 }
 
-export interface AdminStatsMonth extends AdminStatsRevenue {
+export interface AdminStatsMonth extends AdminStatsRevenue, AdminStatsDeposits {
     month: string // "YYYY-MM"
     confirmedBookings: number
     cancelledBookings: number

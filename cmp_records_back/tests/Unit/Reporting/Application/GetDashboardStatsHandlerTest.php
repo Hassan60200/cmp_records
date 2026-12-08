@@ -18,7 +18,7 @@ final class GetDashboardStatsHandlerTest extends TestCase
         $readModel = new class implements DashboardStatsReadModelInterface {
             public function bookingFiguresByMonth(StatsPeriod $period): array
             {
-                return [new MonthlyBookingFigures('2026-01', 2, 1, 1, 150, 12050, 1), new MonthlyBookingFigures('2026-03', 1, 0, 0, 60, 4001, 0)];
+                return [new MonthlyBookingFigures('2026-01', 2, 1, 1, 150, 12050, 1), new MonthlyBookingFigures('2026-03', 1, 0, 0, 60, 4001, 0, 2, 1365, 500)];
             }
 
             public function newCustomersByMonth(StatsPeriod $period): array
@@ -58,9 +58,9 @@ final class GetDashboardStatsHandlerTest extends TestCase
         ));
 
         $this->assertSame([
-            ['month' => '2026-01', 'confirmed' => 2, 'cancelled' => 1, 'newCustomers' => 0, 'confirmedMinutes' => 150, 'revenueCents' => 12050, 'unpriced' => 1],
-            ['month' => '2026-02', 'confirmed' => 0, 'cancelled' => 0, 'newCustomers' => 4, 'confirmedMinutes' => 0, 'revenueCents' => 0, 'unpriced' => 0],
-            ['month' => '2026-03', 'confirmed' => 1, 'cancelled' => 0, 'newCustomers' => 0, 'confirmedMinutes' => 60, 'revenueCents' => 4001, 'unpriced' => 0],
+            ['month' => '2026-01', 'confirmed' => 2, 'cancelled' => 1, 'newCustomers' => 0, 'confirmedMinutes' => 150, 'revenueCents' => 12050, 'unpriced' => 1, 'depositsCollectedCents' => 0, 'depositsRefundedCents' => 0],
+            ['month' => '2026-02', 'confirmed' => 0, 'cancelled' => 0, 'newCustomers' => 4, 'confirmedMinutes' => 0, 'revenueCents' => 0, 'unpriced' => 0, 'depositsCollectedCents' => 0, 'depositsRefundedCents' => 0],
+            ['month' => '2026-03', 'confirmed' => 1, 'cancelled' => 0, 'newCustomers' => 0, 'confirmedMinutes' => 60, 'revenueCents' => 4001, 'unpriced' => 0, 'depositsCollectedCents' => 1365, 'depositsRefundedCents' => 500],
         ], $stats->monthly);
         $this->assertSame(3, $stats->confirmed);
         $this->assertSame(1, $stats->cancelled);
@@ -71,6 +71,10 @@ final class GetDashboardStatsHandlerTest extends TestCase
         $this->assertSame(7, $stats->unreadMessages);
         $this->assertSame(16051, $stats->revenueCents);
         $this->assertSame(1, $stats->unpriced);
+        // Acomptes et réservations jamais payées (hors annulées)
+        $this->assertSame(2, $stats->unpaidExpired);
+        $this->assertSame(1365, $stats->depositsCollectedCents);
+        $this->assertSame(500, $stats->depositsRefundedCents);
         // Répartition par service reprise telle quelle du read model (services actifs + inactifs avec réservations)
         $this->assertSame(['recording', 'mixing'], array_map(static fn (ServiceFigures $s) => $s->service, $stats->services));
         $this->assertSame([0, 3], array_map(static fn (ServiceFigures $s) => $s->confirmed, $stats->services));

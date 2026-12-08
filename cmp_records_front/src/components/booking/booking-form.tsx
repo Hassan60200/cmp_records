@@ -6,6 +6,7 @@ import { ServiceSelection } from "./service-selection"
 import { DateTimeSelection } from "./date-time-selection"
 import { SubmitButton } from "./submit-button"
 import { BookingSummary } from "./booking-summary"
+import { DepositTerms } from "./deposit-terms"
 import type { User } from "@/hooks/useAuth"
 import type { useBooking } from "@/hooks/useBooking"
 
@@ -74,9 +75,23 @@ export function BookingForm({ isAuthenticated, user, booking }: BookingFormProps
               service={booking.selectedService}
               durationMinutes={booking.selectedDurationMinutes}
               estimatedPriceCents={booking.estimatedPriceCents}
+              depositEstimate={booking.depositEstimate}
             />
 
-            <SubmitButton isLoading={booking.isLoading} isFormValid={booking.isFormValid()} />
+            {booking.requiresDeposit && (
+              <DepositTerms
+                accepted={booking.cgvAccepted}
+                onAcceptedChange={booking.setCgvAccepted}
+                disabled={booking.isLoading || booking.isRedirectingToPayment}
+              />
+            )}
+
+            <SubmitButton
+              isLoading={booking.isLoading}
+              isRedirecting={booking.isRedirectingToPayment}
+              isFormValid={booking.isFormValid()}
+              requiresDeposit={booking.requiresDeposit}
+            />
           </form>
         </CardContent>
       </Card>

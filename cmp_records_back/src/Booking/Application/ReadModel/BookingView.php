@@ -30,5 +30,7 @@ final class BookingView
         public readonly ?int $priceCents = null,
         /** Prix horaire figé (centimes TTC) ; null si le service était sans tarif à la réservation. */
         public readonly ?int $hourlyPriceCents = null,
+        /** Acompte en ligne ; null si aucun acompte n'a été demandé (service sans tarif, acompte sous le minimum, réservation antérieure). */
+        public readonly ?BookingPaymentView $payment = null,
     ) {}
 }

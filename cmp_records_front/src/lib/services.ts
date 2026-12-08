@@ -13,6 +13,8 @@ export interface BookableService {
     priced: boolean
     minDurationMinutes: number // multiple de 30
     displayOrder: number
+    depositPercent: number // pourcentage d'acompte en ligne (BOOKING_DEPOSIT_PERCENT), identique pour tous les services
+    minDepositCents: number // acompte minimal (DepositPolicy::MINIMUM_CENTS) : en dessous, aucun acompte demandé
 }
 
 /** Service d'une réservation dans les listes (ServiceJson::ofBooking). `slug` et `label` peuvent manquer sur une ancienne réponse. */

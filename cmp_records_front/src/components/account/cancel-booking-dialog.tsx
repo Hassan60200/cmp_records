@@ -35,7 +35,8 @@ export function CancelBookingDialog({ booking, isCancelling, error, onClose, onC
                                 {booking.serviceLabel}, le {dateFormatter.format(booking.startAt)} de{" "}
                                 {timeFormatter.format(booking.startAt)} à {timeFormatter.format(booking.endAt)}.
                                 <br />
-                                Le créneau sera libéré. Cette action est irréversible.
+                                Le créneau sera libéré. Si vous avez payé un acompte, il vous sera intégralement remboursé ;
+                                un paiement en attente sera abandonné. Cette action est irréversible.
                             </>
                         )}
                     </AlertDialogDescription>

@@ -8,6 +8,7 @@ use App\Booking\Domain\Entity\Booking;
 use App\Booking\Domain\Repository\BookingRepositoryInterface;
 use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Shared\Domain\ValueObject\UserId;
+use App\Tests\Unit\Booking\DepositFixture;
 use App\Tests\Unit\Booking\ServiceFixture;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
@@ -30,7 +31,7 @@ final class CancelBookingsOfDeletedAccountHandlerTest extends TestCase
 
         $repository = new DeletedAccountBookingRepository([$inTwoHours, $nextWeek, $inProgress, $past, $alreadyCancelled]);
         $notifier = new RecordingCancelNotifier();
-        $handler = new CancelBookingsOfDeletedAccountHandler($repository, $notifier);
+        $handler = new CancelBookingsOfDeletedAccountHandler($repository, $notifier, DepositFixture::noDeposit());
 
         $count = $handler(new CancelBookingsOfDeletedAccountCommand(UserId::fromInt(7), $now));
 

@@ -4,6 +4,7 @@ namespace App\Booking\Infrastructure\Http;
 
 use App\Booking\Application\ReadModel\BookingView;
 use App\Booking\Application\ReadModel\ServiceView;
+use App\Booking\Domain\Policy\DepositPolicy;
 use App\Booking\Domain\ValueObject\Money;
 
 /**
@@ -42,9 +43,15 @@ final class ServiceJson
     /**
      * Catalogue public (GET /api/booking/services). "id" = slug, valeur à renvoyer dans le champ "service" de POST /api/bookings.
      *
+     * Acompte en ligne : "depositPercent" (BOOKING_DEPOSIT_PERCENT) et "minDepositCents" (DepositPolicy::MINIMUM_CENTS),
+     * mêmes valeurs pour tous les services (répétées pour garder un tableau de services). Le front en déduit l'acompte
+     * d'une séance comme DepositPolicy::depositFor : prix = intdiv(hourlyPriceCents × minutes + 30, 60) ;
+     * acompte = intdiv(prix × depositPercent + 50, 100) ; demandé seulement si hourlyPriceCents n'est pas null et
+     * acompte ≥ minDepositCents (sinon réservation confirmée d'emblée).
+     *
      * @return array<string, mixed>
      */
-    public static function public(ServiceView $service): array
+    public static function public(ServiceView $service, DepositPolicy $depositPolicy): array
     {
         return [
             'id' => $service->slug,
@@ -57,6 +64,8 @@ final class ServiceJson
             'priced' => null !== $service->hourlyPriceCents,
             'minDurationMinutes' => $service->minDurationMinutes,
             'displayOrder' => $service->displayOrder,
+            'depositPercent' => $depositPolicy->percent(),
+            'minDepositCents' => DepositPolicy::MINIMUM_CENTS,
         ];
     }
 

@@ -104,6 +104,10 @@
         </div>
     </div>
 
+    {% if deposit is defined and deposit and deposit.refunded %}
+    <p>Votre acompte de <strong>{{ deposit.amount }}</strong> vous est <strong>intégralement remboursé</strong> sur le moyen de paiement utilisé (délai bancaire habituel : 5 à 10 jours ouvrés).</p>
+    {% endif %}
+
     <p>Le créneau est de nouveau libre. Vous pouvez réserver une autre séance à tout moment depuis notre site.</p>
 
     <p>Pour toute question sur cette annulation, n'hésitez pas à nous contacter.</p>

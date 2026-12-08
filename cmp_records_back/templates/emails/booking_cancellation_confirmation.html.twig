@@ -108,6 +108,12 @@
         </div>
     </div>
 
+    {% if deposit is defined and deposit and deposit.refunded %}
+    <p>Votre acompte de <strong>{{ deposit.amount }}</strong> vous est <strong>intégralement remboursé</strong> sur le moyen de paiement utilisé (délai bancaire habituel : 5 à 10 jours ouvrés).</p>
+    {% elseif deposit is defined and deposit and deposit.kept %}
+    <p>L'annulation intervenant <strong>moins de 48 h</strong> avant le début de la séance, l'acompte de <strong>{{ deposit.amount }}</strong> reste acquis au studio, conformément à nos conditions.</p>
+    {% endif %}
+
     {% if accountDeleted|default(false) %}
     <p>Vos données personnelles ont été effacées. Vous pourrez créer un nouveau compte à tout moment pour réserver une séance.</p>
     {% else %}

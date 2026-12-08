@@ -3,6 +3,7 @@
 namespace App\Reporting\Infrastructure\Persistence\Doctrine;
 
 use App\Booking\Domain\Enum\BookingStatus;
+use App\Booking\Domain\Enum\PaymentStatus;
 use App\Reporting\Application\ReadModel\DashboardStatsReadModelInterface;
 use App\Reporting\Application\ReadModel\MonthlyBookingFigures;
 use App\Reporting\Application\ReadModel\PopularSlot;
@@ -14,6 +15,10 @@ use Doctrine\DBAL\ParameterType;
 
 /**
  * Statistiques admin en requêtes SQL agrégées (MySQL), sur les tables des contextes Booking, User et Contact.
+ *
+ * Acomptes (table payment) : rattachés, comme les réservations, au mois de la **séance** ; « encaissés » = payés
+ * (statut paid ou refunded), « remboursés » = refunded. Une réservation annulée dont l'acompte n'a jamais été payé
+ * (paiement expired) est comptée à part (unpaid_expired), pas comme une annulation.
  *
  * Fuseaux (aucun CONVERT_TZ : les tables de fuseaux de MySQL sont souvent absentes, notamment dans le conteneur) :
  * - booking.start_at / end_at sont l'heure locale du studio (Europe/Paris, saisie du client, sans fuseau) :
@@ -38,18 +43,25 @@ final class DbalDashboardStatsReadModel implements DashboardStatsReadModelInterf
             <<<'SQL'
                 SELECT DATE_FORMAT(b.start_at, '%Y-%m') AS month,
                        SUM(b.status = :confirmed) AS confirmed,
-                       SUM(b.status = :cancelled) AS cancelled,
+                       SUM(b.status = :cancelled AND (p.status IS NULL OR p.status <> :expired)) AS cancelled,
+                       COALESCE(SUM(b.status = :cancelled AND p.status = :expired), 0) AS unpaid_expired,
                        SUM(b.status = :pending) AS pending,
                        COALESCE(SUM(CASE WHEN b.status = :confirmed THEN TIMESTAMPDIFF(MINUTE, b.start_at, b.end_at) END), 0) AS confirmed_minutes,
                        COALESCE(SUM(CASE WHEN b.status = :confirmed THEN b.price_cents END), 0) AS revenue_cents,
-                       SUM(b.status = :confirmed AND b.price_cents IS NULL) AS unpriced
+                       SUM(b.status = :confirmed AND b.price_cents IS NULL) AS unpriced,
+                       COALESCE(SUM(CASE WHEN p.status IN (:paid, :refunded) THEN p.amount_cents END), 0) AS deposits_collected_cents,
+                       COALESCE(SUM(CASE WHEN p.status = :refunded THEN p.amount_cents END), 0) AS deposits_refunded_cents
                 FROM booking b
+                LEFT JOIN payment p ON p.booking_id = b.uuid
                 WHERE b.start_at >= :start AND b.start_at < :end
                 GROUP BY DATE_FORMAT(b.start_at, '%Y-%m')
                 ORDER BY month
                 SQL,
             [
                 ...$this->statuses(),
+                'expired' => PaymentStatus::EXPIRED->value,
+                'paid' => PaymentStatus::PAID->value,
+                'refunded' => PaymentStatus::REFUNDED->value,
                 ...$this->studioBounds($period),
             ],
         );
@@ -62,6 +74,9 @@ final class DbalDashboardStatsReadModel implements DashboardStatsReadModelInterf
             (int) $row['confirmed_minutes'],
             (int) $row['revenue_cents'],
             (int) $row['unpriced'],
+            (int) $row['unpaid_expired'],
+            (int) $row['deposits_collected_cents'],
+            (int) $row['deposits_refunded_cents'],
         ), $rows);
     }
 

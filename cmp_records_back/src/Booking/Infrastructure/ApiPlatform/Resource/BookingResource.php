@@ -18,6 +18,10 @@ use App\Booking\Infrastructure\ApiPlatform\State\DeleteBookingProcessor;
  * Création : POST /api/bookings (BookingController::create). Annulation client : POST /api/bookings/{id}/cancel.
  * Liste par client : GET /api/bookings/user/{userId}. Créneaux occupés : GET /api/booking/slots.
  * Catalogue : GET /api/booking/services.
+ *
+ * "payment" : null sans acompte, sinon {status, amountCents, expiresAt, paidAt, refundedAt, paymentUrl}
+ * (BookingPaymentOutput ; paymentUrl seulement tant que le paiement est en attente et non échu). Accès : le client
+ * propriétaire ou un admin (sécurité de l'opération Get).
  */
 #[ApiResource(
     shortName: 'Booking',
@@ -28,6 +32,9 @@ use App\Booking\Infrastructure\ApiPlatform\State\DeleteBookingProcessor;
         new Delete(security: "is_granted('ROLE_ADMIN')", processor: DeleteBookingProcessor::class),
     ],
     provider: BookingProvider::class,
+    // Champs nuls renvoyés explicitement ("payment": null, "paymentUrl": null, "cancelledAt": null…) au lieu d'être
+    // omis (comportement par défaut d'API Platform) : même forme que GET /api/bookings/user/{id}
+    normalizationContext: ['skip_null_values' => false],
 )]
 final class BookingResource
 {
@@ -50,9 +57,14 @@ final class BookingResource
         public string $serviceName = '',
         /** Prix figé de la séance (centimes TTC) ; null si le service était sans tarif à la réservation. */
         public ?int $priceCents = null,
+        /** Acompte en ligne (null si aucun acompte n'a été demandé). */
+        public ?BookingPaymentOutput $payment = null,
     ) {}
 
-    public static function fromView(BookingView $view): self
+    /**
+     * @param \DateTimeImmutable $now heure courante du studio (StudioClock) : décide si l'URL de paiement est encore exposée
+     */
+    public static function fromView(BookingView $view, \DateTimeImmutable $now): self
     {
         return new self(
             id: $view->number,
@@ -68,6 +80,7 @@ final class BookingResource
             cancelledAt: $view->cancelledAt,
             serviceName: $view->serviceName,
             priceCents: $view->priceCents,
+            payment: null === $view->payment ? null : BookingPaymentOutput::fromView($view->payment, $now),
         );
     }
 }

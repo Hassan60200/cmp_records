@@ -9,7 +9,9 @@ use App\Booking\Application\Query\GetBooking\GetBookingHandler;
 use App\Booking\Application\Query\GetBooking\GetBookingQuery;
 use App\Booking\Application\Query\ListAllBookings\ListAllBookingsHandler;
 use App\Booking\Application\Query\ListAllBookings\ListAllBookingsQuery;
+use App\Booking\Application\ReadModel\BookingView;
 use App\Booking\Infrastructure\ApiPlatform\Resource\BookingResource;
+use App\Booking\Infrastructure\Clock\StudioClock;
 
 /**
  * @implements ProviderInterface<BookingResource>
@@ -19,6 +21,7 @@ final class BookingProvider implements ProviderInterface
     public function __construct(
         private readonly GetBookingHandler $getBooking,
         private readonly ListAllBookingsHandler $listAllBookings,
+        private readonly StudioClock $clock,
     ) {}
 
     /**
@@ -26,8 +29,12 @@ final class BookingProvider implements ProviderInterface
      */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): object|array|null
     {
+        $now = $this->clock->now();
         if ($operation instanceof CollectionOperationInterface) {
-            return array_map(BookingResource::fromView(...), ($this->listAllBookings)(new ListAllBookingsQuery()));
+            return array_map(
+                static fn (BookingView $view): BookingResource => BookingResource::fromView($view, $now),
+                ($this->listAllBookings)(new ListAllBookingsQuery()),
+            );
         }
 
         $number = filter_var($uriVariables['id'] ?? null, \FILTER_VALIDATE_INT);
@@ -37,6 +44,6 @@ final class BookingProvider implements ProviderInterface
 
         $view = ($this->getBooking)(new GetBookingQuery($number));
 
-        return null === $view ? null : BookingResource::fromView($view);
+        return null === $view ? null : BookingResource::fromView($view, $now);
     }
 }

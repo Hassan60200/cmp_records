@@ -1,5 +1,6 @@
 import { Receipt } from "lucide-react"
-import { formatPrice } from "@/lib/money"
+import { formatCents, formatPrice } from "@/lib/money"
+import type { DepositEstimate } from "@/lib/deposit"
 import { formatMinutes } from "@/lib/services"
 import type { BookableService } from "@/lib/services"
 
@@ -7,13 +8,16 @@ interface BookingSummaryProps {
     service: BookableService | null
     durationMinutes: number | null
     estimatedPriceCents: number | null
+    /** Acompte et solde estimés avec le pourcentage et le minimum du service (null : service sans tarif). */
+    depositEstimate: DepositEstimate | null
 }
 
 /**
  * Récapitulatif de la séance choisie : durée et **estimation** du prix (prix horaire × durée, arrondi au centime).
- * Le prix définitif est calculé et figé par le back à la création de la réservation.
+ * Le prix définitif est calculé et figé par le back à la création de la réservation. Service à prix positif :
+ * acompte payé en ligne et reste à payer au studio, eux aussi estimés (le montant exact est affiché par Stripe).
  */
-export function BookingSummary({ service, durationMinutes, estimatedPriceCents }: BookingSummaryProps) {
+export function BookingSummary({ service, durationMinutes, estimatedPriceCents, depositEstimate }: BookingSummaryProps) {
     if (!service || durationMinutes === null) return null
 
     let price: string
@@ -38,7 +42,23 @@ export function BookingSummary({ service, durationMinutes, estimatedPriceCents }
                 <dd className="text-gray-200">{formatMinutes(durationMinutes)}</dd>
                 <dt className="text-gray-400">Prix estimé</dt>
                 <dd className="font-medium text-yellow-300">{price}</dd>
+                {depositEstimate && depositEstimate.depositCents !== null && (
+                    <>
+                        <dt className="text-gray-400">Acompte en ligne</dt>
+                        <dd className="font-medium text-white">
+                            {formatPrice(depositEstimate.depositCents)} TTC ({depositEstimate.percent} %)
+                        </dd>
+                        <dt className="text-gray-400">Reste à payer au studio</dt>
+                        <dd className="text-gray-200">{formatPrice(depositEstimate.balanceCents)} TTC</dd>
+                    </>
+                )}
             </dl>
+            {depositEstimate && depositEstimate.depositCents === null && depositEstimate.balanceCents > 0 && (
+                <p className="text-xs text-gray-400">
+                    Aucun acompte en ligne : son montant serait inférieur à {formatCents(depositEstimate.minDepositCents)}. La
+                    séance est réglée au studio.
+                </p>
+            )}
             {service.hourlyPriceCents !== null && service.hourlyPriceCents > 0 && (
                 <p className="text-xs text-gray-400">
                     Estimation : prix horaire × durée, arrondi au centime. Le prix définitif est fixé à la confirmation de

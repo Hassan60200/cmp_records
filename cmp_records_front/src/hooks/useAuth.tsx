@@ -38,8 +38,10 @@ interface AuthState {
 // Seule donnée d'auth gardée dans le navigateur : l'id de l'utilisateur (pas un secret), pour retrouver son
 // profil au rechargement. Le JWT est dans le cookie HttpOnly BEARER, illisible en JavaScript.
 const USER_ID_KEY = "userId"
-// Clés des versions précédentes (JWT et e-mail en localStorage), supprimées au chargement
-const LEGACY_KEYS = ["jwt", "token", "email"]
+// Clés des versions précédentes (JWT et e-mail en localStorage), supprimées au chargement. "pendingDepositPayments" :
+// palliatif temporaire de la branche de l'acompte (URL Stripe des paiements en attente), remplacé par `payment` des
+// réservations ; nettoyage des navigateurs qui l'ont encore, à retirer quand plus aucun ne peut l'avoir.
+const LEGACY_KEYS = ["jwt", "token", "email", "pendingDepositPayments"]
 
 const LOGGED_OUT: AuthState = { isAuthenticated: false, user: null, isLoading: false }
 

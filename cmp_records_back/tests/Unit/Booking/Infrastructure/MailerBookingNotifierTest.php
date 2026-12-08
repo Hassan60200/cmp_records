@@ -12,6 +12,7 @@ use App\User\Domain\ValueObject\Email;
 use App\User\Domain\ValueObject\PersonName;
 use App\User\Domain\ValueObject\PhoneNumber;
 use App\User\Domain\ValueObject\ResetTokenHash;
+use App\Tests\Unit\Booking\InMemoryPaymentRepository;
 use App\Tests\Unit\Booking\InMemoryServiceRepository;
 use App\Tests\Unit\Booking\ServiceFixture;
 use PHPUnit\Framework\TestCase;
@@ -118,6 +119,7 @@ final class MailerBookingNotifierTest extends TestCase
             ])),
             $users,
             new InMemoryServiceRepository([self::service()]),
+            new InMemoryPaymentRepository(),
             new NullLogger(),
             'no-reply@test.com',
         );
