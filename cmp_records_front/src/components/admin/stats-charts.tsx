@@ -17,6 +17,8 @@ ChartJS.register(CategoryScale, LinearScale, BarElement, ArcElement, Tooltip, Le
 
 const AXIS_COLOR = "rgb(156, 163, 175)" // gray-400
 const GRID_COLOR = "rgba(75, 85, 99, 0.4)" // gray-600
+// Largeur maximale d'une barre : sans elle, la période « Mois en cours » (un seul mois) occupe toute la largeur
+const MAX_BAR_THICKNESS = 64
 
 export interface MonthlyBookingsPoint {
     label: string // ex. "janv. 2026"
@@ -29,8 +31,18 @@ export function MonthlyBookingsChart({ points, ariaLabel }: { points: MonthlyBoo
     const data = {
         labels: points.map((p) => p.label),
         datasets: [
-            { label: "Confirmées", data: points.map((p) => p.confirmed), backgroundColor: "rgba(250, 204, 21, 0.8)" },
-            { label: "Annulées", data: points.map((p) => p.cancelled), backgroundColor: "rgba(239, 68, 68, 0.6)" },
+            {
+                label: "Confirmées",
+                data: points.map((p) => p.confirmed),
+                backgroundColor: "rgba(250, 204, 21, 0.8)",
+                maxBarThickness: MAX_BAR_THICKNESS,
+            },
+            {
+                label: "Annulées",
+                data: points.map((p) => p.cancelled),
+                backgroundColor: "rgba(239, 68, 68, 0.6)",
+                maxBarThickness: MAX_BAR_THICKNESS,
+            },
         ],
     }
 
@@ -70,6 +82,7 @@ export function MonthlyRevenueChart({ points, ariaLabel }: { points: MonthlyReve
                 label: "Chiffre d'affaires",
                 data: points.map((p) => p.revenueCents / 100),
                 backgroundColor: "rgba(52, 211, 153, 0.75)",
+                maxBarThickness: MAX_BAR_THICKNESS,
             },
         ],
     }

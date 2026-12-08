@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { apiFetch, readApiError } from "@/lib/api"
+import { studioNow } from "@/lib/studio-availability"
 
 // Réponse brute de GET /admin/stats (AdminStatsController, contexte Reporting)
 
@@ -81,24 +82,35 @@ export interface AdminStats {
     popularSlots: AdminStatsPopularSlot[] // 5 au plus
 }
 
-export const STATS_PERIOD_MONTHS = [3, 6, 12] as const
+/** Périodes proposées, en mois calendaires mois courant inclus : 1 = mois en cours seulement. */
+export const STATS_PERIOD_MONTHS = [1, 3, 6, 12] as const
 export type StatsPeriodMonths = (typeof STATS_PERIOD_MONTHS)[number]
+
+export const statsPeriodLabel = (months: StatsPeriodMonths): string => (months === 1 ? "Mois en cours" : `${months} mois`)
 
 const DEFAULT_PERIOD_MONTHS: StatsPeriodMonths = 6
 
-// Date locale "YYYY-MM-DD" (pas toISOString, qui passe en UTC et peut décaler d'un jour)
-const formatLocalDate = (date: Date): string =>
-    [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-")
+const pad2 = (n: number): string => String(n).padStart(2, "0")
 
 /**
- * Query string de la période : du 1er du mois M-(n-1) au dernier jour du mois courant.
- * 6 mois = valeur par défaut du back : aucun paramètre.
+ * Bornes "YYYY-MM-DD" (incluses) : du 1er du mois M-(n-1) au dernier jour du mois M, M = mois courant **à Paris**
+ * (`studioNow()`, jamais le fuseau du navigateur ni toISOString). Calcul sur l'année et le mois seulement : aucun
+ * objet Date n'est converti. 12 mois tiennent dans la limite du back (fin strictement avant début + 1 an).
  */
+export const getStatsPeriod = (months: StatsPeriodMonths, now: Date = new Date()): { from: string; to: string } => {
+    const [year, month] = studioNow(now).date.split("-").map(Number) // month : 1 à 12
+    const startIndex = year * 12 + (month - 1) - (months - 1)
+    const fromYear = Math.floor(startIndex / 12)
+    const fromMonth = (startIndex % 12) + 1
+    // Jour 0 du mois suivant = dernier jour du mois (calcul en UTC pour ne dépendre d'aucun fuseau)
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
+    return { from: `${fromYear}-${pad2(fromMonth)}-01`, to: `${year}-${pad2(month)}-${pad2(lastDay)}` }
+}
+
+/** Query string de la période ; 6 mois = valeur par défaut du back : aucun paramètre. */
 export const getStatsQuery = (months: StatsPeriodMonths, now: Date = new Date()): string => {
     if (months === DEFAULT_PERIOD_MONTHS) return ""
-    const from = new Date(now.getFullYear(), now.getMonth() - (months - 1), 1)
-    const to = new Date(now.getFullYear(), now.getMonth() + 1, 0)
-    return `?${new URLSearchParams({ from: formatLocalDate(from), to: formatLocalDate(to) }).toString()}`
+    return `?${new URLSearchParams(getStatsPeriod(months, now)).toString()}`
 }
 
 const errorMessageFor = async (res: Response): Promise<string> => {
