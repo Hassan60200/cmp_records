@@ -34,15 +34,17 @@ final class GetDashboardStatsHandler
         $newCustomers = $this->readModel->newCustomersByMonth($period);
 
         $monthly = [];
-        $confirmed = $cancelled = $pending = $minutes = $customers = 0;
+        $confirmed = $cancelled = $pending = $minutes = $customers = $revenue = $unpriced = 0;
         foreach ($period->months() as ['month' => $month]) {
-            $figures = $bookings[$month] ?? new MonthlyBookingFigures($month, 0, 0, 0, 0);
+            $figures = $bookings[$month] ?? new MonthlyBookingFigures($month, 0, 0, 0, 0, 0, 0);
             $row = [
                 'month' => $month,
                 'confirmed' => $figures->confirmed,
                 'cancelled' => $figures->cancelled,
                 'newCustomers' => $newCustomers[$month] ?? 0,
                 'confirmedMinutes' => $figures->confirmedMinutes,
+                'revenueCents' => $figures->revenueCents,
+                'unpriced' => $figures->unpriced,
             ];
             $monthly[] = $row;
 
@@ -51,6 +53,8 @@ final class GetDashboardStatsHandler
             $pending += $figures->pending;
             $minutes += $row['confirmedMinutes'];
             $customers += $row['newCustomers'];
+            $revenue += $row['revenueCents'];
+            $unpriced += $row['unpriced'];
         }
 
         return new DashboardStats(
@@ -66,6 +70,8 @@ final class GetDashboardStatsHandler
             services: $this->readModel->confirmedByService($period),
             upcoming: $this->readModel->upcomingConfirmed($query->now, self::UPCOMING_LIMIT),
             popularSlots: $this->readModel->popularSlots($period, self::POPULAR_SLOTS_LIMIT),
+            revenueCents: $revenue,
+            unpriced: $unpriced,
         );
     }
 

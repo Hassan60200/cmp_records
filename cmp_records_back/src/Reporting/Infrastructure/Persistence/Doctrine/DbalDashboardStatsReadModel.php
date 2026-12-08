@@ -40,7 +40,9 @@ final class DbalDashboardStatsReadModel implements DashboardStatsReadModelInterf
                        SUM(b.status = :confirmed) AS confirmed,
                        SUM(b.status = :cancelled) AS cancelled,
                        SUM(b.status = :pending) AS pending,
-                       COALESCE(SUM(CASE WHEN b.status = :confirmed THEN TIMESTAMPDIFF(MINUTE, b.start_at, b.end_at) END), 0) AS confirmed_minutes
+                       COALESCE(SUM(CASE WHEN b.status = :confirmed THEN TIMESTAMPDIFF(MINUTE, b.start_at, b.end_at) END), 0) AS confirmed_minutes,
+                       COALESCE(SUM(CASE WHEN b.status = :confirmed THEN b.price_cents END), 0) AS revenue_cents,
+                       SUM(b.status = :confirmed AND b.price_cents IS NULL) AS unpriced
                 FROM booking b
                 WHERE b.start_at >= :start AND b.start_at < :end
                 GROUP BY DATE_FORMAT(b.start_at, '%Y-%m')
@@ -58,6 +60,8 @@ final class DbalDashboardStatsReadModel implements DashboardStatsReadModelInterf
             (int) $row['cancelled'],
             (int) $row['pending'],
             (int) $row['confirmed_minutes'],
+            (int) $row['revenue_cents'],
+            (int) $row['unpriced'],
         ), $rows);
     }
 
@@ -102,7 +106,9 @@ final class DbalDashboardStatsReadModel implements DashboardStatsReadModelInterf
             <<<'SQL'
                 SELECT s.slug, s.name, s.is_active,
                        COUNT(b.id) AS confirmed,
-                       COALESCE(SUM(TIMESTAMPDIFF(MINUTE, b.start_at, b.end_at)), 0) AS confirmed_minutes
+                       COALESCE(SUM(TIMESTAMPDIFF(MINUTE, b.start_at, b.end_at)), 0) AS confirmed_minutes,
+                       COALESCE(SUM(b.price_cents), 0) AS revenue_cents,
+                       COALESCE(SUM(b.id IS NOT NULL AND b.price_cents IS NULL), 0) AS unpriced
                 FROM service s
                 LEFT JOIN booking b
                     ON b.service_id = s.id AND b.status = :confirmed AND b.start_at >= :start AND b.start_at < :end
@@ -122,6 +128,8 @@ final class DbalDashboardStatsReadModel implements DashboardStatsReadModelInterf
             (bool) $row['is_active'],
             (int) $row['confirmed'],
             (int) $row['confirmed_minutes'],
+            (int) $row['revenue_cents'],
+            (int) $row['unpriced'],
         ), $rows);
     }
 

@@ -16,5 +16,9 @@ final class ServiceFigures
         public readonly bool $active,
         public readonly int $confirmed,
         public readonly int $confirmedMinutes,
+        /** Somme des prix figés des réservations confirmées, en centimes TTC. */
+        public readonly int $revenueCents = 0,
+        /** Réservations confirmées sans prix figé. */
+        public readonly int $unpriced = 0,
     ) {}
 }
