@@ -40,6 +40,16 @@ final class TimeSlot
         return $this->startAt->diff($this->endAt)->format('%H:%I:%S');
     }
 
+    /**
+     * Durée en minutes, mesurée en heures murales du studio (10:00 → 11:30 = 90, même un jour de changement d'heure).
+     */
+    public function durationMinutes(): int
+    {
+        $seconds = StudioWallClock::normalize($this->endAt)->getTimestamp() - StudioWallClock::normalize($this->startAt)->getTimestamp();
+
+        return intdiv($seconds, 60);
+    }
+
     public function getStartAt(): \DateTimeImmutable { return $this->startAt; }
     public function getEndAt(): \DateTimeImmutable { return $this->endAt; }
 }
