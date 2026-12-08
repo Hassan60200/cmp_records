@@ -170,16 +170,39 @@ final class DepositPaymentHandlersTest extends TestCase
         $this->assertSame(0, $this->overdue('2030-06-01 10:40')->due, 'rien à refaire');
     }
 
-    public function testOverdueButPaidSessionIsLeftToTheWebhook(): void
+    public function testOverduePaidSessionWithoutWebhookConfirmsTheBooking(): void
     {
-        FakePaymentGateway::markSessionCompleted('cs_1');
+        FakePaymentGateway::markSessionCompleted('cs_1', 'pi_paid');
 
         $report = $this->overdue('2030-06-01 11:00');
 
         $this->assertSame(1, $report->paidMeanwhile);
         $this->assertSame(0, $report->expired);
-        $this->assertSame(BookingStatus::PENDING, $this->booking->getStatus());
-        $this->assertTrue($this->payment->isPending());
+        $this->assertSame(BookingStatus::CONFIRMED, $this->booking->getStatus(), 'payée : plus jamais bloquée en attente');
+        $this->assertSame(PaymentStatus::PAID, $this->payment->getStatus());
+        $this->assertSame('pi_paid', $this->payment->getProviderPaymentId(), 'nécessaire à un remboursement ultérieur');
+        $this->assertSame([], FakePaymentGateway::expiredSessions(), 'session payée non fermée');
+        $this->assertSame(['confirmed'], $this->notifier->calls);
+
+        $this->assertSame(PaymentEventOutcome::ALREADY_PROCESSED, $this->confirm(), 'webhook arrivé ensuite : sans effet');
+        $this->assertSame(['confirmed'], $this->notifier->calls, 'un seul e-mail');
+        $this->assertSame(0, $this->overdue('2030-06-01 11:10')->due, 'rien à refaire');
+    }
+
+    public function testOverduePaidSessionOfACancelledBookingIsRefunded(): void
+    {
+        // Annulée pendant que le client payait : le paiement est resté en attente (VOIDED), le webhook s'est perdu
+        $this->booking->cancelByAdmin(self::at('2030-06-01 10:20'));
+        FakePaymentGateway::markSessionCompleted('cs_1', 'pi_paid');
+
+        $report = $this->overdue('2030-06-01 11:00');
+
+        $this->assertSame(1, $report->paidMeanwhile);
+        $this->assertSame(BookingStatus::CANCELLED, $this->booking->getStatus(), 'créneau non repris');
+        $this->assertSame(PaymentStatus::REFUNDED, $this->payment->getStatus());
+        $this->assertCount(1, FakePaymentGateway::refunds());
+        $this->assertSame('pi_paid', FakePaymentGateway::refunds()[0]->providerPaymentId);
+        $this->assertSame(['latePaymentRefunded'], $this->notifier->calls);
     }
 
     public function testOverduePaymentIsKeptPendingWhenTheProviderIsDown(): void
@@ -194,7 +217,7 @@ final class DepositPaymentHandlersTest extends TestCase
 
     public function testOverdueDryRunChangesNothing(): void
     {
-        $report = (new ExpireOverduePaymentsHandler($this->payments, $this->bookings, new FakePaymentGateway(), $this->expireHandler(), new NullLogger()))(
+        $report = (new ExpireOverduePaymentsHandler($this->payments, $this->bookings, new FakePaymentGateway(), $this->expireHandler(), $this->confirmHandler(), new NullLogger()))(
             new ExpireOverduePaymentsCommand(self::at('2030-06-01 11:00'), true),
         );
 
@@ -290,6 +313,11 @@ final class DepositPaymentHandlersTest extends TestCase
         return $this->expireHandler()(new ExpireDepositPaymentCommand($this->payment->getId(), 'cs_1', self::at('2030-06-01 10:30')));
     }
 
+    private function confirmHandler(): ConfirmDepositPaymentHandler
+    {
+        return new ConfirmDepositPaymentHandler($this->payments, $this->bookings, new FakePaymentGateway(), $this->notifier);
+    }
+
     private function expireHandler(): ExpireDepositPaymentHandler
     {
         return new ExpireDepositPaymentHandler($this->payments, $this->bookings, $this->notifier);
@@ -297,7 +325,7 @@ final class DepositPaymentHandlersTest extends TestCase
 
     private function overdue(string $now): OverduePaymentsReport
     {
-        return (new ExpireOverduePaymentsHandler($this->payments, $this->bookings, new FakePaymentGateway(), $this->expireHandler(), new NullLogger()))(
+        return (new ExpireOverduePaymentsHandler($this->payments, $this->bookings, new FakePaymentGateway(), $this->expireHandler(), $this->confirmHandler(), new NullLogger()))(
             new ExpireOverduePaymentsCommand(self::at($now)),
         );
     }

@@ -26,11 +26,11 @@ interface PaymentGatewayInterface
     public function refund(RefundRequest $request): string;
 
     /**
-     * Ferme une session de paiement non payée (le client ne peut plus payer).
-     * Renvoie false si la session a déjà été **payée** (le paiement va être confirmé par le webhook : ne pas
-     * annuler la réservation) ; true si elle est expirée (par cet appel ou avant).
+     * Ferme une session de paiement non payée (le client ne peut plus payer) et renvoie son état :
+     * expirée (par cet appel ou avant), **payée** (avec l'identifiant du paiement : ne pas annuler la réservation,
+     * l'acompte est encaissé même si le webhook n'est jamais arrivé) ou en cours de traitement.
      *
      * @throws PaymentGatewayException
      */
-    public function expireCheckoutSession(string $sessionId): bool;
+    public function expireCheckoutSession(string $sessionId): CheckoutSessionClosure;
 }

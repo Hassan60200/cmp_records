@@ -4,6 +4,7 @@ namespace App\Tests\Support\Payment;
 
 use App\Booking\Application\Exception\PaymentGatewayException;
 use App\Booking\Application\Port\CheckoutSession;
+use App\Booking\Application\Port\CheckoutSessionClosure;
 use App\Booking\Application\Port\CheckoutSessionRequest;
 use App\Booking\Application\Port\PaymentGatewayInterface;
 use App\Booking\Application\Port\RefundRequest;
@@ -23,7 +24,7 @@ final class FakePaymentGateway implements PaymentGatewayInterface
     private static array $refunds = [];
     /** @var list<string> sessions fermées par expireCheckoutSession */
     private static array $expiredSessions = [];
-    /** @var array<string, true> sessions déjà payées (expireCheckoutSession renvoie false) */
+    /** @var array<string, string> sessions déjà payées (expireCheckoutSession les renvoie payées), avec leur PaymentIntent */
     private static array $completedSessions = [];
     private static bool $failing = false;
 
@@ -42,9 +43,10 @@ final class FakePaymentGateway implements PaymentGatewayInterface
         self::$failing = $failing;
     }
 
-    public static function markSessionCompleted(string $sessionId): void
+    /** La session a été payée chez le prestataire (même si aucun webhook n'est arrivé). */
+    public static function markSessionCompleted(string $sessionId, string $providerPaymentId = 'pi_fake_paid'): void
     {
-        self::$completedSessions[$sessionId] = true;
+        self::$completedSessions[$sessionId] = $providerPaymentId;
     }
 
     /** @return array<string, CheckoutSessionRequest> */
@@ -106,16 +108,16 @@ final class FakePaymentGateway implements PaymentGatewayInterface
         return $id;
     }
 
-    public function expireCheckoutSession(string $sessionId): bool
+    public function expireCheckoutSession(string $sessionId): CheckoutSessionClosure
     {
         $this->failIfRequested();
 
         if (isset(self::$completedSessions[$sessionId])) {
-            return false;
+            return CheckoutSessionClosure::paid(self::$completedSessions[$sessionId]);
         }
         self::$expiredSessions[] = $sessionId;
 
-        return true;
+        return CheckoutSessionClosure::expired();
     }
 
     private function failIfRequested(): void

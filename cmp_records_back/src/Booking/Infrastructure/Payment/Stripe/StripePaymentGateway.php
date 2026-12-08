@@ -4,6 +4,7 @@ namespace App\Booking\Infrastructure\Payment\Stripe;
 
 use App\Booking\Application\Exception\PaymentGatewayException;
 use App\Booking\Application\Port\CheckoutSession;
+use App\Booking\Application\Port\CheckoutSessionClosure;
 use App\Booking\Application\Port\CheckoutSessionRequest;
 use App\Booking\Application\Port\PaymentGatewayInterface;
 use App\Booking\Application\Port\RefundRequest;
@@ -107,12 +108,14 @@ final class StripePaymentGateway implements PaymentGatewayInterface
         return $refund->id;
     }
 
-    public function expireCheckoutSession(string $sessionId): bool
+    public function expireCheckoutSession(string $sessionId): CheckoutSessionClosure
     {
         try {
             $session = $this->client()->checkout->sessions->retrieve($sessionId);
             if (Session::STATUS_COMPLETE === $session->status) {
-                return false;
+                return Session::PAYMENT_STATUS_UNPAID === $session->payment_status
+                    ? CheckoutSessionClosure::processing()
+                    : CheckoutSessionClosure::paid($this->paymentIntentOf($session));
             }
             if (Session::STATUS_OPEN === $session->status) {
                 $this->client()->checkout->sessions->expire($sessionId);
@@ -121,7 +124,7 @@ final class StripePaymentGateway implements PaymentGatewayInterface
             throw new PaymentGatewayException('Stripe: checkout session expiration failed: '.$e->getMessage(), 0, $e);
         }
 
-        return true;
+        return CheckoutSessionClosure::expired();
     }
 
     private function paymentIntentOf(Session $session): ?string

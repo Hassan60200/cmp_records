@@ -288,6 +288,35 @@ final class StripeDepositApiTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(201);
     }
 
+    public function testScheduledSafetyNetConfirmsAPaidSessionWhoseWebhookWasLost(): void
+    {
+        $customer = $this->createUser('client@test.com');
+        $number = $this->bookPending($customer);
+        $payment = $this->paymentRow($number);
+        // Payée chez Stripe, mais le webhook ne s'est jamais rendu (secret faux, CLI arrêtée...)
+        FakePaymentGateway::markSessionCompleted((string) $payment['checkout_session_id'], 'pi_lost_webhook');
+        $this->connection()->executeStatement(
+            'UPDATE payment SET expires_at = ? WHERE checkout_session_id = ?',
+            [(new \DateTimeImmutable('-10 minutes', new \DateTimeZone('Europe/Paris')))->format('Y-m-d H:i:s'), $payment['checkout_session_id']],
+        );
+
+        $tester = $this->runExpireCommand();
+
+        $this->assertSame(Command::SUCCESS, $tester->getStatusCode());
+        $this->assertStringContainsString('1 payée(s) sans webhook reçu (confirmées)', (string) preg_replace('/\s+/', ' ', $tester->getDisplay()));
+        $this->assertSame('confirmed', $this->bookingStatus($number));
+        $this->assertSame('paid', $this->paymentRow($number)['status']);
+        $this->assertSame('pi_lost_webhook', $this->paymentRow($number)['provider_payment_id']);
+        $this->assertSame([], FakePaymentGateway::expiredSessions());
+        $this->assertEmailCount(1);
+
+        // Le webhook arrive finalement : sans effet
+        $this->webhook($this->sessionEvent('checkout.session.completed', $this->paymentRow($number)));
+        $this->assertResponseIsSuccessful();
+        $this->assertSame('already_processed', $this->responseJson()['outcome']);
+        $this->assertSame('confirmed', $this->bookingStatus($number));
+    }
+
     public function testCustomerCancellationMoreThan48HoursAheadRefundsTheDeposit(): void
     {
         $customer = $this->createUser('client@test.com');

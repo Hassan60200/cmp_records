@@ -47,8 +47,9 @@ final class DepositSettlement
             $sessionId = $payment->getCheckoutSessionId();
             if (null !== $sessionId) {
                 try {
-                    if (!$this->gateway->expireCheckoutSession($sessionId)) {
-                        // Déjà payée : le webhook confirmera le paiement, et le remboursera (réservation annulée)
+                    if (!$this->gateway->expireCheckoutSession($sessionId)->isExpired()) {
+                        // Déjà payée : le paiement reste en attente ; le webhook (ou, à défaut, le filet de sécurité
+                        // ExpireOverduePaymentsHandler) le marquera payé puis le remboursera, la réservation étant annulée
                         $this->logger->warning('Checkout session of booking #{number} already paid while cancelling: refund on webhook.', [
                             'number' => $booking->getNumber(),
                             'payment' => (string) $payment->getId(),

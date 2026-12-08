@@ -12,7 +12,7 @@ final class OverduePaymentsReport
         public readonly int $due,
         /** Réservations annulées, créneau libéré. */
         public readonly int $expired,
-        /** Sessions déjà payées chez le prestataire : laissées au webhook de confirmation. */
+        /** Sessions payées chez le prestataire sans webhook reçu : paiement confirmé (ou remboursé si la réservation était annulée). */
         public readonly int $paidMeanwhile,
         /** Prestataire injoignable : retentées au passage suivant. */
         public readonly int $failed,

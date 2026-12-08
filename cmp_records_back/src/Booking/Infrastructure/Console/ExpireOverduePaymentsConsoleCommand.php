@@ -46,7 +46,7 @@ final class ExpireOverduePaymentsConsoleCommand extends Command
         }
 
         $message = sprintf(
-            '%d réservation(s) annulée(s) faute de paiement, %d payée(s) entre-temps (confirmées par le webhook), %d en échec%s.',
+            '%d réservation(s) annulée(s) faute de paiement, %d payée(s) sans webhook reçu (confirmées), %d en échec%s.',
             $report->expired,
             $report->paidMeanwhile,
             $report->failed,
