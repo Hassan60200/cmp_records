@@ -28,7 +28,10 @@ final class GetDashboardStatsHandlerTest extends TestCase
 
             public function confirmedByService(StatsPeriod $period): array
             {
-                return [new ServiceFigures('mixing', 3, 210)];
+                return [
+                    new ServiceFigures('recording', 'Enregistrement', true, 0, 0),
+                    new ServiceFigures('mixing', 'Mixage & Mastering', false, 3, 210),
+                ];
             }
 
             public function popularSlots(StatsPeriod $period, int $limit): array
@@ -66,8 +69,9 @@ final class GetDashboardStatsHandlerTest extends TestCase
         $this->assertSame(210, $stats->confirmedMinutes);
         $this->assertSame(4, $stats->newCustomers);
         $this->assertSame(7, $stats->unreadMessages);
-        $this->assertSame(['recording', 'mixing', 'production'], array_map(static fn (ServiceFigures $s) => $s->service, $stats->services));
-        $this->assertSame([0, 3, 0], array_map(static fn (ServiceFigures $s) => $s->confirmed, $stats->services));
+        // Répartition par service reprise telle quelle du read model (services actifs + inactifs avec réservations)
+        $this->assertSame(['recording', 'mixing'], array_map(static fn (ServiceFigures $s) => $s->service, $stats->services));
+        $this->assertSame([0, 3], array_map(static fn (ServiceFigures $s) => $s->confirmed, $stats->services));
     }
 
     /**

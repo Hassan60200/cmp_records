@@ -12,7 +12,10 @@ final class UpcomingBooking
         public readonly int $number,
         public readonly \DateTimeImmutable $startAt,
         public readonly \DateTimeImmutable $endAt,
+        /** Slug du service. */
         public readonly string $service,
+        /** Nom actuel du service. */
+        public readonly string $serviceName,
         public readonly string $customerFirstName,
         public readonly string $customerLastName,
     ) {}

@@ -4,7 +4,7 @@ namespace App\Booking\Infrastructure\Notification;
 
 use App\Booking\Application\Port\BookingNotifierInterface;
 use App\Booking\Domain\Entity\Booking;
-use App\Booking\Infrastructure\Http\ServiceCatalog;
+use App\Booking\Domain\Repository\ServiceRepositoryInterface;
 use App\User\Domain\Entity\User;
 use App\User\Domain\Repository\UserRepositoryInterface;
 use Psr\Log\LoggerInterface;
@@ -30,6 +30,7 @@ final class MailerBookingNotifier implements BookingNotifierInterface
         private readonly MailerInterface $mailer,
         private readonly Environment $twig,
         private readonly UserRepositoryInterface $users,
+        private readonly ServiceRepositoryInterface $services,
         private readonly LoggerInterface $logger,
         #[Autowire('%app.email_from%')]
         private readonly string $emailFrom,
@@ -117,12 +118,15 @@ final class MailerBookingNotifier implements BookingNotifierInterface
      */
     private function doSend(Booking $booking, User $user, string $template, string $subject, array $context = []): void
     {
+        $service = $this->services->findById($booking->getServiceId());
         $html = $this->twig->render($template, $context + [
             'user' => $user,
             'booking' => [
                 'id' => $booking->getNumber(),
-                'service' => $booking->getService(),
-                'serviceLabel' => ServiceCatalog::SERVICES[$booking->getService()->value]['name'],
+                'service' => $service?->getSlug()->toString(),
+                'serviceLabel' => $service?->getName() ?? 'Séance au studio',
+                // Prix figé (affichage "45,50 €") ; null si le service était sans tarif
+                'price' => $booking->getPrice()?->format(),
                 'startAt' => $booking->getSlot()->getStartAt(),
                 'endAt' => $booking->getSlot()->getEndAt(),
                 'totalTime' => $booking->getTotalTime(),

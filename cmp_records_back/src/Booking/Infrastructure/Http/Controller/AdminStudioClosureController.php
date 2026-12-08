@@ -12,6 +12,7 @@ use App\Booking\Application\ReadModel\BookingView;
 use App\Booking\Domain\Enum\ClosureReason;
 use App\Booking\Infrastructure\Clock\StudioClock;
 use App\Booking\Infrastructure\Http\AvailabilityJson;
+use App\Booking\Infrastructure\Http\ServiceJson;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -97,10 +98,8 @@ final class AdminStudioClosureController extends AbstractController
                     'lastName' => $b->customer?->lastName,
                     'email' => $b->customer?->email,
                 ],
-                'service' => [
-                    'id' => $b->service->value,
-                    'name' => $b->service->name,
-                ],
+                'service' => ServiceJson::ofBooking($b),
+                'priceCents' => $b->priceCents,
             ], $created->conflictingBookings),
         ], Response::HTTP_CREATED);
     }

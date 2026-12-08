@@ -88,6 +88,8 @@ final class AdminStatsController extends AbstractController
             ], $stats->monthly),
             'services' => array_map(static fn (ServiceFigures $s): array => [
                 'service' => $s->service,
+                'name' => $s->name,
+                'active' => $s->active,
                 'confirmedBookings' => $s->confirmed,
                 'bookedHours' => self::hours($s->confirmedMinutes),
             ], $stats->services),
@@ -96,6 +98,7 @@ final class AdminStatsController extends AbstractController
                 'startAt' => $b->startAt->format('Y-m-d H:i:s'),
                 'endAt' => $b->endAt->format('Y-m-d H:i:s'),
                 'service' => $b->service,
+                'serviceName' => $b->serviceName,
                 'customerName' => trim($b->customerFirstName.' '.$b->customerLastName),
             ], $stats->upcoming),
             'popularSlots' => array_map(static fn (PopularSlot $s): array => [

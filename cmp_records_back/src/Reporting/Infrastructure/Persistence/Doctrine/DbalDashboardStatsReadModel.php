@@ -100,10 +100,15 @@ final class DbalDashboardStatsReadModel implements DashboardStatsReadModelInterf
     {
         $rows = $this->connection->fetchAllAssociative(
             <<<'SQL'
-                SELECT b.service, COUNT(*) AS confirmed, SUM(TIMESTAMPDIFF(MINUTE, b.start_at, b.end_at)) AS confirmed_minutes
-                FROM booking b
-                WHERE b.status = :confirmed AND b.start_at >= :start AND b.start_at < :end
-                GROUP BY b.service
+                SELECT s.slug, s.name, s.is_active,
+                       COUNT(b.id) AS confirmed,
+                       COALESCE(SUM(TIMESTAMPDIFF(MINUTE, b.start_at, b.end_at)), 0) AS confirmed_minutes
+                FROM service s
+                LEFT JOIN booking b
+                    ON b.service_id = s.id AND b.status = :confirmed AND b.start_at >= :start AND b.start_at < :end
+                GROUP BY s.id, s.slug, s.name, s.is_active, s.display_order
+                HAVING s.is_active = 1 OR COUNT(b.id) > 0
+                ORDER BY s.display_order ASC, s.name ASC
                 SQL,
             [
                 'confirmed' => BookingStatus::CONFIRMED->value,
@@ -112,7 +117,9 @@ final class DbalDashboardStatsReadModel implements DashboardStatsReadModelInterf
         );
 
         return array_map(static fn (array $row): ServiceFigures => new ServiceFigures(
-            (string) $row['service'],
+            (string) $row['slug'],
+            (string) $row['name'],
+            (bool) $row['is_active'],
             (int) $row['confirmed'],
             (int) $row['confirmed_minutes'],
         ), $rows);
@@ -149,9 +156,10 @@ final class DbalDashboardStatsReadModel implements DashboardStatsReadModelInterf
         $studio = new \DateTimeZone(self::STUDIO_TIMEZONE);
         $rows = $this->connection->fetchAllAssociative(
             <<<'SQL'
-                SELECT b.id, b.start_at, b.end_at, b.service, u.first_name, u.last_name
+                SELECT b.id, b.start_at, b.end_at, s.slug AS service, s.name AS service_name, u.first_name, u.last_name
                 FROM booking b
                 INNER JOIN users u ON u.id = b.user_id
+                INNER JOIN service s ON s.id = b.service_id
                 WHERE b.status = :confirmed AND b.start_at > :now
                 ORDER BY b.start_at ASC, b.id ASC
                 LIMIT :limit
@@ -169,6 +177,7 @@ final class DbalDashboardStatsReadModel implements DashboardStatsReadModelInterf
             new \DateTimeImmutable($row['start_at'], $studio),
             new \DateTimeImmutable($row['end_at'], $studio),
             (string) $row['service'],
+            (string) $row['service_name'],
             (string) $row['first_name'],
             (string) $row['last_name'],
         ), $rows);

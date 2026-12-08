@@ -10,8 +10,13 @@ use App\Booking\Domain\Exception\CancellationDeadlinePassedException;
 use App\Booking\Domain\Exception\CustomerNotFoundException;
 use App\Booking\Domain\Exception\InvalidAvailabilityPeriodException;
 use App\Booking\Domain\Exception\InvalidBookingException;
+use App\Booking\Domain\Exception\InvalidMoneyException;
 use App\Booking\Domain\Exception\InvalidOpeningHoursException;
+use App\Booking\Domain\Exception\InvalidServiceException;
 use App\Booking\Domain\Exception\InvalidStudioClosureException;
+use App\Booking\Domain\Exception\ServiceNotBookableException;
+use App\Booking\Domain\Exception\ServiceNotFoundException;
+use App\Booking\Domain\Exception\ServiceSlugAlreadyUsedException;
 use App\Booking\Domain\Exception\SlotAlreadyTakenException;
 use App\Booking\Domain\Exception\SlotNotBookableException;
 use App\Booking\Domain\Exception\StudioClosureNotFoundException;
@@ -42,7 +47,13 @@ final class BookingExceptionSubscriber implements EventSubscriberInterface
             $exception instanceof SlotNotBookableException,
             $exception instanceof InvalidOpeningHoursException,
             $exception instanceof InvalidStudioClosureException,
-            $exception instanceof InvalidAvailabilityPeriodException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_BAD_REQUEST),
+            $exception instanceof InvalidAvailabilityPeriodException,
+            // Services : réservation refusée (inconnu, désactivé, durée minimale) et saisie admin invalide
+            $exception instanceof ServiceNotBookableException,
+            $exception instanceof InvalidServiceException,
+            $exception instanceof InvalidMoneyException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_BAD_REQUEST),
+            $exception instanceof ServiceNotFoundException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_NOT_FOUND),
+            $exception instanceof ServiceSlugAlreadyUsedException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_CONFLICT),
             $exception instanceof StudioClosureNotFoundException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_NOT_FOUND),
             $exception instanceof InvalidBookingException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_BAD_REQUEST),
             $exception instanceof CustomerNotFoundException => new JsonResponse(['error' => $exception->getMessage()], Response::HTTP_NOT_FOUND),

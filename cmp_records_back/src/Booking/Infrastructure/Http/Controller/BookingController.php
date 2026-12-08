@@ -8,17 +8,19 @@ use App\Booking\Application\Command\CreateBooking\CreateBookingCommand;
 use App\Booking\Application\Command\CreateBooking\CreateBookingHandler;
 use App\Booking\Application\Query\GetBooking\GetBookingHandler;
 use App\Booking\Application\Query\GetBooking\GetBookingQuery;
+use App\Booking\Application\Query\ListBookableServices\ListBookableServicesHandler;
+use App\Booking\Application\Query\ListBookableServices\ListBookableServicesQuery;
 use App\Booking\Application\Query\ListBusySlots\ListBusySlotsHandler;
 use App\Booking\Application\Query\ListBusySlots\ListBusySlotsQuery;
 use App\Booking\Application\Query\ListUserBookings\ListUserBookingsHandler;
 use App\Booking\Application\Query\ListUserBookings\ListUserBookingsQuery;
 use App\Booking\Application\ReadModel\BookingView;
+use App\Booking\Application\ReadModel\ServiceView;
 use App\Booking\Domain\Enum\BookingStatus;
-use App\Booking\Domain\Enum\ServiceType;
 use App\Booking\Domain\Exception\BookingNotFoundException;
 use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Booking\Infrastructure\Clock\StudioClock;
-use App\Booking\Infrastructure\Http\ServiceCatalog;
+use App\Booking\Infrastructure\Http\ServiceJson;
 use App\Shared\Domain\ValueObject\UserId;
 use App\User\Infrastructure\Security\SecurityUser;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -30,7 +32,8 @@ use Symfony\Component\Routing\Attribute\Route;
 /**
  * Routes de réservation sous /api. Contrôleur fin : valide l'entrée HTTP, appelle le cas d'usage,
  * formate la réponse. Les exceptions du domaine sont traduites par BookingExceptionSubscriber
- * (400 créneau invalide/passé, 404 client ou réservation inconnus, 403 réservation d'un autre client,
+ * (400 créneau invalide/passé, service inconnu / désactivé / durée minimale non atteinte, 404 client ou réservation
+ * inconnus, 403 réservation d'un autre client,
  * 409 créneau déjà pris / réservation déjà annulée / annulation à moins de 48 h).
  */
 #[Route('/api')]
@@ -40,8 +43,12 @@ final class BookingController extends AbstractController
     // Le front envoie l'heure locale du studio, sans fuseau
     private const STUDIO_TIMEZONE = 'Europe/Paris';
 
+    /**
+     * Corps : {"service": slug ou ancien id numérique (1, 2, 3), "startAt", "endAt"}. Le prix est figé à la création
+     * et renvoyé dans "priceCents" (null si le service est sans tarif).
+     */
     #[Route('/bookings', name: 'api_booking_create', methods: ['POST'])]
-    public function create(Request $request, CreateBookingHandler $createBooking, ServiceCatalog $catalog): JsonResponse
+    public function create(Request $request, CreateBookingHandler $createBooking): JsonResponse
     {
         $data = json_decode($request->getContent(), true);
         if (!\is_array($data)) {
@@ -57,11 +64,9 @@ final class BookingController extends AbstractController
             return $this->badRequest('"service" must be a string or an integer.');
         }
 
-        $service = $catalog->fromValueOrId($data['service']);
-        if (!$service instanceof ServiceType) {
-            $allowed = array_map(static fn (array $a) => "{$a['id']} ({$a['value']})", $catalog->allowed());
-
-            return $this->badRequest('Invalid "service". Allowed: '.implode(', ', $allowed));
+        $serviceSlug = ServiceJson::slugFromReference($data['service']);
+        if (null === $serviceSlug) {
+            return $this->badRequest(sprintf('Service inconnu : "%s".', $data['service']));
         }
 
         // Format strict attendu du front : "YYYY-MM-DDTHH:mm:ss" (pas de "+10 years" ni "now")
@@ -73,11 +78,12 @@ final class BookingController extends AbstractController
         }
 
         // Le client est toujours l'utilisateur du JWT : une clé "user" envoyée dans le body est ignorée.
-        $created = $createBooking(new CreateBookingCommand($this->currentUserId(), $start, $end, $service));
+        $created = $createBooking(new CreateBookingCommand($this->currentUserId(), $start, $end, $serviceSlug));
 
         return new JsonResponse([
             'message' => 'Booking created',
             'id' => $created->number,
+            'priceCents' => $created->priceCents,
         ], Response::HTTP_CREATED);
     }
 
@@ -124,9 +130,9 @@ final class BookingController extends AbstractController
             'updatedAt' => $b->updatedAt?->format('Y-m-d H:i:s'),
             'status' => $b->status->value,
             'cancelledAt' => $b->cancelledAt?->format('Y-m-d H:i:s'),
-            'service' => [
-                'name' => $b->service->name,
-            ],
+            'service' => ServiceJson::ofBooking($b),
+            // Prix figé à la réservation (centimes TTC) ; null si le service était sans tarif
+            'priceCents' => $b->priceCents,
         ], $bookings));
     }
 
@@ -152,10 +158,16 @@ final class BookingController extends AbstractController
         ], $listBusySlots($query)));
     }
 
+    /**
+     * Catalogue public : services actifs, dans l'ordre d'affichage, avec prix horaire (null = sans tarif) et durée minimale.
+     */
     #[Route('/booking/services', name: 'api_service_booking', methods: ['GET'])]
-    public function services(ServiceCatalog $catalog): JsonResponse
+    public function services(ListBookableServicesHandler $listServices): JsonResponse
     {
-        return new JsonResponse($catalog->getAll());
+        return new JsonResponse(array_map(
+            static fn (ServiceView $s): array => ServiceJson::public($s),
+            $listServices(new ListBookableServicesQuery()),
+        ));
     }
 
     private function currentUserId(): UserId

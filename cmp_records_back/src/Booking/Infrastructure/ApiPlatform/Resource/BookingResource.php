@@ -39,12 +39,17 @@ final class BookingResource
         public \DateTimeImmutable $startAt,
         public \DateTimeImmutable $endAt,
         public string $totalTime,
+        /** Slug du service ("recording"…). */
         public string $service,
         public \DateTimeImmutable $createdAt,
         public ?\DateTimeImmutable $updatedAt,
         /** pending | confirmed | cancelled */
         public string $status,
         public ?\DateTimeImmutable $cancelledAt,
+        /** Nom actuel du service ("Enregistrement"…). */
+        public string $serviceName = '',
+        /** Prix figé de la séance (centimes TTC) ; null si le service était sans tarif à la réservation. */
+        public ?int $priceCents = null,
     ) {}
 
     public static function fromView(BookingView $view): self
@@ -56,11 +61,13 @@ final class BookingResource
             startAt: $view->startAt,
             endAt: $view->endAt,
             totalTime: $view->totalTime,
-            service: $view->service->value,
+            service: $view->serviceSlug,
             createdAt: $view->createdAt,
             updatedAt: $view->updatedAt,
             status: $view->status->value,
             cancelledAt: $view->cancelledAt,
+            serviceName: $view->serviceName,
+            priceCents: $view->priceCents,
         );
     }
 }

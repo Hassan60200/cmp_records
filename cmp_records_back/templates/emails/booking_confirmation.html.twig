@@ -109,6 +109,11 @@
         </div>
 
         <div class="detail-row">
+            <span class="label">Prix TTC :</span>
+            <span class="value">{{ booking.price ?? 'tarif communiqué par le studio' }}</span>
+        </div>
+
+        <div class="detail-row">
             <span class="label">Date de réservation :</span>
             <span class="value">{{ booking.createdAt|date('d/m/Y à H:i') }}</span>
         </div>

@@ -6,7 +6,6 @@ use App\Booking\Application\ReadModel\BookingReadModelInterface;
 use App\Booking\Application\ReadModel\BookingView;
 use App\Booking\Application\ReadModel\CustomerView;
 use App\Booking\Domain\Enum\BookingStatus;
-use App\Booking\Domain\Enum\ServiceType;
 use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Shared\Domain\ValueObject\UserId;
 use Doctrine\DBAL\Connection;
@@ -111,8 +110,10 @@ final class DbalBookingReadModel implements BookingReadModelInterface
     private function select(): QueryBuilder
     {
         return $this->connection->createQueryBuilder()
-            ->select('b.id', 'b.uuid', 'b.user_id', 'b.start_at', 'b.end_at', 'b.total_time', 'b.service', 'b.created_at', 'b.updated_at', 'b.status', 'b.cancelled_at')
-            ->from('booking', 'b');
+            ->select('b.id', 'b.uuid', 'b.user_id', 'b.start_at', 'b.end_at', 'b.total_time', 'b.created_at', 'b.updated_at', 'b.status', 'b.cancelled_at', 'b.price_cents', 'b.hourly_price_cents')
+            ->addSelect('s.slug AS service_slug', 's.name AS service_name')
+            ->from('booking', 'b')
+            ->innerJoin('b', 'service', 's', 's.id = b.service_id');
     }
 
     /**
@@ -137,12 +138,15 @@ final class DbalBookingReadModel implements BookingReadModelInterface
             startAt: new \DateTimeImmutable($row['start_at']),
             endAt: new \DateTimeImmutable($row['end_at']),
             totalTime: (string) $row['total_time'],
-            service: ServiceType::from($row['service']),
+            serviceSlug: (string) $row['service_slug'],
+            serviceName: (string) $row['service_name'],
             createdAt: new \DateTimeImmutable($row['created_at']),
             updatedAt: null === $row['updated_at'] ? null : new \DateTimeImmutable($row['updated_at']),
             status: BookingStatus::from($row['status']),
             cancelledAt: null === $row['cancelled_at'] ? null : new \DateTimeImmutable($row['cancelled_at']),
             customer: $customer,
+            priceCents: null === $row['price_cents'] ? null : (int) $row['price_cents'],
+            hourlyPriceCents: null === $row['hourly_price_cents'] ? null : (int) $row['hourly_price_cents'],
         );
     }
 }

@@ -3,8 +3,12 @@
 namespace App\Tests\Functionnal;
 
 use App\Booking\Domain\Entity\Booking;
-use App\Booking\Domain\Enum\ServiceType;
+use App\Booking\Domain\Entity\Service;
 use App\Booking\Domain\Repository\BookingRepositoryInterface;
+use App\Booking\Domain\Repository\ServiceRepositoryInterface;
+use App\Booking\Domain\ValueObject\MinimumDuration;
+use App\Booking\Domain\ValueObject\Money;
+use App\Booking\Domain\ValueObject\ServiceSlug;
 use App\Booking\Domain\ValueObject\TimeSlot;
 use App\User\Application\Port\PasswordHasherInterface;
 use App\User\Domain\Entity\User;
@@ -20,8 +24,9 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
- * Base des tests fonctionnels : schéma recréé à chaque test, helpers pour créer
- * des utilisateurs / réservations et appeler l'API avec ou sans JWT.
+ * Base des tests fonctionnels : schéma recréé à chaque test, avec les trois services historiques
+ * (recording, mixing, production : sans tarif, 30 min minimum, comme après la migration), helpers pour créer
+ * des utilisateurs / services / réservations et appeler l'API avec ou sans JWT.
  *
  * Prérequis en local : base de test créée (php bin/console doctrine:database:create --env=test)
  * et clés JWT générées (php bin/console lexik:jwt:generate-keypair).
@@ -42,6 +47,11 @@ abstract class ApiTestCase extends WebTestCase
         $schemaTool = new SchemaTool($this->em);
         $schemaTool->dropSchema($metadata);
         $schemaTool->createSchema($metadata);
+
+        // Mêmes services que ceux insérés par la migration Version20261208120000
+        $this->createService('recording', 'Enregistrement', displayOrder: 1);
+        $this->createService('mixing', 'Mixage & Mastering', displayOrder: 2);
+        $this->createService('production', 'Production', displayOrder: 3);
 
         // Compteurs de limitation de débit (config/packages/rate_limiter.yaml) remis à zéro : chaque test part de zéro
         static::getContainer()->get('cache.rate_limiter')->clear();
@@ -71,12 +81,43 @@ abstract class ApiTestCase extends WebTestCase
         return $this->createUser($email, ['ROLE_ADMIN']);
     }
 
-    protected function createBooking(User $user, string $start, string $end): Booking
+    /**
+     * $hourlyPriceCents null : service sans tarif.
+     */
+    protected function createService(
+        string $slug,
+        string $name,
+        ?int $hourlyPriceCents = null,
+        int $minDurationMinutes = 30,
+        int $displayOrder = 10,
+        bool $active = true,
+    ): Service {
+        $service = Service::create(
+            ServiceSlug::fromString($slug),
+            $name,
+            $name.' au studio',
+            null === $hourlyPriceCents ? null : Money::fromCents($hourlyPriceCents),
+            MinimumDuration::ofMinutes($minDurationMinutes),
+            $displayOrder,
+            $active,
+        );
+        static::getContainer()->get(ServiceRepositoryInterface::class)->save($service);
+
+        return $service;
+    }
+
+    protected function service(string $slug): Service
+    {
+        return static::getContainer()->get(ServiceRepositoryInterface::class)->findBySlug($slug)
+            ?? throw new \LogicException(sprintf('Service "%s" absent.', $slug));
+    }
+
+    protected function createBooking(User $user, string $start, string $end, string $service = 'recording'): Booking
     {
         $booking = Booking::create(
             $user->getId(),
             TimeSlot::create(new \DateTimeImmutable($start), new \DateTimeImmutable($end)),
-            ServiceType::RECORDING,
+            $this->service($service),
         );
 
         static::getContainer()->get(BookingRepositoryInterface::class)->save($booking);

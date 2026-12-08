@@ -6,10 +6,10 @@ use App\Booking\Application\Command\SendBookingReminders\SendBookingRemindersCom
 use App\Booking\Application\Command\SendBookingReminders\SendBookingRemindersHandler;
 use App\Booking\Application\Port\BookingNotifierInterface;
 use App\Booking\Domain\Entity\Booking;
-use App\Booking\Domain\Enum\ServiceType;
 use App\Booking\Domain\Repository\BookingRepositoryInterface;
 use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Shared\Domain\ValueObject\UserId;
+use App\Tests\Unit\Booking\ServiceFixture;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 use Symfony\Component\Uid\Uuid;
@@ -139,7 +139,7 @@ final class SendBookingRemindersHandlerTest extends TestCase
 
     private function book(string $start, string $end): Booking
     {
-        $booking = Booking::create(UserId::fromInt(1), TimeSlot::create(self::at($start), self::at($end)), ServiceType::RECORDING);
+        $booking = Booking::create(UserId::fromInt(1), TimeSlot::create(self::at($start), self::at($end)), ServiceFixture::service());
         $this->repository->bookings[] = $booking;
 
         return $booking;

@@ -5,9 +5,12 @@
       exposé par l'API sous la clé "id" (contrat du front inchangé) ;
     - `uuid` est l'identité du domaine ($id, UUID v4) ;
     - `status` (pending / confirmed / cancelled) et `cancelled_at` : cycle de vie, une annulation ne supprime
-      pas la ligne.
-    La clé étrangère user_id -> users.id est ajoutée au schéma par BookingSchemaListener
-    (le domaine ne référence le client que par son UserId, sans association Doctrine).
+      pas la ligne ;
+    - `service_id` : service réservé (table `service`, Version20261208120000) ; `hourly_price_cents` et
+      `price_cents` : prix figés à la réservation (centimes TTC, NULL si le service était sans tarif).
+    Les clés étrangères user_id -> users.id et service_id -> service.id, ainsi que l'ancienne colonne `service`
+    (slug, conservée temporairement et nullable, plus écrite), sont ajoutées au schéma par BookingSchemaListener
+    (le domaine ne référence le client et le service que par leur id, sans association Doctrine).
 -->
 <doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -17,6 +20,7 @@
     <entity name="App\Booking\Domain\Entity\Booking" table="booking">
         <indexes>
             <index name="IDX_E00CEDDEA76ED395" columns="user_id"/>
+            <index name="IDX_BOOKING_SERVICE" columns="service_id"/>
         </indexes>
         <unique-constraints>
             <unique-constraint name="UNIQ_E00CEDDED17F50A6" columns="uuid"/>
@@ -30,7 +34,9 @@
         <field name="userId" type="user_id" column="user_id"/>
         <embedded name="slot" class="App\Booking\Domain\ValueObject\TimeSlot" use-column-prefix="false"/>
         <field name="totalTime" type="string" column="total_time" length="255"/>
-        <field name="service" type="string" column="service" length="255" enum-type="App\Booking\Domain\Enum\ServiceType"/>
+        <field name="serviceId" type="uuid" column="service_id"/>
+        <field name="hourlyPriceCents" type="integer" column="hourly_price_cents" nullable="true"/>
+        <field name="priceCents" type="integer" column="price_cents" nullable="true"/>
         <field name="createdAt" type="datetime_immutable" column="created_at"/>
         <field name="updatedAt" type="datetime_immutable" column="updated_at" nullable="true"/>
         <field name="reminderSentAt" type="datetime_immutable" column="reminder_sent_at" nullable="true"/>

@@ -2,11 +2,9 @@
 
 namespace App\Reporting\Application\Query\GetDashboardStats;
 
-use App\Booking\Domain\Enum\ServiceType;
 use App\Reporting\Application\ReadModel\DashboardStats;
 use App\Reporting\Application\ReadModel\DashboardStatsReadModelInterface;
 use App\Reporting\Application\ReadModel\MonthlyBookingFigures;
-use App\Reporting\Application\ReadModel\ServiceFigures;
 use App\Reporting\Domain\Exception\InvalidStatsPeriodException;
 use App\Reporting\Domain\ValueObject\StatsPeriod;
 
@@ -65,7 +63,7 @@ final class GetDashboardStatsHandler
             newCustomers: $customers,
             unreadMessages: $this->readModel->unreadContactMessages(),
             monthly: $monthly,
-            services: $this->services($period),
+            services: $this->readModel->confirmedByService($period),
             upcoming: $this->readModel->upcomingConfirmed($query->now, self::UPCOMING_LIMIT),
             popularSlots: $this->readModel->popularSlots($period, self::POPULAR_SLOTS_LIMIT),
         );
@@ -79,24 +77,5 @@ final class GetDashboardStatsHandler
         $total = $confirmed + $cancelled;
 
         return 0 === $total ? 0.0 : round($cancelled * 100 / $total, 1);
-    }
-
-    /**
-     * @return list<ServiceFigures> les trois services dans l'ordre du catalogue, à 0 si besoin
-     */
-    private function services(StatsPeriod $period): array
-    {
-        $byService = [];
-        foreach ($this->readModel->confirmedByService($period) as $figures) {
-            $byService[$figures->service] = $figures;
-        }
-
-        $services = [];
-        // Reporting est en aval de Booking : il reprend son énumération publiée des services
-        foreach (ServiceType::cases() as $case) {
-            $services[] = $byService[$case->value] ?? new ServiceFigures($case->value, 0, 0);
-        }
-
-        return $services;
     }
 }

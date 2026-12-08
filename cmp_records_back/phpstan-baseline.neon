@@ -19,18 +19,6 @@ parameters:
 			path: src/Booking/Infrastructure/ApiPlatform/State/DeleteBookingProcessor.php
 
 		-
-			message: '#^Offset ''id'' on array\{id\: 1, name\: ''Enregistrement'', icon\: ''Mic'', description\: ''Session d…''\}\|array\{id\: 2, name\: ''Mixage & Mastering'', icon\: ''Headphones'', description\: ''Mixage et mastering…''\}\|array\{id\: 3, name\: ''Production'', icon\: ''Music'', description\: ''Création d…''\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: src/Booking/Infrastructure/Http/ServiceCatalog.php
-
-		-
-			message: '#^Offset ''name'' on array\{id\: 1, name\: ''Enregistrement'', icon\: ''Mic'', description\: ''Session d…''\}\|array\{id\: 2, name\: ''Mixage & Mastering'', icon\: ''Headphones'', description\: ''Mixage et mastering…''\}\|array\{id\: 3, name\: ''Production'', icon\: ''Music'', description\: ''Création d…''\} in isset\(\) always exists and is not nullable\.$#'
-			identifier: isset.offset
-			count: 1
-			path: src/Booking/Infrastructure/Http/ServiceCatalog.php
-
-		-
 			message: '#^Property App\\User\\Domain\\Entity\\User\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
 			identifier: property.unusedType
 			count: 1

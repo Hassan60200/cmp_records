@@ -3,12 +3,13 @@
 namespace App\Booking\Domain\Entity;
 
 use App\Booking\Domain\Enum\BookingStatus;
-use App\Booking\Domain\Enum\ServiceType;
 use App\Booking\Domain\Exception\BookingAlreadyCancelledException;
 use App\Booking\Domain\Exception\BookingAlreadyStartedException;
 use App\Booking\Domain\Exception\CancellationDeadlinePassedException;
 use App\Booking\Domain\Exception\InvalidBookingException;
 use App\Booking\Domain\Exception\ReminderAlreadySentException;
+use App\Booking\Domain\Exception\ServiceNotBookableException;
+use App\Booking\Domain\ValueObject\Money;
 use App\Booking\Domain\ValueObject\StudioWallClock;
 use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Shared\Domain\ValueObject\UserId;
@@ -22,6 +23,10 @@ use Symfony\Component\Uid\Uuid;
  *   l'enregistrement. C'est lui que l'API expose sous la clé "id" pour rester compatible avec le front.
  * - $status : cycle de vie (voir BookingStatus). Une annulation ne supprime jamais la réservation :
  *   elle passe à CANCELLED, avec sa date d'annulation, et libère le créneau.
+ * - $serviceId : service réservé (agrégat Service, référencé par son id, sans association Doctrine).
+ * - $priceCents / $hourlyPriceCents : prix **figé** au moment de la réservation (prix horaire du service × durée,
+ *   et le prix horaire appliqué) ; null si le service était sans tarif. Un changement de prix du service ne
+ *   modifie jamais une réservation existante.
  *
  * Pas "final" : Doctrine (PHP < 8.4) génère un proxy par entité, ce qui est impossible sur une classe finale.
  */
@@ -39,30 +44,42 @@ class Booking
     private BookingStatus $status;
     /** Date d'annulation ; null tant que la réservation n'est pas annulée. */
     private ?\DateTimeImmutable $cancelledAt = null;
+    private readonly Uuid $serviceId;
+    /** Prix horaire TTC appliqué (centimes), figé ; null si le service était sans tarif. */
+    private readonly ?int $hourlyPriceCents;
+    /** Prix TTC de la séance (centimes), figé ; null si le service était sans tarif. */
+    private readonly ?int $priceCents;
 
     private function __construct(
         private readonly Uuid $id,
         private readonly UserId $userId,
         private TimeSlot $slot,
-        private ServiceType $service,
+        Service $service,
         BookingStatus $status,
     ) {
+        $this->serviceId = $service->getId();
+        $this->hourlyPriceCents = $service->getHourlyPrice()?->cents();
+        $this->priceCents = $service->priceFor($slot)?->cents();
         $this->status = $status;
         $this->totalTime = $slot->totalTime();
         $this->createdAt = new \DateTimeImmutable();
     }
 
     /**
+     * Le prix de la séance est figé ici, à partir du prix horaire actuel du service.
+     *
      * @throws InvalidBookingException si le créneau est passé
+     * @throws ServiceNotBookableException si le service est désactivé ou la séance plus courte que sa durée minimale
      */
     public static function create(
         UserId $userId,
         TimeSlot $slot,
-        ServiceType $service,
+        Service $service,
     ): self {
         if ($slot->isPast()) {
             throw new InvalidBookingException('Cannot book a slot in the past.');
         }
+        $service->assertBookableFor($slot);
 
         // Pas encore d'acompte en ligne : la réservation est confirmée d'emblée (PENDING viendra avec Stripe)
         return new self(Uuid::v4(), $userId, $slot, $service, BookingStatus::CONFIRMED);
@@ -72,7 +89,11 @@ class Booking
     public function getNumber(): ?int { return $this->number; }
     public function getUserId(): UserId { return $this->userId; }
     public function getSlot(): TimeSlot { return $this->slot; }
-    public function getService(): ServiceType { return $this->service; }
+    public function getServiceId(): Uuid { return $this->serviceId; }
+    /** Prix figé de la séance ; null si le service était sans tarif au moment de la réservation. */
+    public function getPrice(): ?Money { return null === $this->priceCents ? null : Money::fromCents($this->priceCents); }
+    /** Prix horaire figé ; null si le service était sans tarif au moment de la réservation. */
+    public function getHourlyPrice(): ?Money { return null === $this->hourlyPriceCents ? null : Money::fromCents($this->hourlyPriceCents); }
     public function getTotalTime(): string { return $this->totalTime; }
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
     public function getUpdatedAt(): ?\DateTimeImmutable { return $this->updatedAt; }

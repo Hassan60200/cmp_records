@@ -12,7 +12,7 @@ final class DashboardStats
     /**
      * @param list<array{month: string, confirmed: int, cancelled: int, newCustomers: int, confirmedMinutes: int}> $monthly
      *        tous les mois de la période, à 0 s'ils n'ont aucune donnée
-     * @param list<ServiceFigures> $services tous les services, à 0 s'ils n'ont aucune réservation confirmée
+     * @param list<ServiceFigures> $services services actifs (à 0 si besoin) et services inactifs ayant des réservations confirmées
      * @param list<UpcomingBooking> $upcoming
      * @param list<PopularSlot> $popularSlots
      */

@@ -5,10 +5,10 @@ namespace App\Tests\Unit\Booking\Application;
 use App\Booking\Application\Command\CancelBookingsOfDeletedAccount\CancelBookingsOfDeletedAccountCommand;
 use App\Booking\Application\Command\CancelBookingsOfDeletedAccount\CancelBookingsOfDeletedAccountHandler;
 use App\Booking\Domain\Entity\Booking;
-use App\Booking\Domain\Enum\ServiceType;
 use App\Booking\Domain\Repository\BookingRepositoryInterface;
 use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Shared\Domain\ValueObject\UserId;
+use App\Tests\Unit\Booking\ServiceFixture;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
 
@@ -53,7 +53,7 @@ final class CancelBookingsOfDeletedAccountHandlerTest extends TestCase
         $booking = Booking::create(
             UserId::fromInt(7),
             TimeSlot::create(new \DateTimeImmutable('2099-01-01 10:00'), new \DateTimeImmutable('2099-01-01 11:00')),
-            ServiceType::RECORDING,
+            ServiceFixture::service(),
         );
         $startAt = new \DateTimeImmutable($start);
         (new \ReflectionProperty(Booking::class, 'slot'))->setValue($booking, TimeSlot::create($startAt, $startAt->modify('+1 hour')));

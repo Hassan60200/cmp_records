@@ -8,7 +8,6 @@ use App\Booking\Application\Command\CancelBookingByCustomer\CancelBookingByCusto
 use App\Booking\Application\Command\CancelBookingByCustomer\CancelBookingByCustomerHandler;
 use App\Booking\Application\Port\BookingNotifierInterface;
 use App\Booking\Domain\Entity\Booking;
-use App\Booking\Domain\Enum\ServiceType;
 use App\Booking\Domain\Exception\BookingAlreadyCancelledException;
 use App\Booking\Domain\Exception\BookingNotFoundException;
 use App\Booking\Domain\Exception\BookingNotOwnedException;
@@ -16,6 +15,7 @@ use App\Booking\Domain\Exception\CancellationDeadlinePassedException;
 use App\Booking\Domain\Repository\BookingRepositoryInterface;
 use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Shared\Domain\ValueObject\UserId;
+use App\Tests\Unit\Booking\ServiceFixture;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
 
@@ -131,7 +131,7 @@ final class CancelBookingHandlersTest extends TestCase
     private function book(int $userId, string $start): Booking
     {
         $startAt = new \DateTimeImmutable($start);
-        $booking = Booking::create(UserId::fromInt($userId), TimeSlot::create($startAt, $startAt->modify('+1 hour')), ServiceType::RECORDING);
+        $booking = Booking::create(UserId::fromInt($userId), TimeSlot::create($startAt, $startAt->modify('+1 hour')), ServiceFixture::service());
         $this->repository->bookings[] = $booking;
 
         return $booking;

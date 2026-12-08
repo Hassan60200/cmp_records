@@ -48,7 +48,9 @@ final class DbalPersonalDataReadModel implements PersonalDataReadModelInterface
         $bookings = array_map(
             static fn (array $row): ExportedBooking => new ExportedBooking(
                 number: (int) $row['id'],
-                service: (string) $row['service'],
+                service: (string) $row['service_slug'],
+                serviceLabel: (string) $row['service_name'],
+                priceCents: null === $row['price_cents'] ? null : (int) $row['price_cents'],
                 startAt: self::requiredDate($row['start_at']),
                 endAt: self::requiredDate($row['end_at']),
                 totalTime: (string) $row['total_time'],
@@ -60,10 +62,12 @@ final class DbalPersonalDataReadModel implements PersonalDataReadModelInterface
             ),
             $this->connection->fetchAllAssociative(
                 <<<'SQL'
-                    SELECT id, service, start_at, end_at, total_time, status, created_at, updated_at, cancelled_at, reminder_sent_at
-                    FROM booking
-                    WHERE user_id = :id
-                    ORDER BY start_at, id
+                    SELECT b.id, s.slug AS service_slug, s.name AS service_name, b.price_cents, b.start_at, b.end_at, b.total_time,
+                           b.status, b.created_at, b.updated_at, b.cancelled_at, b.reminder_sent_at
+                    FROM booking b
+                    INNER JOIN service s ON s.id = b.service_id
+                    WHERE b.user_id = :id
+                    ORDER BY b.start_at, b.id
                     SQL,
                 ['id' => $userId->toInt()],
             ),
