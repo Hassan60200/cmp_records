@@ -70,6 +70,7 @@ services:
   # Attention : env_file charge tout .env.local dans ce conteneur. Ne pas lancer `docker compose config` (il afficherait
   # ces valeurs). Secret de signature à reporter dans .env.local (STRIPE_WEBHOOK_SECRET) :
   #   docker compose logs stripe-cli | grep whsec   puis   docker compose restart php worker
+  # Après un changement de STRIPE_SECRET_KEY : docker compose up -d --force-recreate stripe-cli (restart garde l'ancienne clé).
   stripe-cli:
     image: stripe/stripe-cli:latest
     entrypoint: ["/bin/sh", "-c"]
