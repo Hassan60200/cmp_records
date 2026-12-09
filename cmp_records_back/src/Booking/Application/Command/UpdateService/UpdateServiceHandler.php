@@ -8,12 +8,13 @@ use App\Booking\Domain\Exception\InvalidMoneyException;
 use App\Booking\Domain\Exception\InvalidServiceException;
 use App\Booking\Domain\Exception\ServiceNotFoundException;
 use App\Booking\Domain\Repository\ServiceRepositoryInterface;
+use App\Booking\Domain\ValueObject\HexColor;
 use App\Booking\Domain\ValueObject\MinimumDuration;
 use App\Booking\Domain\ValueObject\Money;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Nom, description, prix horaire (null = sans tarif), durée minimale, activation, ordre d'affichage.
+ * Nom, description, prix horaire (null = sans tarif), durée minimale, activation, ordre d'affichage, couleur.
  * Les réservations existantes gardent leur prix figé.
  */
 final class UpdateServiceHandler
@@ -53,6 +54,9 @@ final class UpdateServiceHandler
         }
         if (null !== $command->displayOrder) {
             $service->moveTo($command->displayOrder);
+        }
+        if (null !== $command->color) {
+            $service->recolor(HexColor::fromString($command->color));
         }
         if (true === $command->active) {
             $service->activate();

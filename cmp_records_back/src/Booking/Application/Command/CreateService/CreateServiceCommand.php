@@ -14,5 +14,7 @@ final class CreateServiceCommand
         /** null : après le dernier service. */
         public readonly ?int $displayOrder,
         public readonly bool $active,
+        /** "#RRGGBB" (casse indifférente) ; null = couleur par défaut (HexColor::DEFAULT). */
+        public readonly ?string $color = null,
     ) {}
 }

@@ -23,6 +23,7 @@ import { ServiceIcon } from "@/components/services/service-icon"
 import { useAdminServices } from "@/hooks/useAdminServices"
 import type { AdminService } from "@/hooks/useAdminServices"
 import { formatHourlyPrice } from "@/lib/money"
+import { safeHexColor } from "@/lib/color"
 import { formatMinutes } from "@/lib/services"
 import { cn } from "@/lib/utils"
 
@@ -202,6 +203,12 @@ export default function AdminServicesPage() {
                                                 <div className="flex items-center gap-2 font-medium text-white">
                                                     <ServiceIcon slug={service.slug} className="h-4 w-4 text-yellow-400" />
                                                     {service.name}
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="h-3 w-3 shrink-0 rounded-full border border-gray-600"
+                                                        style={{ backgroundColor: safeHexColor(service.color) }}
+                                                    />
+                                                    <span className="sr-only">couleur {safeHexColor(service.color)}</span>
                                                 </div>
                                                 {service.description && (
                                                     <p className="mt-1 max-w-xs truncate text-xs text-gray-400" title={service.description}>

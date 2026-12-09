@@ -16,6 +16,7 @@ export interface AdminService {
     minDurationMinutes: number // multiple de 30, de 30 min à 24 h
     active: boolean
     displayOrder: number // 0 à 9999
+    color: string // "#RRGGBB" en majuscules (HexColor côté back)
     bookingsCount: number
     createdAt: string // "YYYY-MM-DD HH:mm:ss"
     updatedAt: string | null
@@ -30,6 +31,7 @@ export interface NewService {
     minDurationMinutes: number
     displayOrder?: number
     active: boolean
+    color?: string // "#RRGGBB", casse indifférente ; défaut du back : #94A3B8 (400 si format invalide)
 }
 
 /** Corps de PATCH /admin/services/{id} : champs modifiés seulement ; `hourlyPriceCents: null` = sans tarif. */

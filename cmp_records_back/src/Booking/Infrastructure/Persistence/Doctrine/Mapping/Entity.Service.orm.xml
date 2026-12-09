@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
     Services réservables, table `service` (Version20261208120000) : clé primaire UUID v4, slug unique et stable,
-    prix horaire TTC en centimes (NULL = sans tarif, distinct de 0), durée minimale en minutes.
+    prix horaire TTC en centimes (NULL = sans tarif, distinct de 0), durée minimale en minutes,
+    couleur d'affichage "#RRGGBB" en majuscules (HexColor, colonne NOT NULL ajoutée par Version20261209100000).
 -->
 <doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -22,6 +23,7 @@
         <field name="minDurationMinutes" type="integer" column="min_duration_minutes"/>
         <field name="active" type="boolean" column="is_active"/>
         <field name="displayOrder" type="integer" column="display_order"/>
+        <field name="color" type="string" column="color" length="7"/>
         <field name="createdAt" type="datetime_immutable" column="created_at"/>
         <field name="updatedAt" type="datetime_immutable" column="updated_at" nullable="true"/>
     </entity>

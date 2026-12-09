@@ -8,13 +8,16 @@ import dayGridPlugin from "@fullcalendar/daygrid"
 import timeGridPlugin from "@fullcalendar/timegrid"
 import interactionPlugin from "@fullcalendar/interaction"
 import frLocale from "@fullcalendar/core/locales/fr"
-import type { BusinessHoursInput, DateSelectArg, DayCellContentArg, EventInput } from "@fullcalendar/core"
-import type { CalendarEvent } from "@/hooks/useBooking"
+import type { BusinessHoursInput, DateSelectArg, DayCellContentArg, EventInput, EventMountArg } from "@fullcalendar/core"
+import type { CalendarEvent } from "@/lib/calendar-events"
+import { safeHexColor } from "@/lib/color"
+import type { BookableService } from "@/lib/services"
 import { addDays, formatClosurePeriod, fromMinutes, toMinutes } from "@/lib/studio-availability"
 import type { StudioAvailability } from "@/lib/studio-availability"
 
 interface BookingCalendarProps {
   events: CalendarEvent[]
+  services: BookableService[]
   availability: StudioAvailability | null
   isLoadingAvailability: boolean
   availabilityError: string
@@ -75,8 +78,15 @@ function buildCalendarSchedule(availability: StudioAvailability) {
   }
 }
 
+// Infobulle de chaque événement (créneau pris : « Réservé · <service> », fermeture : « Fermé : <motif> ») :
+// le nom du service reste lisible au survol même si le titre est tronqué, sans se fier à la seule couleur
+const addEventTooltip = (arg: EventMountArg) => {
+  if (arg.event.title) arg.el.title = arg.event.title
+}
+
 export function BookingCalendar({
   events,
+  services,
   availability,
   isLoadingAvailability,
   availabilityError,
@@ -142,6 +152,7 @@ export function BookingCalendar({
               }
               dayHeaderClassNames={(arg) => (schedule.closedDates.has(cellDate(arg.date)) ? ["studio-day-closed"] : [])}
               eventDisplay="block"
+              eventDidMount={addEventTooltip}
               dayMaxEvents={3}
               moreLinkClick="popover"
             />
@@ -162,27 +173,35 @@ export function BookingCalendar({
         </CardContent>
       </Card>
 
-      {/* Légende */}
+      {/* Légende : couleur de chaque service proposé, fermetures, réservations du visiteur */}
       <Card className="bg-gray-900/50 border-gray-700">
         <CardContent className="p-4">
-          <div className="flex items-center justify-between text-sm">
-            <div className="flex items-center space-x-2">
-              <div className="w-4 h-4 bg-red-500 rounded"></div>
-              <span className="text-gray-300">Réservé</span>
-            </div>
-            <div className="flex items-center space-x-2">
-              <div className="w-4 h-4 bg-yellow-400 rounded"></div>
-              <span className="text-gray-300">Votre réservation</span>
-            </div>
-            <div className="flex items-center space-x-2">
-              <div className="w-4 h-4 bg-green-500 rounded"></div>
-              <span className="text-gray-300">Disponible</span>
-            </div>
-            <div className="flex items-center space-x-2">
-              <div className="w-4 h-4 bg-gray-600 rounded"></div>
+          <h3 id="booking-calendar-legend" className="mb-3 text-sm font-semibold text-gray-300">
+            Légende
+          </h3>
+          <ul aria-labelledby="booking-calendar-legend" className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            {services.map((service) => {
+              const color = safeHexColor(service.color)
+              return (
+                <li key={service.slug} className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="h-4 w-4 shrink-0 rounded"
+                    style={{ backgroundColor: color }}
+                  />
+                  <span className="text-gray-300">{service.name}</span>
+                </li>
+              )
+            })}
+            <li className="flex items-center gap-2">
+              <span aria-hidden="true" className="studio-legend-closed h-4 w-4 shrink-0 rounded" />
               <span className="text-gray-300">Fermé</span>
-            </div>
-          </div>
+            </li>
+            <li className="flex items-center gap-2">
+              <span aria-hidden="true" className="studio-legend-mine h-4 w-4 shrink-0 rounded" />
+              <span className="text-gray-300">Votre réservation (bordure pointillée)</span>
+            </li>
+          </ul>
         </CardContent>
       </Card>
 
@@ -256,6 +275,26 @@ export function BookingCalendar({
           background: #4b5563;
           opacity: 0.7;
           cursor: not-allowed;
+        }
+        /* Légende « Fermé » : même rendu que les fermetures du calendrier */
+        .studio-legend-closed {
+          background: #4b5563;
+          opacity: 0.7;
+        }
+        /* Réservation du visiteur : bordure pointillée à la couleur du texte (contrastée avec le fond du service)
+           et contour jaune détaché, visibles quel que soit le fond de la page (classe MINE_EVENT_CLASS) */
+        .fullcalendar-container .fc .fc-event.studio-event-mine {
+          border-width: 2px;
+          border-style: dashed;
+          outline: 2px solid #facc15;
+          outline-offset: 1px;
+          font-weight: 700;
+        }
+        .studio-legend-mine {
+          background: #e5e7eb;
+          border: 2px dashed #000;
+          outline: 2px solid #facc15;
+          outline-offset: 1px;
         }
         .fullcalendar-container .fc .fc-bg-event .fc-event-title {
           color: #f3f4f6;

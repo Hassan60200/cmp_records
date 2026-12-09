@@ -3,10 +3,10 @@
 namespace App\Booking\Application\Query\ListBusySlots;
 
 use App\Booking\Application\ReadModel\BookingReadModelInterface;
-use App\Booking\Domain\ValueObject\TimeSlot;
+use App\Booking\Application\ReadModel\BusySlotView;
 
 /**
- * Créneaux déjà pris, sans aucune donnée client (calendrier public).
+ * Créneaux déjà pris, sans aucune donnée client (calendrier public) : horaire, service (slug, couleur) et "mine".
  */
 final class ListBusySlotsHandler
 {
@@ -15,10 +15,10 @@ final class ListBusySlotsHandler
     ) {}
 
     /**
-     * @return list<TimeSlot>
+     * @return list<BusySlotView>
      */
     public function __invoke(ListBusySlotsQuery $query): array
     {
-        return $this->readModel->findBusySlots($query->from, $query->to);
+        return $this->readModel->findBusySlots($query->from, $query->to, $query->viewer);
     }
 }

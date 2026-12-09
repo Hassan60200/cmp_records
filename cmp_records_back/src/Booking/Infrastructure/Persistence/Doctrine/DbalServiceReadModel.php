@@ -46,7 +46,7 @@ final class DbalServiceReadModel implements ServiceReadModelInterface
     private function select(): QueryBuilder
     {
         return $this->connection->createQueryBuilder()
-            ->select('s.id', 's.slug', 's.name', 's.description', 's.hourly_price_cents', 's.min_duration_minutes', 's.is_active', 's.display_order', 's.created_at', 's.updated_at')
+            ->select('s.id', 's.slug', 's.name', 's.description', 's.hourly_price_cents', 's.min_duration_minutes', 's.is_active', 's.display_order', 's.color', 's.created_at', 's.updated_at')
             ->from('service', 's')
             ->orderBy('s.display_order', 'ASC')
             ->addOrderBy('s.name', 'ASC');
@@ -66,6 +66,7 @@ final class DbalServiceReadModel implements ServiceReadModelInterface
             minDurationMinutes: (int) $row['min_duration_minutes'],
             active: (bool) $row['is_active'],
             displayOrder: (int) $row['display_order'],
+            color: (string) $row['color'],
             createdAt: new \DateTimeImmutable($row['created_at']),
             updatedAt: null === $row['updated_at'] ? null : new \DateTimeImmutable($row['updated_at']),
             bookingsCount: (int) ($row['bookings_count'] ?? 0),

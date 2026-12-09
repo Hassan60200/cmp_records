@@ -22,6 +22,10 @@ import { estimateDeposit, isTrustedCheckoutUrl, serviceMayRequireDeposit } from 
 import type { DepositEstimate } from "@/lib/deposit"
 import { minDurationProblem, sortServices } from "@/lib/services"
 import type { BookableService } from "@/lib/services"
+import { busySlotsToEvents } from "@/lib/calendar-events"
+import type { BusySlot, CalendarEvent } from "@/lib/calendar-events"
+
+export type { CalendarEvent } from "@/lib/calendar-events"
 
 // Réponse 201 de POST /api/bookings (BookingController::create)
 interface ApiCreatedBooking {
@@ -40,16 +44,6 @@ export interface CreatedBooking {
     id: number
     serviceName: string
     priceCents: number | null
-}
-
-export interface CalendarEvent {
-    id: string
-    title: string
-    start: string
-    end: string
-    backgroundColor: string
-    borderColor: string
-    textColor: string
 }
 
 type HHmm = string // "HH:mm" ("24:00" possible en heure de fin : minuit)
@@ -81,7 +75,7 @@ export function useBooking() {
     const [selectedDate, setSelectedDate] = useState("")
     const [selectedStartTime, setSelectedStartTime] = useState<HHmm>("")
     const [selectedEndTime, setSelectedEndTime] = useState<HHmm>("")
-    const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([])
+    const [busySlots, setBusySlots] = useState<BusySlot[]>([])
     const [availability, setAvailability] = useState<StudioAvailability | null>(null)
     const [isLoadingAvailability, setIsLoadingAvailability] = useState(true)
     const [availabilityError, setAvailabilityError] = useState<string>("")
@@ -96,6 +90,9 @@ export function useBooking() {
     const [cgvAccepted, setCgvAccepted] = useState(false)
     // Réservation créée en attente d'acompte : le navigateur part vers Stripe Checkout
     const [isRedirectingToPayment, setIsRedirectingToPayment] = useState(false)
+
+    // Créneaux pris en événements du calendrier : couleur et nom du service (catalogue chargé à part)
+    const calendarEvents = useMemo<CalendarEvent[]>(() => busySlotsToEvents(busySlots, services), [busySlots, services])
 
     // Service choisi, retrouvé par son id (= slug, chaîne comme la valeur du <select>)
     const selectedService = useMemo(
@@ -234,23 +231,14 @@ export function useBooking() {
         }
     }
 
-    // Récupérer les créneaux déjà pris (aucune donnée client : seulement début et fin)
+    // Récupérer les créneaux déjà pris (aucune donnée client : début, fin, service, couleur et « mine »).
+    // Le cookie JWT part avec la requête (credentials include) : le back marque les réservations du visiteur.
     const getBookings = async () => {
         try {
             // Route publique : un 401 ne déclenche pas de redirection vers /login
             const response = await apiFetch("/api/booking/slots", { auth: false })
             if (!response.ok) return
-            const slots: { startAt: string; endAt: string }[] = await response.json()
-            const events: CalendarEvent[] = slots.map((slot) => ({
-                id: `${slot.startAt}-${slot.endAt}`,
-                title: "Réservé",
-                start: slot.startAt,
-                end: slot.endAt,
-                backgroundColor: "#ef4444",
-                borderColor: "#dc2626",
-                textColor: "#ffffff",
-            }))
-            setCalendarEvents(events)
+            setBusySlots((await response.json()) as BusySlot[])
         } catch (err) {
             console.error("Erreur créneaux:", err)
         }
@@ -375,18 +363,8 @@ export function useBooking() {
                     createdBookingMessage({ id: created.id, serviceName: selectedService.name, priceCents: created.priceCents }),
                 )
 
-                setCalendarEvents((prev) => [
-                    ...prev,
-                    {
-                        id: String(created.id),
-                        title: `${selectedService.name} - ${user?.firstName || "Vous"}`,
-                        start: startAt,
-                        end: endAt,
-                        backgroundColor: "#facc15",
-                        borderColor: "#eab308",
-                        textColor: "#000000",
-                    },
-                ])
+                // Calendrier relu : la nouvelle séance apparaît en « Votre réservation » à la couleur du service
+                void getBookings()
 
                 resetForm()
                 return true
@@ -433,9 +411,14 @@ export function useBooking() {
     // Initialisation
     useEffect(() => {
         getServices()
-        getBookings()
         getAvailability()
     }, [])
+
+    // Créneaux pris, relus quand la session change (connexion / déconnexion) : « Votre réservation » suit le cookie
+    const userId = user?.id ?? null
+    useEffect(() => {
+        void getBookings()
+    }, [userId])
 
     return {
         // États
