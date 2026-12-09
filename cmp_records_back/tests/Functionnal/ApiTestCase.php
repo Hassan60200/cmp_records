@@ -6,6 +6,7 @@ use App\Booking\Domain\Entity\Booking;
 use App\Booking\Domain\Entity\Service;
 use App\Booking\Domain\Repository\BookingRepositoryInterface;
 use App\Booking\Domain\Repository\ServiceRepositoryInterface;
+use App\Booking\Domain\ValueObject\HexColor;
 use App\Booking\Domain\ValueObject\MinimumDuration;
 use App\Booking\Domain\ValueObject\Money;
 use App\Booking\Domain\ValueObject\ServiceSlug;
@@ -26,7 +27,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * Base des tests fonctionnels : schéma recréé à chaque test, avec les trois services historiques
- * (recording, mixing, production : sans tarif, 30 min minimum, comme après la migration), helpers pour créer
+ * (recording, mixing, production : sans tarif, 30 min minimum, couleurs de Version20261209100000, comme après les
+ * migrations), helpers pour créer
  * des utilisateurs / services / réservations et appeler l'API avec ou sans JWT.
  *
  * Prérequis en local : base de test créée (php bin/console doctrine:database:create --env=test)
@@ -35,6 +37,10 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 abstract class ApiTestCase extends WebTestCase
 {
     protected const PASSWORD = 'Studio-Test-123';
+    /** Couleurs des services historiques (migration Version20261209100000). */
+    protected const RECORDING_COLOR = '#FB7185';
+    protected const MIXING_COLOR = '#38BDF8';
+    protected const PRODUCTION_COLOR = '#FBBF24';
 
     protected KernelBrowser $client;
     protected EntityManagerInterface $em;
@@ -49,10 +55,10 @@ abstract class ApiTestCase extends WebTestCase
         $schemaTool->dropSchema($metadata);
         $schemaTool->createSchema($metadata);
 
-        // Mêmes services que ceux insérés par la migration Version20261208120000
-        $this->createService('recording', 'Enregistrement', displayOrder: 1);
-        $this->createService('mixing', 'Mixage & Mastering', displayOrder: 2);
-        $this->createService('production', 'Production', displayOrder: 3);
+        // Mêmes services que ceux insérés par la migration Version20261208120000 (couleurs : Version20261209100000)
+        $this->createService('recording', 'Enregistrement', displayOrder: 1, color: self::RECORDING_COLOR);
+        $this->createService('mixing', 'Mixage & Mastering', displayOrder: 2, color: self::MIXING_COLOR);
+        $this->createService('production', 'Production', displayOrder: 3, color: self::PRODUCTION_COLOR);
 
         // Compteurs de limitation de débit (config/packages/rate_limiter.yaml) remis à zéro : chaque test part de zéro
         static::getContainer()->get('cache.rate_limiter')->clear();
@@ -86,7 +92,7 @@ abstract class ApiTestCase extends WebTestCase
     }
 
     /**
-     * $hourlyPriceCents null : service sans tarif.
+     * $hourlyPriceCents null : service sans tarif ; $color null : couleur par défaut (HexColor::DEFAULT).
      */
     protected function createService(
         string $slug,
@@ -95,6 +101,7 @@ abstract class ApiTestCase extends WebTestCase
         int $minDurationMinutes = 30,
         int $displayOrder = 10,
         bool $active = true,
+        ?string $color = null,
     ): Service {
         $service = Service::create(
             ServiceSlug::fromString($slug),
@@ -104,6 +111,7 @@ abstract class ApiTestCase extends WebTestCase
             MinimumDuration::ofMinutes($minDurationMinutes),
             $displayOrder,
             $active,
+            null === $color ? null : HexColor::fromString($color),
         );
         static::getContainer()->get(ServiceRepositoryInterface::class)->save($service);
 

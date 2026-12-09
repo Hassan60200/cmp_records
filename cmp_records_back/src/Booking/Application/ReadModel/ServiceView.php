@@ -20,6 +20,8 @@ final class ServiceView
         public readonly int $minDurationMinutes,
         public readonly bool $active,
         public readonly int $displayOrder,
+        /** Couleur d'affichage "#RRGGBB" (majuscules). */
+        public readonly string $color,
         public readonly \DateTimeImmutable $createdAt,
         public readonly ?\DateTimeImmutable $updatedAt,
         /** Réservations rattachées, tous statuts confondus. */
@@ -37,6 +39,7 @@ final class ServiceView
             minDurationMinutes: $service->getMinimumDuration()->minutes(),
             active: $service->isActive(),
             displayOrder: $service->getDisplayOrder(),
+            color: $service->getColor()->toString(),
             createdAt: $service->getCreatedAt(),
             updatedAt: $service->getUpdatedAt(),
             bookingsCount: $bookingsCount,

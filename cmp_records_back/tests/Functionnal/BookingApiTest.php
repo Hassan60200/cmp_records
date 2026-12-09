@@ -117,10 +117,57 @@ final class BookingApiTest extends ApiTestCase
         $this->api('GET', '/api/booking/slots', $customer);
 
         $this->assertResponseIsSuccessful();
+        // Clés exactes : ni id de réservation, ni id / nom / e-mail du client
         $this->assertSame(
-            [['startAt' => $day.'T14:00:00', 'endAt' => $day.'T16:00:00']],
+            [['startAt' => $day.'T14:00:00', 'endAt' => $day.'T16:00:00', 'service' => 'recording', 'color' => self::RECORDING_COLOR, 'mine' => false]],
             $this->responseJson()
         );
+    }
+
+    public function testBusySlotsFlagOnlyTheViewersOwnBookings(): void
+    {
+        $owner = $this->createUser('proprietaire@test.com');
+        $other = $this->createUser('autre@test.com');
+        $day = (new \DateTimeImmutable('+7 days'))->format('Y-m-d');
+        $this->createBooking($owner, $day.' 10:00', $day.' 11:00', 'mixing');
+        $this->createBooking($other, $day.' 14:00', $day.' 16:00', 'production');
+
+        $expected = static fn (bool $ownerIsMine, bool $otherIsMine): array => [
+            ['startAt' => $day.'T10:00:00', 'endAt' => $day.'T11:00:00', 'service' => 'mixing', 'color' => self::MIXING_COLOR, 'mine' => $ownerIsMine],
+            ['startAt' => $day.'T14:00:00', 'endAt' => $day.'T16:00:00', 'service' => 'production', 'color' => self::PRODUCTION_COLOR, 'mine' => $otherIsMine],
+        ];
+
+        // Propriétaire : seul son créneau est "mine"
+        $this->api('GET', '/api/booking/slots', $owner);
+        $this->assertResponseIsSuccessful();
+        $this->assertSame($expected(true, false), $this->responseJson());
+
+        // Autre client : l'inverse
+        $this->api('GET', '/api/booking/slots', $other);
+        $this->assertSame($expected(false, true), $this->responseJson());
+
+        // Client sans réservation et visiteur anonyme : rien n'est à eux
+        $this->api('GET', '/api/booking/slots', $this->createUser('troisieme@test.com'));
+        $this->assertSame($expected(false, false), $this->responseJson());
+        $this->api('GET', '/api/booking/slots');
+        $this->assertResponseIsSuccessful();
+        $this->assertSame($expected(false, false), $this->responseJson());
+
+        // L'admin n'est propriétaire d'aucun de ces créneaux
+        $this->api('GET', '/api/booking/slots', $this->createAdmin());
+        $this->assertSame($expected(false, false), $this->responseJson());
+    }
+
+    public function testBusySlotsUseTheCurrentServiceColor(): void
+    {
+        $customer = $this->createUser('client@test.com');
+        $day = (new \DateTimeImmutable('+7 days'))->format('Y-m-d');
+        $this->createService('podcast', 'Podcast', displayOrder: 4);
+        $this->createBooking($customer, $day.' 10:00', $day.' 11:00', 'podcast');
+
+        $this->api('GET', '/api/booking/slots');
+
+        $this->assertSame([['startAt' => $day.'T10:00:00', 'endAt' => $day.'T11:00:00', 'service' => 'podcast', 'color' => '#94A3B8', 'mine' => false]], $this->responseJson());
     }
 
     public function testBusySlotsArePublic(): void
@@ -293,7 +340,7 @@ final class BookingApiTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(201);
 
         $this->api('GET', '/api/booking/slots');
-        $this->assertSame([['startAt' => $day.'T14:00:00', 'endAt' => $day.'T16:00:00']], $this->responseJson());
+        $this->assertSame([['startAt' => $day.'T14:00:00', 'endAt' => $day.'T16:00:00', 'service' => 'recording', 'color' => self::RECORDING_COLOR, 'mine' => false]], $this->responseJson());
     }
 
     public function testStatusIsExposedInProfileAndAdminLists(): void

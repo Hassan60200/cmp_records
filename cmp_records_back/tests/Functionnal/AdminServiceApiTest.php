@@ -28,11 +28,12 @@ final class AdminServiceApiTest extends ApiTestCase
         $this->assertSame([0, 2, 0, 0], array_column($services, 'bookingsCount'));
         $this->assertSame([true, true, true, false], array_column($services, 'active'));
         $this->assertSame(
-            ['id', 'slug', 'name', 'description', 'hourlyPriceCents', 'currency', 'priced', 'minDurationMinutes', 'active', 'displayOrder', 'bookingsCount', 'createdAt', 'updatedAt'],
+            ['id', 'slug', 'name', 'description', 'hourlyPriceCents', 'currency', 'priced', 'minDurationMinutes', 'active', 'displayOrder', 'color', 'bookingsCount', 'createdAt', 'updatedAt'],
             array_keys($services[0]),
         );
         $this->assertNull($services[0]['hourlyPriceCents']);
         $this->assertSame(1500, $services[3]['hourlyPriceCents']);
+        $this->assertSame([self::RECORDING_COLOR, self::MIXING_COLOR, self::PRODUCTION_COLOR, '#94A3B8'], array_column($services, 'color'));
     }
 
     public function testAdminCreatesAServiceWithASlugDeducedFromItsName(): void
@@ -57,6 +58,7 @@ final class AdminServiceApiTest extends ApiTestCase
         $this->assertTrue($service['active']);
         $this->assertSame(4, $service['displayOrder'], 'après le dernier service');
         $this->assertSame(0, $service['bookingsCount']);
+        $this->assertSame('#94A3B8', $service['color'], 'couleur facultative : couleur par défaut');
 
         // Aussitôt proposé au public
         $this->api('GET', '/api/booking/services');
@@ -74,6 +76,37 @@ final class AdminServiceApiTest extends ApiTestCase
         $this->assertNull($this->responseJson()['hourlyPriceCents']);
         $this->assertFalse($this->responseJson()['priced']);
         $this->assertSame(30, $this->responseJson()['minDurationMinutes']);
+    }
+
+    public function testAdminCreatesAServiceWithAColor(): void
+    {
+        $this->write('POST', '/admin/services', $this->createAdmin(), ['name' => 'Podcast', 'color' => '#22c55e']);
+
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertSame('#22C55E', $this->responseJson()['color'], 'casse normalisée en majuscules');
+    }
+
+    public function testAdminChangesTheColorOfAService(): void
+    {
+        $admin = $this->createAdmin();
+        $id = $this->service('mixing')->getId()->toRfc4122();
+
+        $this->write('PATCH', '/admin/services/'.$id, $admin, ['color' => '#a78bfa']);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSame('#A78BFA', $this->responseJson()['color']);
+        $this->assertNotNull($this->responseJson()['updatedAt']);
+
+        // Relue par la liste admin et le catalogue public ; les autres champs et services sont inchangés
+        $this->write('GET', '/admin/services', $admin);
+        $this->assertSame(
+            ['recording' => self::RECORDING_COLOR, 'mixing' => '#A78BFA', 'production' => self::PRODUCTION_COLOR],
+            array_column($this->responseJson(), 'color', 'slug'),
+        );
+        $this->assertSame('Mixage & Mastering', $this->responseJson()[1]['name']);
+        $this->api('GET', '/api/booking/services');
+        $this->assertSame('#A78BFA', array_column($this->responseJson(), 'color', 'id')['mixing']);
+        $this->assertSame('#A78BFA', $this->em->getConnection()->fetchOne('SELECT color FROM service WHERE slug = ?', ['mixing']));
     }
 
     public function testSlugMustBeUnique(): void
@@ -101,6 +134,8 @@ final class AdminServiceApiTest extends ApiTestCase
         yield 'durée nulle' => [['name' => 'Test', 'minDurationMinutes' => 0], 'La durée minimale doit être un multiple de 30 minutes, entre 30 minutes et 24 heures.'];
         yield 'slug invalide' => [['name' => 'Test', 'slug' => 'Mon Service'], 'Le slug doit faire de 2 à 50 caractères : lettres minuscules sans accent, chiffres et tirets (ex. "home-studio").'];
         yield 'actif non booléen' => [['name' => 'Test', 'active' => 'oui'], 'Le champ "active" doit être un booléen.'];
+        yield 'couleur invalide' => [['name' => 'Test', 'color' => 'bleu'], 'La couleur doit être au format hexadécimal #RRGGBB (ex. "#38BDF8").'];
+        yield 'couleur null' => [['name' => 'Test', 'color' => null], 'Le champ "color" doit être une chaîne de caractères.'];
     }
 
     /**
@@ -158,6 +193,13 @@ final class AdminServiceApiTest extends ApiTestCase
         yield 'nom null' => [['name' => null], 'Le champ "name" doit être une chaîne de caractères.'];
         yield 'durée invalide' => [['minDurationMinutes' => 20], 'La durée minimale doit être un multiple de 30 minutes, entre 30 minutes et 24 heures.'];
         yield 'ordre négatif' => [['displayOrder' => -1], 'L\'ordre d\'affichage doit être compris entre 0 et 9999.'];
+        yield 'couleur sans dièse' => [['color' => '38BDF8'], 'La couleur doit être au format hexadécimal #RRGGBB (ex. "#38BDF8").'];
+        yield 'couleur courte' => [['color' => '#FFF'], 'La couleur doit être au format hexadécimal #RRGGBB (ex. "#38BDF8").'];
+        yield 'couleur avec alpha' => [['color' => '#38BDF880'], 'La couleur doit être au format hexadécimal #RRGGBB (ex. "#38BDF8").'];
+        yield 'couleur non hexadécimale' => [['color' => '#GGGGGG'], 'La couleur doit être au format hexadécimal #RRGGBB (ex. "#38BDF8").'];
+        yield 'couleur nom CSS' => [['color' => 'red'], 'La couleur doit être au format hexadécimal #RRGGBB (ex. "#38BDF8").'];
+        yield 'couleur null' => [['color' => null], 'Le champ "color" doit être une chaîne de caractères.'];
+        yield 'couleur nombre' => [['color' => 0x38BDF8], 'Le champ "color" doit être une chaîne de caractères.'];
     }
 
     /**
@@ -172,6 +214,8 @@ final class AdminServiceApiTest extends ApiTestCase
 
         $this->assertResponseStatusCodeSame(400);
         $this->assertSame(['message' => $message], $this->responseJson());
+        // Rien n'est enregistré
+        $this->assertSame(self::RECORDING_COLOR, $this->em->getConnection()->fetchOne('SELECT color FROM service WHERE slug = ?', ['recording']));
     }
 
     public function testSameSlugIsAcceptedInAnUpdate(): void

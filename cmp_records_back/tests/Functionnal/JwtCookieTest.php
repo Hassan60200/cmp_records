@@ -147,6 +147,27 @@ final class JwtCookieTest extends ApiTestCase
         }
     }
 
+    public function testBusySlotsFlagTheCookieOwnersBookings(): void
+    {
+        $user = $this->createUser('rappeur@test.com');
+        $day = (new \DateTimeImmutable('+7 days'))->format('Y-m-d');
+        $this->createBooking($user, $day.' 10:00', $day.' 11:00');
+
+        // Cookie valide (cas du navigateur) : "mine" = true
+        $this->setBearerCookie($this->tokenFor($user));
+        $this->client->request('GET', 'https://localhost/api/booking/slots', server: ['HTTP_ACCEPT' => 'application/json']);
+        $this->assertResponseIsSuccessful();
+        $this->assertSame([true], array_column(json_decode((string) $this->client->getResponse()->getContent(), true), 'mine'));
+
+        // Cookie expiré ou illisible : la route publique répond comme pour un visiteur anonyme
+        foreach ([$this->expiredTokenFor($user), 'aaa.bbb.ccc'] as $staleJwt) {
+            $this->setBearerCookie($staleJwt);
+            $this->client->request('GET', 'https://localhost/api/booking/slots', server: ['HTTP_ACCEPT' => 'application/json']);
+            $this->assertResponseIsSuccessful();
+            $this->assertSame([false], array_column(json_decode((string) $this->client->getResponse()->getContent(), true), 'mine'));
+        }
+    }
+
     public function testInvalidCookieIsRejectedOnProtectedRoutes(): void
     {
         $user = $this->createUser('rappeur@test.com');

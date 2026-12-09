@@ -2,7 +2,6 @@
 
 namespace App\Booking\Application\ReadModel;
 
-use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Shared\Domain\ValueObject\UserId;
 
 /**
@@ -27,11 +26,12 @@ interface BookingReadModelInterface
     public function findAllWithCustomer(): array;
 
     /**
-     * Créneaux occupés (réservations non annulées) qui chevauchent [from, to[, triés par début.
+     * Créneaux occupés (réservations non annulées) qui chevauchent [from, to[, triés par début, avec le slug et la
+     * couleur du service ; "mine" = réservation de $viewer (toujours false si $viewer est null : visiteur anonyme).
      *
-     * @return list<TimeSlot>
+     * @return list<BusySlotView>
      */
-    public function findBusySlots(\DateTimeImmutable $from, \DateTimeImmutable $to): array;
+    public function findBusySlots(\DateTimeImmutable $from, \DateTimeImmutable $to, ?UserId $viewer = null): array;
 
     /**
      * Réservations confirmées qui chevauchent [from, to[ (start < to ET end > from), avec le client renseigné,
