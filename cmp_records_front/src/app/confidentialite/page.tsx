@@ -89,8 +89,7 @@ const sections: LegalSection[] = [
                     <li>service réservé (Enregistrement, Mixage &amp; Mastering ou Production) ;</li>
                     <li>date et heures de début et de fin de la séance, durée ;</li>
                     <li>
-                        statut (confirmée, annulée, ou en attente d&apos;acompte une fois le paiement en ligne mis en place)
-                        ;
+                        statut (en attente d&apos;acompte, confirmée ou annulée) ;
                     </li>
                     <li>
                         dates de création, de modification et, le cas échéant, d&apos;annulation et d&apos;envoi du rappel
@@ -111,7 +110,30 @@ const sections: LegalSection[] = [
                 <p>
                     <LegalMark text="[À VALIDER : règles de rédaction des notes internes (faits utiles à la séance seulement, aucune donnée sensible ni appréciation sur la personne) et leur exclusion de l'export en libre-service, la communication restant possible sur demande (droit d'accès, article 15 du RGPD)]" />
                 </p>
-                <p>Aucune donnée bancaire n&apos;est collectée à ce jour : le paiement en ligne n&apos;est pas encore proposé.</p>
+                <h3>Paiement de l&apos;acompte</h3>
+                <p>
+                    Pour un service dont le tarif est fixé, un acompte est payé en ligne sur une page de paiement hébergée
+                    par Stripe. Vos données bancaires (numéro de carte, date d&apos;expiration, cryptogramme) sont saisies
+                    sur cette page et traitées par Stripe : <strong>elles ne transitent jamais par CMP Records</strong>, qui
+                    ne les reçoit ni ne les conserve. Le studio enregistre seulement, pour chaque acompte :
+                </p>
+                <ul>
+                    <li>la réservation concernée, le montant et la devise ;</li>
+                    <li>
+                        le statut du paiement (en attente, payé, remboursé ou expiré) et ses dates (création, échéance,
+                        paiement, remboursement, expiration) ;
+                    </li>
+                    <li>
+                        les identifiants techniques attribués par Stripe (session de paiement, paiement, remboursement) et
+                        l&apos;adresse de la page de paiement, pour pouvoir la reprendre tant qu&apos;elle est valable.
+                    </li>
+                </ul>
+                <p>
+                    Le studio transmet à Stripe le montant de l&apos;acompte, un libellé (pourcentage, service et numéro de
+                    réservation) et des identifiants techniques de la réservation et du paiement ; ni votre nom, ni votre
+                    adresse e-mail, ni votre téléphone ne lui sont envoyés par le studio. Les données que vous saisissez
+                    sur la page de paiement (dont votre adresse e-mail) sont recueillies directement par Stripe.
+                </p>
 
                 <h3>Messages envoyés par le formulaire de contact</h3>
                 <ul>
@@ -188,9 +210,10 @@ const sections: LegalSection[] = [
                         <LegalMark text="[À VALIDER : base légale des statistiques internes]" />
                     </li>
                     <li>
-                        <strong>Paiement en ligne de l&apos;acompte</strong>, lorsqu&apos;il sera mis en place : exécution
-                        du contrat, et respect des obligations comptables pour la conservation des pièces.{" "}
-                        <LegalMark text="[À VALIDER : traitement lié au futur paiement en ligne (bases légales, données transmises au prestataire de paiement)]" />
+                        <strong>Paiement en ligne de l&apos;acompte</strong> (encaissement, confirmation de la
+                        réservation au paiement, remboursement en cas d&apos;annulation) : exécution du contrat, et respect
+                        des obligations comptables pour la conservation des pièces.{" "}
+                        <LegalMark text="[À VALIDER : bases légales du paiement de l'acompte et des remboursements]" />
                     </li>
                 </ul>
                 <p>
@@ -212,7 +235,12 @@ const sections: LegalSection[] = [
                     </li>
                     <li>
                         <strong>Réservations :</strong>{" "}
-                        <LegalMark text="[À COMPLÉTER : durée de conservation des réservations, y compris annulées — proposition à valider : 3 ans après la date de la séance, ou 10 ans pour celles donnant lieu à une pièce comptable une fois le paiement en ligne mis en place]" />
+                        <LegalMark text="[À COMPLÉTER : durée de conservation des réservations, y compris annulées — proposition à valider : 3 ans après la date de la séance, ou 10 ans pour celles donnant lieu à une pièce comptable (acompte payé)]" />
+                    </li>
+                    <li>
+                        <strong>Paiements d&apos;acompte :</strong> conservés avec la réservation à laquelle ils se
+                        rattachent.{" "}
+                        <LegalMark text="[À COMPLÉTER : durée de conservation des paiements d'acompte (pièces comptables) — proposition à valider : 10 ans à compter de la clôture de l'exercice]" />
                     </li>
                     <li>
                         <strong>Note interne d&apos;une réservation :</strong> modifiable ou effaçable à tout moment par le
@@ -274,8 +302,14 @@ const sections: LegalSection[] = [
                         <LegalMark text="[À COMPLÉTER : prestataire d'envoi des e-mails utilisé en production]" />
                     </li>
                     <li>
-                        <strong>Paiement en ligne (à venir) :</strong>{" "}
-                        <LegalMark text="[À VALIDER : prestataire de paiement prévu (Stripe), à confirmer lors de la mise en place du paiement de l'acompte]" />
+                        <strong>Paiement en ligne de l&apos;acompte :</strong> Stripe (Stripe Payments Europe, Limited,
+                        Irlande), qui héberge la page de paiement, traite les données de carte et effectue les
+                        remboursements. Ses propres conditions s&apos;appliquent aux données que vous lui communiquez :{" "}
+                        <a href="https://stripe.com/fr/privacy" rel="noopener noreferrer">
+                            politique de confidentialité de Stripe
+                        </a>
+                        .{" "}
+                        <LegalMark text="[À VALIDER : qualité de Stripe (sous-traitant ou responsable de traitement distinct pour les données de paiement) et référence de l'accord de traitement des données (DPA) accepté avec le compte Stripe]" />
                     </li>
                 </ul>
             </>
@@ -286,7 +320,7 @@ const sections: LegalSection[] = [
         title: "Transferts hors de l'Union européenne",
         content: (
             <p>
-                <LegalMark text="[À VALIDER : existence de transferts de données hors de l'Union européenne par les prestataires ci-dessus (Vercel, prestataire d'e-mails, futur prestataire de paiement) et garanties applicables (décision d'adéquation, Data Privacy Framework, clauses contractuelles types)]" />
+                <LegalMark text="[À VALIDER : existence de transferts de données hors de l'Union européenne par les prestataires ci-dessus (Vercel, prestataire d'e-mails, Stripe) et garanties applicables (décision d'adéquation, Data Privacy Framework, clauses contractuelles types)]" />
             </p>
         ),
     },
@@ -304,6 +338,10 @@ const sections: LegalSection[] = [
                     transmis que sur une connexion chiffrée (Secure) ;
                 </li>
                 <li>le nombre de tentatives de connexion, d&apos;inscription et d&apos;envoi de formulaires est limité ;</li>
+                <li>
+                    les données de carte bancaire sont saisies sur la page de paiement de Stripe et ne transitent jamais
+                    par le site ni par l&apos;API du studio ;
+                </li>
                 <li>chaque client n&apos;accède qu&apos;à son propre compte et à ses propres réservations.</li>
             </ul>
         ),
@@ -423,8 +461,8 @@ const sections: LegalSection[] = [
         title: "Modification de cette politique",
         content: (
             <p>
-                Cette politique peut être mise à jour, notamment lors de la mise en place du paiement en ligne. La date de
-                dernière mise à jour figure en haut de la page.
+                Cette politique peut être mise à jour, notamment lors de l&apos;ajout d&apos;une fonctionnalité ou
+                d&apos;un prestataire. La date de dernière mise à jour figure en haut de la page.
             </p>
         ),
     },
