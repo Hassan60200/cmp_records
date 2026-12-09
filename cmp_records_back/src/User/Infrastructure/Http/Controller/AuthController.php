@@ -12,6 +12,7 @@ use App\User\Application\Query\Authenticate\AuthenticateHandler;
 use App\User\Application\Query\Authenticate\AuthenticateQuery;
 use App\User\Application\Query\CheckResetToken\CheckResetTokenHandler;
 use App\User\Application\Query\CheckResetToken\CheckResetTokenQuery;
+use App\User\Infrastructure\Http\RequiredStringFields;
 use App\User\Infrastructure\Security\JwtCookieFactory;
 use App\User\Infrastructure\Security\SecurityUser;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
@@ -79,10 +80,9 @@ final class AuthController extends AbstractController
         if (!\is_array($data)) {
             return new JsonResponse(['message' => 'Invalid JSON body.'], Response::HTTP_BAD_REQUEST);
         }
-        foreach ($fields as $field) {
-            if (!\is_string($data[$field] ?? null)) {
-                return new JsonResponse(['message' => sprintf('"%s" is required and must be a string.', $field)], Response::HTTP_BAD_REQUEST);
-            }
+        $error = RequiredStringFields::firstError($data, $fields);
+        if (null !== $error) {
+            return new JsonResponse(['message' => $error], Response::HTTP_BAD_REQUEST);
         }
 
         $registerUser(new RegisterUserCommand(

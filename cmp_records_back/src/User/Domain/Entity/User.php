@@ -4,11 +4,13 @@ namespace App\User\Domain\Entity;
 
 use App\Shared\Domain\Event\RecordsDomainEvents;
 use App\Shared\Domain\ValueObject\UserId;
+use App\User\Domain\Enum\UserOrigin;
 use App\User\Domain\Event\UserAccountDeleted;
 use App\User\Domain\Event\UserPasswordChanged;
 use App\User\Domain\Exception\AccountDeletedException;
 use App\User\Domain\Exception\AdminAccountDeletionForbiddenException;
 use App\User\Domain\Exception\InvalidResetTokenException;
+use App\User\Domain\Exception\InvitationNotPendingException;
 use App\User\Domain\Exception\InvalidUserDataException;
 use App\User\Domain\ValueObject\Email;
 use App\User\Domain\ValueObject\PersonName;
@@ -25,6 +27,10 @@ use App\User\Domain\ValueObject\ResetTokenHash;
  * Suppression du compte par le client (deleteAccount) : anonymisation, pas de suppression de la ligne.
  * Les réservations passées restent rattachées à l'id (statistiques), les données personnelles sont effacées
  * et la connexion devient impossible (e-mail remplacé, mot de passe inutilisable).
+ *
+ * Compte créé par le studio (createByAdmin) : client sans mot de passe (`password` NULL, aucune saisie ne peut
+ * le vérifier) tant que le client ne l'a pas défini avec le lien d'invitation (invite) ; l'invitation réutilise le
+ * jeton du mot de passe oublié (même empreinte, même route), avec une échéance plus longue.
  *
  * Pas "final" : Doctrine (PHP < 8.4) génère un proxy par entité.
  */
@@ -54,7 +60,12 @@ class User
     private string $lastName;
     private string $email;
     private string $cellPhone;
-    private string $password;
+    /**
+     * Empreinte du mot de passe ; null tant que le client d'un compte créé par le studio ne l'a pas défini
+     * (invitation en attente). Aucune connexion possible sans mot de passe.
+     */
+    private ?string $password = null;
+    private UserOrigin $origin;
     /** @var list<string> */
     private array $roles;
     /** Empreinte SHA-256 du jeton de réinitialisation (jamais le jeton en clair) */
@@ -73,15 +84,18 @@ class User
     /**
      * @param list<string> $roles
      */
-    private function __construct(PersonName $name, Email $email, PhoneNumber $cellPhone, string $passwordHash, array $roles, \DateTimeImmutable $createdAt)
+    private function __construct(PersonName $name, Email $email, PhoneNumber $cellPhone, ?string $passwordHash, array $roles, \DateTimeImmutable $createdAt, UserOrigin $origin)
     {
         $this->createdAt = $createdAt;
         $this->firstName = $name->firstName();
         $this->lastName = $name->lastName();
         $this->email = $email->toString();
         $this->cellPhone = $cellPhone->toString();
-        $this->setPasswordHash($passwordHash);
+        if (null !== $passwordHash) {
+            $this->setPasswordHash($passwordHash);
+        }
         $this->roles = $roles;
+        $this->origin = $origin;
     }
 
     /**
@@ -94,7 +108,64 @@ class User
         string $passwordHash,
         ?\DateTimeImmutable $registeredAt = null,
     ): self {
-        return new self($name, $email, $cellPhone, $passwordHash, [self::ROLE_CUSTOMER], $registeredAt ?? new \DateTimeImmutable());
+        return new self($name, $email, $cellPhone, $passwordHash, [self::ROLE_CUSTOMER], $registeredAt ?? new \DateTimeImmutable(), UserOrigin::WEBSITE);
+    }
+
+    /**
+     * Compte client créé par le studio : toujours ROLE_CUSTOMER (aucun rôle ne peut être choisi), sans mot de passe
+     * (connexion impossible) jusqu'à ce que le client le définisse avec le lien d'invitation (invite).
+     * L'unicité de l'e-mail est vérifiée par le cas d'usage.
+     */
+    public static function createByAdmin(PersonName $name, Email $email, PhoneNumber $cellPhone, \DateTimeImmutable $createdAt): self
+    {
+        return new self($name, $email, $cellPhone, null, [self::ROLE_CUSTOMER], $createdAt, UserOrigin::ADMIN);
+    }
+
+    /**
+     * Invitation à définir son mot de passe (création par le studio ou renvoi) : nouveau jeton à usage unique,
+     * l'éventuel jeton précédent (invitation ou mot de passe oublié) est remplacé, donc invalidé. Seule l'empreinte
+     * est conservée, comme pour le mot de passe oublié (même colonne, même route de définition).
+     *
+     * @throws AccountDeletedException si le compte a été supprimé
+     * @throws InvitationNotPendingException si le mot de passe est déjà défini
+     * @throws InvalidUserDataException jeton vide ou échéance déjà passée
+     */
+    public function invite(string $plainToken, \DateTimeImmutable $expiresAt, \DateTimeImmutable $now): void
+    {
+        $this->assertNotDeleted();
+        if ($this->hasPassword()) {
+            throw new InvitationNotPendingException();
+        }
+        if ('' === $plainToken) {
+            throw new InvalidUserDataException('The invitation token must not be empty.');
+        }
+        if ($expiresAt <= $now) {
+            throw new InvalidUserDataException('The invitation must expire in the future.');
+        }
+
+        $this->resetTokenHash = ResetTokenHash::fromPlainToken($plainToken)->toString();
+        $this->resetTokenExpireAt = $expiresAt;
+    }
+
+    /** Vrai si un mot de passe a été défini (toujours le cas pour une inscription sur le site). */
+    public function hasPassword(): bool
+    {
+        return null !== $this->password;
+    }
+
+    /** Compte créé par le studio dont le client n'a pas encore défini son mot de passe. */
+    public function isInvitationPending(): bool
+    {
+        return !$this->isDeleted() && !$this->hasPassword();
+    }
+
+    /**
+     * Échéance du lien en cours pour un compte en attente (invitation, ou lien de mot de passe oublié demandé
+     * depuis, qui le remplace) ; null si aucune invitation n'est en attente ou si aucun lien n'est en cours.
+     */
+    public function getInvitationExpiresAt(): ?\DateTimeImmutable
+    {
+        return $this->isInvitationPending() ? $this->resetTokenExpireAt : null;
     }
 
     public function promoteToAdmin(): void
@@ -132,6 +203,9 @@ class User
     /**
      * Mot de passe oublié : le jeton est valable une heure. Seule son empreinte est conservée,
      * le jeton en clair est transmis au client par e-mail puis oublié.
+     *
+     * Aussi possible pour un compte en attente d'invitation : il remplace le lien d'invitation (le client définit
+     * alors son mot de passe avec ce lien d'une heure), sans rien révéler à l'auteur de la demande.
      */
     public function requestPasswordReset(string $plainToken, \DateTimeImmutable $now): void
     {
@@ -155,6 +229,9 @@ class User
     }
 
     /**
+     * Réinitialisation, ou définition du mot de passe d'un compte créé par le studio (lien d'invitation) : le compte
+     * devient alors utilisable (invitation plus en attente). Jeton effacé : usage unique.
+     *
      * @throws InvalidResetTokenException si le jeton ne correspond pas ou a expiré
      */
     public function resetPassword(string $plainToken, string $newPasswordHash, \DateTimeImmutable $now): void
@@ -247,7 +324,9 @@ class User
     public function getLastName(): string { return $this->lastName; }
     public function getEmail(): string { return $this->email; }
     public function getCellPhone(): string { return $this->cellPhone; }
-    public function getPasswordHash(): string { return $this->password; }
+    /** Empreinte du mot de passe ; null tant qu'un compte créé par le studio n'a pas de mot de passe. */
+    public function getPasswordHash(): ?string { return $this->password; }
+    public function getOrigin(): UserOrigin { return $this->origin; }
     public function getResetTokenHash(): ?string { return $this->resetTokenHash; }
     public function getResetTokenExpireAt(): ?\DateTimeImmutable { return $this->resetTokenExpireAt; }
     public function getCreatedAt(): ?\DateTimeImmutable { return $this->createdAt; }

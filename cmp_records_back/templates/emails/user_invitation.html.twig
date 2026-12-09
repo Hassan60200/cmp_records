@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Votre compte a été créé</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+
+        .container {
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #e74c3c;
+        }
+
+        .header h1 {
+            color: #e74c3c;
+            margin: 0;
+            font-size: 28px;
+        }
+
+        .content {
+            margin-bottom: 30px;
+        }
+
+        .action-button {
+            display: inline-block;
+            background-color: #e74c3c;
+            color: white;
+            padding: 15px 30px;
+            text-decoration: none;
+            border-radius: 5px;
+            font-weight: bold;
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .warning {
+            background-color: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .link-fallback {
+            word-break: break-all;
+            color: #666;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>🎵 CMP RECORDS</h1>
+    </div>
+
+    <div class="content">
+        <h2>Bonjour {{ user.firstName }},</h2>
+
+        <p>Le studio CMP Records a créé votre compte client sur notre plateforme de réservation, avec l'adresse
+            <strong>{{ user.email }}</strong>.</p>
+
+        <p>Pour l'activer, choisissez votre mot de passe en cliquant sur le bouton ci-dessous. Vous pourrez ensuite
+            vous connecter pour réserver vos séances et suivre vos réservations.</p>
+
+        <div style="text-align: center;">
+            <a href="{{ invitationUrl }}" class="action-button">Définir mon mot de passe</a>
+        </div>
+
+        <p class="link-fallback">Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :<br>{{ invitationUrl }}</p>
+
+        <div class="warning">
+            <strong>⚠️ Important :</strong>
+            <ul>
+                {# Échéance affichée dans le fuseau de l'objet (fuseau PHP par défaut, Europe/Paris sous Docker) #}
+                <li>Ce lien est valable jusqu'au <strong>{{ expiresAt|date('d/m/Y à H:i', false) }}</strong> et ne peut servir qu'une fois</li>
+                <li>Passé ce délai, demandez au studio de vous renvoyer une invitation, ou utilisez « Mot de passe oublié »</li>
+                <li>Si vous n'attendiez pas cet e-mail, ignorez-le : aucun mot de passe n'est défini sur ce compte</li>
+                <li>Pour votre sécurité, ne partagez jamais ce lien</li>
+            </ul>
+        </div>
+
+        <p>Vos données (nom, prénom, e-mail, téléphone) ont été enregistrées par le studio pour la gestion de vos
+            réservations. Pour en savoir plus sur leur utilisation et sur vos droits, consultez notre
+            <a href="{{ privacyUrl }}">politique de confidentialité</a>.</p>
+    </div>
+
+    <div class="footer">
+        <p>Cet email a été envoyé automatiquement, merci de ne pas y répondre.</p>
+        <p>© {{ "now"|date("Y") }} CMP RECORDS Studio d'Enregistrement - Tous droits réservés</p>
+    </div>
+</div>
+</body>
+</html>

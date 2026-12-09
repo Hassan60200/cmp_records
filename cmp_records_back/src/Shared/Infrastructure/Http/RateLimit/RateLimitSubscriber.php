@@ -21,8 +21,8 @@ use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
  * Un listener plutôt que login_throttling : /api/login est un contrôleur (AuthController::login) et non un
  * authenticator du firewall, donc login_throttling (qui écoute les échecs d'authentification du firewall)
  * ne s'appliquerait pas. Le listener couvre aussi l'inscription, le mot de passe oublié, la réservation,
- * le formulaire de contact et les opérations du compte qui vérifient le mot de passe actuel (changement de
- * mot de passe, suppression du compte).
+ * le formulaire de contact, les opérations du compte qui vérifient le mot de passe actuel (changement de
+ * mot de passe, suppression du compte) et les invitations envoyées par le studio (création d'un client, renvoi).
  *
  * Dépassement : 429, message JSON en français, en-têtes Retry-After / X-RateLimit-*.
  */
@@ -45,6 +45,8 @@ final class RateLimitSubscriber implements EventSubscriberInterface
         private readonly RateLimiterFactoryInterface $contact,
         #[Autowire(service: 'limiter.account_password')]
         private readonly RateLimiterFactoryInterface $accountPassword,
+        #[Autowire(service: 'limiter.admin_user_invitation')]
+        private readonly RateLimiterFactoryInterface $adminUserInvitation,
         private readonly Security $security,
     ) {}
 
@@ -75,6 +77,8 @@ final class RateLimitSubscriber implements EventSubscriberInterface
             'api_contact' => [$this->contact->create($this->ip($request))],
             // Même compteur pour les deux routes : elles permettent toutes deux de tester le mot de passe du compte
             'api_me_password', 'api_me_delete' => [$this->accountPassword->create($this->userKey($request))],
+            // Création d'un client par le studio et renvoi d'invitation : un e-mail par appel (même compteur)
+            'admin_user_create', 'admin_user_resend_invitation' => [$this->adminUserInvitation->create($this->userKey($request))],
             default => [],
         };
 
