@@ -1,14 +1,17 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { AlertCircle, Search, Edit, Trash2, Mail, Phone } from "lucide-react"
-import { formatRegistrationDate, isAdminUser, useAdminUsers } from "@/hooks/useAdminUsers"
+import { AlertCircle, AlertTriangle, CheckCircle2, Search, Edit, Trash2, Mail, Phone, Loader2, Send, UserPlus } from "lucide-react"
+import { CustomerFormDialog } from "@/components/admin/customer-form-dialog"
+import type { CreatedCustomer } from "@/components/admin/customer-form-dialog"
+import { formatInvitationDeadline, formatRegistrationDate, isAdminUser, useAdminUsers } from "@/hooks/useAdminUsers"
 import type { AdminUser } from "@/hooks/useAdminUsers"
+import { cn } from "@/lib/utils"
 
 const ROLE_BADGES = {
     admin: { label: "Administrateur", className: "bg-purple-900/50 text-purple-300 border-purple-700" },
@@ -52,6 +55,72 @@ function BookingCounts({ user }: { user: AdminUser }) {
     )
 }
 
+/** Invitation d'un compte créé par le studio : badge « en attente » ou « expirée » et échéance du lien. */
+function InvitationStatus({ user }: { user: AdminUser }) {
+    if (!user.invitationPending) return null
+    const deadline = formatInvitationDeadline(user.invitationExpiresAt)
+    return (
+        <div className="mt-1 space-y-1">
+            {user.invitationExpired ? (
+                <Badge className="bg-red-900/50 text-red-300 border-red-700">Invitation expirée</Badge>
+            ) : (
+                <Badge className="bg-amber-900/50 text-amber-300 border-amber-700">Invitation en attente</Badge>
+            )}
+            <div className="text-xs text-gray-400">
+                {deadline
+                    ? `${user.invitationExpired ? "Lien expiré le" : "Lien valable jusqu'au"} ${deadline}`
+                    : "Mot de passe non défini, aucun lien en cours"}
+            </div>
+        </div>
+    )
+}
+
+type ResendState = { status: "loading" } | { status: "done"; ok: boolean; message: string }
+
+/**
+ * « Renvoyer l'invitation » (comptes sans mot de passe) : nouveau lien, l'ancien n'est plus valable. État tenu par la
+ * page : le message reste affiché si la ligne n'est plus en attente après rechargement (409 : mot de passe défini).
+ */
+function ResendInvitation({
+    user,
+    name,
+    state,
+    onResend,
+}: {
+    user: AdminUser
+    name: string
+    state: ResendState | undefined
+    onResend: (id: number) => void
+}) {
+    const isLoading = state?.status === "loading"
+    return (
+        <div className="mb-2 space-y-1">
+            {user.invitationPending && (
+                <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onResend(user.id)}
+                    disabled={isLoading}
+                    aria-label={`Renvoyer l'invitation à ${name}`}
+                    className="border-amber-600 bg-transparent text-amber-300 hover:bg-amber-900/40 hover:text-amber-200"
+                >
+                    {isLoading ? (
+                        <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                    ) : (
+                        <Send className="h-3 w-3" aria-hidden="true" />
+                    )}
+                    {isLoading ? "Envoi…" : "Renvoyer l'invitation"}
+                </Button>
+            )}
+            {state?.status === "done" && (
+                <p role={state.ok ? "status" : "alert"} className={cn("max-w-56 text-xs", state.ok ? "text-green-300" : "text-red-300")}>
+                    {state.message}
+                </p>
+            )}
+        </div>
+    )
+}
+
 function StatCard({ title, value, hint }: { title: string; value: string; hint?: string }) {
     return (
         <Card className="bg-gray-900/50 border-gray-700">
@@ -68,8 +137,61 @@ function StatCard({ title, value, hint }: { title: string; value: string; hint?:
 
 export default function UsersPage() {
     const [searchTerm, setSearchTerm] = useState("")
-    const { users, adminCount, customerCount, newThisMonthCount, unknownDateCount, isLoading, error, refresh } =
-        useAdminUsers()
+    const {
+        users,
+        adminCount,
+        customerCount,
+        newThisMonthCount,
+        unknownDateCount,
+        isLoading,
+        error,
+        refresh,
+        reloadSilently,
+        createCustomer,
+        resendInvitation,
+    } = useAdminUsers()
+    const [isFormOpen, setIsFormOpen] = useState(false)
+    const [notice, setNotice] = useState<{ ok: boolean; message: string } | null>(null)
+    // Ligne mise en évidence (compte créé, ou compte existant signalé par un 409) ; défilement fait une seule fois
+    const [highlightedId, setHighlightedId] = useState<number | null>(null)
+    const pendingScrollId = useRef<number | null>(null)
+
+    useEffect(() => {
+        const id = pendingScrollId.current
+        if (id === null) return
+        const row = document.getElementById(`user-row-${id}`)
+        if (!row) return // pas encore dans la liste (rechargement en cours) : nouvel essai au prochain rendu
+        pendingScrollId.current = null
+        row.scrollIntoView({ behavior: "smooth", block: "center" })
+        row.focus({ preventScroll: true })
+    })
+
+    /** Met la ligne en évidence (recherche vidée pour qu'elle soit affichée), puis y fait défiler et y place le focus. */
+    const highlightUser = (id: number) => {
+        setSearchTerm("")
+        setHighlightedId(id)
+        pendingScrollId.current = id
+        // Compte absent de la liste chargée (créé depuis un autre poste) : liste relue
+        if (!users.some((user) => user.id === id)) reloadSilently()
+    }
+
+    const [resendStates, setResendStates] = useState<Record<number, ResendState>>({})
+    const handleResend = async (id: number) => {
+        setResendStates((states) => ({ ...states, [id]: { status: "loading" } }))
+        const result = await resendInvitation(id)
+        setResendStates((states) => ({ ...states, [id]: { status: "done", ok: result.ok, message: result.message } }))
+    }
+
+    const handleCreated = (result: CreatedCustomer) => {
+        setIsFormOpen(false)
+        setNotice({
+            ok: result.invitationSent,
+            message: result.invitationSent
+                ? `${result.message} (${result.user.email})`
+                : `${result.message} Utilisez « Renvoyer l'invitation » sur la ligne du compte.`,
+        })
+        highlightUser(result.user.id)
+    }
 
     const needle = searchTerm.trim().toLowerCase()
     const filteredUsers = needle
@@ -86,10 +208,61 @@ export default function UsersPage() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex items-center justify-center mt-5">
-                <div>
-                    <p className="text-gray-400 mt-2">Gérez les comptes utilisateurs de votre plateforme</p>
-                </div>
+            <div className="flex flex-wrap items-center justify-between gap-4 mt-5">
+                <p className="text-gray-400">Gérez les comptes utilisateurs de votre plateforme</p>
+                <Button
+                    onClick={() => {
+                        setNotice(null)
+                        setIsFormOpen(true)
+                    }}
+                    className="bg-yellow-400 text-black hover:bg-yellow-500"
+                >
+                    <UserPlus className="h-4 w-4" aria-hidden="true" />
+                    Nouveau client
+                </Button>
+            </div>
+
+            <CustomerFormDialog
+                open={isFormOpen}
+                onOpenChange={setIsFormOpen}
+                onCreate={createCustomer}
+                onCreated={handleCreated}
+                existingAccountAction={{
+                    label: "Ouvrir le compte existant",
+                    onSelect: (id) => {
+                        setIsFormOpen(false)
+                        highlightUser(id)
+                    },
+                }}
+            />
+
+            {/* Résultat de la création : zone toujours présente pour être annoncée */}
+            <div role="status" aria-live="polite">
+                {notice && (
+                    <div
+                        className={cn(
+                            "p-4 rounded-lg border flex flex-wrap items-start gap-3",
+                            notice.ok
+                                ? "bg-green-900/40 border-green-700 text-green-200"
+                                : "bg-amber-900/40 border-amber-700 text-amber-200",
+                        )}
+                    >
+                        {notice.ok ? (
+                            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                        ) : (
+                            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                        )}
+                        <span className="flex-1">{notice.message}</span>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setNotice(null)}
+                            className="text-current hover:bg-white/10"
+                        >
+                            Fermer
+                        </Button>
+                    </div>
+                )}
             </div>
 
             {/* Stats Cards : calculées sur la liste renvoyée par GET /admin/users */}
@@ -181,8 +354,18 @@ export default function UsersPage() {
                                     filteredUsers.map((user) => {
                                         const role = isAdminUser(user) ? ROLE_BADGES.admin : ROLE_BADGES.customer
                                         const name = fullName(user)
+                                        const highlighted = user.id === highlightedId
                                         return (
-                                            <TableRow key={user.id} className="border-gray-700 hover:bg-gray-800/50">
+                                            <TableRow
+                                                key={user.id}
+                                                id={`user-row-${user.id}`}
+                                                tabIndex={highlighted ? -1 : undefined}
+                                                aria-current={highlighted ? "true" : undefined}
+                                                className={cn(
+                                                    "border-gray-700 hover:bg-gray-800/50 scroll-mt-24 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-yellow-400",
+                                                    highlighted && "bg-yellow-400/10 outline-2 -outline-offset-2 outline-yellow-400",
+                                                )}
+                                            >
                                                 <TableCell>
                                                     <div>
                                                         <div className="font-medium text-white">{name}</div>
@@ -218,6 +401,7 @@ export default function UsersPage() {
                                                 </TableCell>
                                                 <TableCell>
                                                     <Badge className={role.className}>{role.label}</Badge>
+                                                    <InvitationStatus user={user} />
                                                 </TableCell>
                                                 <TableCell className="hidden sm:table-cell text-gray-300">
                                                     <RegistrationDate createdAt={user.createdAt} />
@@ -226,6 +410,14 @@ export default function UsersPage() {
                                                     <BookingCounts user={user} />
                                                 </TableCell>
                                                 <TableCell>
+                                                    {(user.invitationPending || resendStates[user.id]) && (
+                                                        <ResendInvitation
+                                                            user={user}
+                                                            name={name}
+                                                            state={resendStates[user.id]}
+                                                            onResend={(id) => void handleResend(id)}
+                                                        />
+                                                    )}
                                                     {/* Boutons pas encore branchés (aucune action côté front) */}
                                                     <div className="flex items-center space-x-2">
                                                         <Button

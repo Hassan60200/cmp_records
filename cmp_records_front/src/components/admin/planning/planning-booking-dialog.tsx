@@ -2,17 +2,17 @@
 
 import { useId, useMemo, useState } from "react"
 import type React from "react"
-import { AlertCircle, AlertTriangle, Loader2, Plus } from "lucide-react"
+import { AlertCircle, AlertTriangle, Loader2, Plus, UserPlus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { CustomerFormDialog } from "@/components/admin/customer-form-dialog"
 import { CustomerSearch, userDisplayName } from "@/components/admin/planning/customer-search"
 import type { PlanningSelection } from "@/components/admin/planning/planning-calendar"
 import type { PlanningActionResult } from "@/hooks/useAdminPlanning"
 import { useAdminServices } from "@/hooks/useAdminServices"
 import { useAdminUsers } from "@/hooks/useAdminUsers"
-import type { AdminUser } from "@/hooks/useAdminUsers"
 import { formatHourlyPrice } from "@/lib/money"
 import { isoDayOfWeek, studioNowWallClock } from "@/lib/planning"
 import type { NewStudioBooking } from "@/lib/planning"
@@ -61,7 +61,11 @@ function BookingForm({ draft, openingDays, slotMinutes, onClose, onCreate }: Pla
     const activeServices = useMemo(() => services.services.filter((s) => s.active), [services.services])
 
     const initial = initialTimes(draft, openingDays, slotMinutes)
-    const [customer, setCustomer] = useState<AdminUser | null>(null)
+    // Id plutôt que l'objet : un compte créé ou désigné par un 409 est choisi dès qu'il figure dans la liste (rechargée)
+    const [customerId, setCustomerId] = useState<number | null>(null)
+    const customer = users.users.find((u) => u.id === customerId) ?? null
+    const [isCustomerFormOpen, setIsCustomerFormOpen] = useState(false)
+    const [customerNotice, setCustomerNotice] = useState<string | null>(null)
     const [serviceSlug, setServiceSlug] = useState("")
     const [date, setDate] = useState(draft.date)
     const [start, setStart] = useState(initial.start)
@@ -123,21 +127,37 @@ function BookingForm({ draft, openingDays, slotMinutes, onClose, onCreate }: Pla
                     users={users.users}
                     isLoading={users.isLoading}
                     error={users.error}
-                    selectedId={customer?.id ?? null}
+                    selectedId={customerId}
                     onSelect={(user) => {
-                        setCustomer(user)
+                        setCustomerId(user.id)
+                        setCustomerNotice(null)
                         setError(null)
                     }}
                 />
-                <p aria-live="polite" className="text-sm text-gray-300">
-                    {customer ? (
-                        <>
-                            Client choisi : <span className="font-semibold text-white">{userDisplayName(customer)}</span> ({customer.email})
-                        </>
-                    ) : (
-                        "Aucun client choisi."
-                    )}
-                </p>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsCustomerFormOpen(true)}
+                    className="border-gray-600 bg-transparent text-gray-300 hover:bg-gray-800 hover:text-yellow-400"
+                >
+                    <UserPlus className="h-4 w-4" aria-hidden="true" />
+                    Créer un nouveau client
+                </Button>
+                <div aria-live="polite" className="space-y-1 text-sm text-gray-300">
+                    <p>
+                        {customer ? (
+                            <>
+                                Client choisi : <span className="font-semibold text-white">{userDisplayName(customer)}</span> ({customer.email})
+                            </>
+                        ) : customerId !== null ? (
+                            "Chargement du client choisi…"
+                        ) : (
+                            "Aucun client choisi."
+                        )}
+                    </p>
+                    {customerNotice && <p className="text-xs text-gray-400">{customerNotice}</p>}
+                </div>
 
                 <div className="space-y-2">
                     <Label htmlFor={`${id}-service`} className="text-gray-300">
@@ -270,6 +290,33 @@ function BookingForm({ draft, openingDays, slotMinutes, onClose, onCreate }: Pla
                     </p>
                 )}
             </form>
+
+            {/* Dialogue imbriqué : Échap et le clic à l'extérieur ne ferment que lui */}
+            <CustomerFormDialog
+                open={isCustomerFormOpen}
+                onOpenChange={setIsCustomerFormOpen}
+                onCreate={users.createCustomer}
+                onCreated={(result) => {
+                    setIsCustomerFormOpen(false)
+                    setCustomerId(result.user.id)
+                    setError(null)
+                    setCustomerNotice(
+                        result.invitationSent
+                            ? `Compte créé : ${result.user.email} recevra un e-mail pour choisir son mot de passe.`
+                            : "Compte créé, mais l'e-mail d'invitation n'est pas parti : renvoyez-le depuis la page Utilisateurs.",
+                    )
+                }}
+                existingAccountAction={{
+                    label: "Choisir ce compte existant",
+                    onSelect: (id) => {
+                        setIsCustomerFormOpen(false)
+                        setCustomerId(id)
+                        setError(null)
+                        setCustomerNotice("Compte existant choisi pour cette adresse e-mail.")
+                        if (!users.users.some((u) => u.id === id)) users.reloadSilently()
+                    },
+                }}
+            />
 
             <DialogFooter>
                 <Button
