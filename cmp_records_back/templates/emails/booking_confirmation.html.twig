@@ -127,6 +127,18 @@
         {% endif %}
         {% endif %}
 
+        {% if studioDeposit is defined and studioDeposit %}
+        <div class="detail-row">
+            <span class="label">Acompte à régler au studio :</span>
+            <span class="value">{{ studioDeposit.amount }}</span>
+        </div>
+
+        <div class="detail-row">
+            <span class="label">Solde à régler au studio :</span>
+            <span class="value">{{ studioDeposit.balance }}</span>
+        </div>
+        {% endif %}
+
         <div class="detail-row">
             <span class="label">Date de réservation :</span>
             <span class="value">{{ booking.createdAt|date('d/m/Y à H:i') }}</span>

@@ -2,6 +2,7 @@
 
 namespace App\Booking\Domain\Entity;
 
+use App\Booking\Domain\Enum\BookingOrigin;
 use App\Booking\Domain\Enum\BookingStatus;
 use App\Booking\Domain\Exception\BookingAlreadyCancelledException;
 use App\Booking\Domain\Exception\BookingAlreadyStartedException;
@@ -11,6 +12,7 @@ use App\Booking\Domain\Exception\InvalidBookingException;
 use App\Booking\Domain\Exception\ReminderAlreadySentException;
 use App\Booking\Domain\Exception\ServiceNotBookableException;
 use App\Booking\Domain\Policy\DepositPolicy;
+use App\Booking\Domain\ValueObject\InternalNote;
 use App\Booking\Domain\ValueObject\Money;
 use App\Booking\Domain\ValueObject\StudioWallClock;
 use App\Booking\Domain\ValueObject\TimeSlot;
@@ -32,6 +34,9 @@ use Symfony\Component\Uid\Uuid;
  * - Acompte : si la politique d'acompte en demande un pour ce prix (DepositPolicy), la réservation naît PENDING
  *   (créneau bloqué) et devient CONFIRMED au paiement (confirmPayment) ou CANCELLED si le délai de paiement
  *   expire (expireUnpaid). Sinon (service sans tarif, acompte trop faible) elle est CONFIRMED d'emblée.
+ * - $origin : réservée sur le site (create) ou saisie par le studio (recordByStudio : CONFIRMED d'emblée, jamais
+ *   de paiement en ligne, acompte éventuel à régler au studio).
+ * - $internalNote : note interne du studio (annotate), jamais visible par le client.
  *
  * Pas "final" : Doctrine (PHP < 8.4) génère un proxy par entité, ce qui est impossible sur une classe finale.
  */
@@ -54,6 +59,10 @@ class Booking
     private readonly ?int $hourlyPriceCents;
     /** Prix TTC de la séance (centimes), figé ; null si le service était sans tarif. */
     private readonly ?int $priceCents;
+    /** Origine : site (client) ou saisie par le studio. */
+    private readonly BookingOrigin $origin;
+    /** Note interne du studio (InternalNote, 1 à 1000 caractères) ; null si aucune. Jamais exposée au client. */
+    private ?string $internalNote = null;
 
     private function __construct(
         private readonly Uuid $id,
@@ -61,7 +70,9 @@ class Booking
         private TimeSlot $slot,
         Service $service,
         BookingStatus $status,
+        BookingOrigin $origin = BookingOrigin::WEBSITE,
     ) {
+        $this->origin = $origin;
         $this->serviceId = $service->getId();
         $this->hourlyPriceCents = $service->getHourlyPrice()?->cents();
         $this->priceCents = $service->priceFor($slot)?->cents();
@@ -102,6 +113,25 @@ class Booking
         );
     }
 
+    /**
+     * Saisie manuelle par le studio (téléphone, comptoir…) pour un client existant : CONFIRMED d'emblée, sans
+     * paiement en ligne ; le prix est figé comme sur le site et l'acompte éventuel (même calcul que DepositPolicy)
+     * est à régler au studio. Mêmes contrôles que create() : créneau passé, service désactivé, durée minimale.
+     * Les horaires, fermetures et le chevauchement sont contrôlés par le cas d'usage (BookableSlotPolicy, verrou).
+     *
+     * @throws InvalidBookingException si le créneau est passé
+     * @throws ServiceNotBookableException si le service est désactivé ou la séance plus courte que sa durée minimale
+     */
+    public static function recordByStudio(UserId $userId, TimeSlot $slot, Service $service): self
+    {
+        if ($slot->isPast()) {
+            throw new InvalidBookingException('Impossible d\'enregistrer une réservation sur un créneau passé.');
+        }
+        $service->assertBookableFor($slot);
+
+        return new self(Uuid::v4(), $userId, $slot, $service, BookingStatus::CONFIRMED, BookingOrigin::ADMIN);
+    }
+
     public function getId(): Uuid { return $this->id; }
     public function getNumber(): ?int { return $this->number; }
     public function getUserId(): UserId { return $this->userId; }
@@ -117,6 +147,24 @@ class Booking
     public function getReminderSentAt(): ?\DateTimeImmutable { return $this->reminderSentAt; }
     public function getStatus(): BookingStatus { return $this->status; }
     public function getCancelledAt(): ?\DateTimeImmutable { return $this->cancelledAt; }
+    public function getOrigin(): BookingOrigin { return $this->origin; }
+    public function getInternalNote(): ?InternalNote { return null === $this->internalNote ? null : InternalNote::fromString($this->internalNote); }
+
+    /** Saisie par le studio : l'acompte éventuel est à régler au studio, jamais en ligne. */
+    public function isRecordedByStudio(): bool
+    {
+        return BookingOrigin::ADMIN === $this->origin;
+    }
+
+    /**
+     * Pose, remplace ou efface (null) la note interne du studio. Possible quel que soit le statut (annulée comprise).
+     * La date de modification n'est volontairement pas changée : updatedAt est visible du client, qui ne doit
+     * pas pouvoir déduire l'existence d'une note. La validation (longueur, vide = effacement) est portée par InternalNote.
+     */
+    public function annotate(?InternalNote $note): void
+    {
+        $this->internalNote = $note?->toString();
+    }
 
     public function isCancelled(): bool
     {
