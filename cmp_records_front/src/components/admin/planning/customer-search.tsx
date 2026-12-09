@@ -46,8 +46,11 @@ export function CustomerSearch({ users, isLoading, error, selectedId, onSelect }
 
     const results = useMemo(() => {
         const q = normalize(query)
-        return users.filter((u) => matches(u, q)).slice(0, MAX_RESULTS)
-    }, [users, query])
+        const found = users.filter((u) => matches(u, q))
+        // Client choisi (ex. compte créé depuis le dialogue) en tête, pour qu'il reste visible malgré la limite
+        const selected = found.find((u) => u.id === selectedId)
+        return (selected ? [selected, ...found.filter((u) => u !== selected)] : found).slice(0, MAX_RESULTS)
+    }, [users, query, selectedId])
 
     const active = results[Math.min(activeIndex, results.length - 1)]
     const optionId = (user: AdminUser) => `${id}-option-${user.id}`

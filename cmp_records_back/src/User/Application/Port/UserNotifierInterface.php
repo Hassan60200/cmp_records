@@ -27,4 +27,11 @@ interface UserNotifierInterface
      * Ne lève pas d'exception : le mot de passe est déjà changé.
      */
     public function passwordChanged(User $user): void;
+
+    /**
+     * Envoie l'invitation à définir son mot de passe (compte créé par le studio) : lien avec le jeton en clair,
+     * valable jusqu'à $expiresAt. Ne lève pas d'exception : renvoie false si l'envoi a échoué (échec journalisé),
+     * le cas d'usage décide de la suite (compte créé quand même, ou 503 pour un renvoi).
+     */
+    public function customerInvited(User $user, string $invitationToken, \DateTimeImmutable $expiresAt): bool;
 }

@@ -3,7 +3,7 @@ import Link from "next/link"
 import { LegalDraftNotice, LegalPage, type LegalSection } from "@/components/legal/legal-page"
 import { LegalMark } from "@/components/legal/legal-mark"
 
-const LAST_UPDATED = "2026-12-07"
+const LAST_UPDATED = "2026-12-09"
 
 // Pas d'indexation tant que la page contient des informations à compléter (responsable du traitement,
 // durées, sous-traitants…). À passer en index: true une fois le texte complété et validé.
@@ -60,21 +60,80 @@ const sections: LegalSection[] = [
                     </li>
                 </ul>
 
+                <h3>Compte créé par le studio</h3>
+                <p>
+                    Le studio peut aussi créer votre compte lui-même, par exemple lorsque vous réservez une séance par
+                    téléphone ou sur place. Dans ce cas, les données ne sont pas saisies par vous mais communiquées au
+                    studio, qui les enregistre :
+                </p>
+                <ul>
+                    <li>prénom, nom, adresse e-mail et numéro de téléphone ;</li>
+                    <li>
+                        l&apos;indication que le compte a été créé par le studio, et sa date de création ;
+                    </li>
+                    <li>
+                        aucun mot de passe : vous recevez un e-mail d&apos;invitation « Votre compte a été créé » qui
+                        contient un lien pour choisir le vôtre. Seule l&apos;empreinte de ce lien est conservée, avec sa
+                        date d&apos;expiration (7 jours) ; elle est effacée dès que vous avez choisi votre mot de passe.
+                        Tant que ce n&apos;est pas fait, personne ne peut se connecter au compte. Le studio peut vous
+                        renvoyer une invitation, ce qui rend la précédente inutilisable.
+                    </li>
+                </ul>
+                <p>
+                    <LegalMark text="[À VALIDER : information des personnes dont les données ne sont pas collectées directement auprès d'elles (article 14 du RGPD) : l'e-mail d'invitation, qui renvoie à cette page, suffit-il ?]" />
+                </p>
+
                 <h3>Réservations</h3>
                 <ul>
                     <li>numéro de réservation et compte client associé ;</li>
                     <li>service réservé (Enregistrement, Mixage &amp; Mastering ou Production) ;</li>
                     <li>date et heures de début et de fin de la séance, durée ;</li>
                     <li>
-                        statut (confirmée, annulée, ou en attente d&apos;acompte une fois le paiement en ligne mis en place)
-                        ;
+                        statut (en attente d&apos;acompte, confirmée ou annulée) ;
                     </li>
                     <li>
                         dates de création, de modification et, le cas échéant, d&apos;annulation et d&apos;envoi du rappel
-                        de la veille.
+                        de la veille ;
+                    </li>
+                    <li>
+                        origine de la réservation : faite par vous sur le site, ou enregistrée par le studio (par exemple
+                        après un appel téléphonique), auquel cas l&apos;acompte éventuel est à régler au studio ;
+                    </li>
+                    <li>
+                        le cas échéant, une <strong>note interne</strong> du studio sur la séance (1 000 caractères au
+                        plus), par exemple le matériel à prévoir ou le nombre de musiciens. Elle sert uniquement à
+                        l&apos;organisation du studio : elle n&apos;est visible que par l&apos;équipe du studio, et ne
+                        figure ni dans votre espace client, ni dans les e-mails, ni dans le fichier téléchargeable de vos
+                        données. Vous pouvez en obtenir la communication en écrivant au studio (voir « Vos droits »).
                     </li>
                 </ul>
-                <p>Aucune donnée bancaire n&apos;est collectée à ce jour : le paiement en ligne n&apos;est pas encore proposé.</p>
+                <p>
+                    <LegalMark text="[À VALIDER : règles de rédaction des notes internes (faits utiles à la séance seulement, aucune donnée sensible ni appréciation sur la personne) et leur exclusion de l'export en libre-service, la communication restant possible sur demande (droit d'accès, article 15 du RGPD)]" />
+                </p>
+                <h3>Paiement de l&apos;acompte</h3>
+                <p>
+                    Pour un service dont le tarif est fixé, un acompte est payé en ligne sur une page de paiement hébergée
+                    par Stripe. Vos données bancaires (numéro de carte, date d&apos;expiration, cryptogramme) sont saisies
+                    sur cette page et traitées par Stripe : <strong>elles ne transitent jamais par CMP Records</strong>, qui
+                    ne les reçoit ni ne les conserve. Le studio enregistre seulement, pour chaque acompte :
+                </p>
+                <ul>
+                    <li>la réservation concernée, le montant et la devise ;</li>
+                    <li>
+                        le statut du paiement (en attente, payé, remboursé ou expiré) et ses dates (création, échéance,
+                        paiement, remboursement, expiration) ;
+                    </li>
+                    <li>
+                        les identifiants techniques attribués par Stripe (session de paiement, paiement, remboursement) et
+                        l&apos;adresse de la page de paiement, pour pouvoir la reprendre tant qu&apos;elle est valable.
+                    </li>
+                </ul>
+                <p>
+                    Le studio transmet à Stripe le montant de l&apos;acompte, un libellé (pourcentage, service et numéro de
+                    réservation) et des identifiants techniques de la réservation et du paiement ; ni votre nom, ni votre
+                    adresse e-mail, ni votre téléphone ne lui sont envoyés par le studio. Les données que vous saisissez
+                    sur la page de paiement (dont votre adresse e-mail) sont recueillies directement par Stripe.
+                </p>
 
                 <h3>Messages envoyés par le formulaire de contact</h3>
                 <ul>
@@ -122,9 +181,15 @@ const sections: LegalSection[] = [
                         <LegalMark text="[À VALIDER : base légale « exécution du contrat » (article 6.1.b du RGPD)]" />
                     </li>
                     <li>
-                        <strong>E-mails liés à votre compte et à vos réservations</strong> (bienvenue, confirmation,
-                        rappel la veille de la séance, annulation, réinitialisation du mot de passe) : exécution du
-                        contrat.{" "}
+                        <strong>Création de votre compte par le studio</strong> (réservation par téléphone ou sur place)
+                        et envoi de l&apos;invitation à choisir votre mot de passe : mesures précontractuelles prises à
+                        votre demande, ou exécution du contrat.{" "}
+                        <LegalMark text="[À VALIDER : base légale de la création d'un compte par le studio pour le compte d'un client]" />
+                    </li>
+                    <li>
+                        <strong>E-mails liés à votre compte et à vos réservations</strong> (bienvenue, invitation à
+                        choisir votre mot de passe, confirmation, rappel la veille de la séance, annulation,
+                        réinitialisation du mot de passe) : exécution du contrat.{" "}
                         <LegalMark text="[À VALIDER : base légale des e-mails de service, notamment de l'e-mail de bienvenue (exécution du contrat ou intérêt légitime)]" />
                     </li>
                     <li>
@@ -145,9 +210,10 @@ const sections: LegalSection[] = [
                         <LegalMark text="[À VALIDER : base légale des statistiques internes]" />
                     </li>
                     <li>
-                        <strong>Paiement en ligne de l&apos;acompte</strong>, lorsqu&apos;il sera mis en place : exécution
-                        du contrat, et respect des obligations comptables pour la conservation des pièces.{" "}
-                        <LegalMark text="[À VALIDER : traitement lié au futur paiement en ligne (bases légales, données transmises au prestataire de paiement)]" />
+                        <strong>Paiement en ligne de l&apos;acompte</strong> (encaissement, confirmation de la
+                        réservation au paiement, remboursement en cas d&apos;annulation) : exécution du contrat, et respect
+                        des obligations comptables pour la conservation des pièces.{" "}
+                        <LegalMark text="[À VALIDER : bases légales du paiement de l'acompte et des remboursements]" />
                     </li>
                 </ul>
                 <p>
@@ -169,7 +235,17 @@ const sections: LegalSection[] = [
                     </li>
                     <li>
                         <strong>Réservations :</strong>{" "}
-                        <LegalMark text="[À COMPLÉTER : durée de conservation des réservations, y compris annulées — proposition à valider : 3 ans après la date de la séance, ou 10 ans pour celles donnant lieu à une pièce comptable une fois le paiement en ligne mis en place]" />
+                        <LegalMark text="[À COMPLÉTER : durée de conservation des réservations, y compris annulées — proposition à valider : 3 ans après la date de la séance, ou 10 ans pour celles donnant lieu à une pièce comptable (acompte payé)]" />
+                    </li>
+                    <li>
+                        <strong>Paiements d&apos;acompte :</strong> conservés avec la réservation à laquelle ils se
+                        rattachent.{" "}
+                        <LegalMark text="[À COMPLÉTER : durée de conservation des paiements d'acompte (pièces comptables) — proposition à valider : 10 ans à compter de la clôture de l'exercice]" />
+                    </li>
+                    <li>
+                        <strong>Note interne d&apos;une réservation :</strong> modifiable ou effaçable à tout moment par le
+                        studio, et conservée au plus aussi longtemps que la réservation.{" "}
+                        <LegalMark text="[À VALIDER : durée de conservation des notes internes — proposition : les effacer dès que la séance a eu lieu et n'appelle plus de suivi]" />
                     </li>
                     <li>
                         <strong>Messages de contact :</strong>{" "}
@@ -178,6 +254,11 @@ const sections: LegalSection[] = [
                     <li>
                         <strong>Lien de réinitialisation du mot de passe :</strong> une heure au plus, effacé dès son
                         utilisation.
+                    </li>
+                    <li>
+                        <strong>Lien d&apos;invitation (compte créé par le studio) :</strong> 7 jours au plus, effacé dès
+                        son utilisation ou remplacé par une nouvelle invitation.{" "}
+                        <LegalMark text="[À COMPLÉTER : durée de conservation d'un compte créé par le studio dont l'invitation n'a jamais été utilisée — proposition à valider : suppression au bout de 3 mois]" />
                     </li>
                     <li>
                         <strong>Cookie d&apos;authentification :</strong> une heure, ou jusqu&apos;à la déconnexion.
@@ -221,8 +302,14 @@ const sections: LegalSection[] = [
                         <LegalMark text="[À COMPLÉTER : prestataire d'envoi des e-mails utilisé en production]" />
                     </li>
                     <li>
-                        <strong>Paiement en ligne (à venir) :</strong>{" "}
-                        <LegalMark text="[À VALIDER : prestataire de paiement prévu (Stripe), à confirmer lors de la mise en place du paiement de l'acompte]" />
+                        <strong>Paiement en ligne de l&apos;acompte :</strong> Stripe (Stripe Payments Europe, Limited,
+                        Irlande), qui héberge la page de paiement, traite les données de carte et effectue les
+                        remboursements. Ses propres conditions s&apos;appliquent aux données que vous lui communiquez :{" "}
+                        <a href="https://stripe.com/fr/privacy" rel="noopener noreferrer">
+                            politique de confidentialité de Stripe
+                        </a>
+                        .{" "}
+                        <LegalMark text="[À VALIDER : qualité de Stripe (sous-traitant ou responsable de traitement distinct pour les données de paiement) et référence de l'accord de traitement des données (DPA) accepté avec le compte Stripe]" />
                     </li>
                 </ul>
             </>
@@ -233,7 +320,7 @@ const sections: LegalSection[] = [
         title: "Transferts hors de l'Union européenne",
         content: (
             <p>
-                <LegalMark text="[À VALIDER : existence de transferts de données hors de l'Union européenne par les prestataires ci-dessus (Vercel, prestataire d'e-mails, futur prestataire de paiement) et garanties applicables (décision d'adéquation, Data Privacy Framework, clauses contractuelles types)]" />
+                <LegalMark text="[À VALIDER : existence de transferts de données hors de l'Union européenne par les prestataires ci-dessus (Vercel, prestataire d'e-mails, Stripe) et garanties applicables (décision d'adéquation, Data Privacy Framework, clauses contractuelles types)]" />
             </p>
         ),
     },
@@ -242,12 +329,19 @@ const sections: LegalSection[] = [
         title: "Sécurité",
         content: (
             <ul>
-                <li>les mots de passe et les liens de réinitialisation ne sont conservés que sous forme d&apos;empreinte ;</li>
+                <li>
+                    les mots de passe et les liens de réinitialisation et d&apos;invitation ne sont conservés que sous forme
+                    d&apos;empreinte ;
+                </li>
                 <li>
                     le cookie d&apos;authentification est inaccessible aux scripts de la page (HttpOnly) et n&apos;est
                     transmis que sur une connexion chiffrée (Secure) ;
                 </li>
                 <li>le nombre de tentatives de connexion, d&apos;inscription et d&apos;envoi de formulaires est limité ;</li>
+                <li>
+                    les données de carte bancaire sont saisies sur la page de paiement de Stripe et ne transitent jamais
+                    par le site ni par l&apos;API du studio ;
+                </li>
                 <li>chaque client n&apos;accède qu&apos;à son propre compte et à ses propres réservations.</li>
             </ul>
         ),
@@ -282,7 +376,8 @@ const sections: LegalSection[] = [
                         télécharger une copie de vos données au format JSON : profil, réservations (y compris annulées)
                         et messages envoyés par le formulaire de contact avec l&apos;adresse e-mail de votre compte (
                         <Link href="/account/security">Mon compte &gt; Sécurité</Link>), ce qui répond à votre droit
-                        d&apos;accès et à votre droit à la portabilité{" "}
+                        d&apos;accès et à votre droit à la portabilité (les notes internes du studio n&apos;y figurent pas
+                        et sont communiquées sur demande){" "}
                         <LegalMark text="[À VALIDER : export JSON en libre-service comme moyen d'exercer les droits d'accès et à la portabilité]" />{" "}
                         ;
                     </li>
@@ -303,6 +398,11 @@ const sections: LegalSection[] = [
                     <Link href="/contact">page contact</Link>. Une preuve d&apos;identité pourra vous être demandée en cas
                     de doute raisonnable. Une réponse vous sera apportée dans un délai d&apos;un mois, qui peut être
                     prolongé de deux mois en cas de demande complexe ; vous en serez alors informé.
+                </p>
+                <p>
+                    Si votre compte a été créé par le studio et que vous n&apos;avez pas encore choisi votre mot de passe,
+                    vous ne pouvez pas utiliser votre espace client : écrivez au studio de la même façon pour accéder à vos
+                    données, les faire rectifier ou demander la suppression du compte.
                 </p>
             </>
         ),
@@ -361,8 +461,8 @@ const sections: LegalSection[] = [
         title: "Modification de cette politique",
         content: (
             <p>
-                Cette politique peut être mise à jour, notamment lors de la mise en place du paiement en ligne. La date de
-                dernière mise à jour figure en haut de la page.
+                Cette politique peut être mise à jour, notamment lors de l&apos;ajout d&apos;une fonctionnalité ou
+                d&apos;un prestataire. La date de dernière mise à jour figure en haut de la page.
             </p>
         ),
     },

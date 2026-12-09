@@ -233,7 +233,8 @@ final class UserApiTest extends ApiTestCase
         $this->assertResponseIsSuccessful();
         // Champs historiques dans le même ordre, puis les champs ajoutés
         $this->assertSame(
-            ['id', 'email', 'firstName', 'lastName', 'roles', 'cellPhone', 'createdAt', 'bookingsCount', 'cancelledBookingsCount'],
+            ['id', 'email', 'firstName', 'lastName', 'roles', 'cellPhone', 'createdAt', 'bookingsCount', 'cancelledBookingsCount',
+                'origin', 'invitationPending', 'invitationExpiresAt', 'invitationExpired'],
             array_keys($this->responseJson()[0]),
         );
 

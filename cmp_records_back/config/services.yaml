@@ -13,6 +13,8 @@ parameters:
     # Acompte en ligne (Stripe Checkout) : % du prix figé de la séance et délai de paiement (30 à 1440 min)
     app.booking_deposit.percent: '%env(int:BOOKING_DEPOSIT_PERCENT)%'
     app.booking_payment.timeout_minutes: '%env(int:BOOKING_PAYMENT_TIMEOUT_MINUTES)%'
+    # Validité du lien d'invitation d'un compte client créé par le studio (1 à 30 jours)
+    app.user_invitation.ttl_days: '%env(int:USER_INVITATION_TTL_DAYS)%'
 
 services:
     # default configuration for services in *this* file
@@ -30,6 +32,11 @@ services:
         arguments:
             $percent: '%app.booking_deposit.percent%'
             $timeoutMinutes: '%app.booking_payment.timeout_minutes%'
+
+    # Validité de l'invitation d'un compte créé par le studio (USER_INVITATION_TTL_DAYS)
+    App\User\Domain\Policy\InvitationPolicy:
+        arguments:
+            $ttlDays: '%app.user_invitation.ttl_days%'
 
     # Prestataire de paiement : Stripe Checkout (remplacé par un faux adaptateur dans les tests, voir when@test)
     App\Booking\Application\Port\PaymentGatewayInterface: '@App\Booking\Infrastructure\Payment\Stripe\StripePaymentGateway'

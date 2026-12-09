@@ -14,4 +14,9 @@ interface AdminUserListReadModelInterface
      * @return list<AdminUserView>
      */
     public function listActiveUsers(): array;
+
+    /**
+     * Un compte non supprimé, sous la même forme que la liste ; null s'il est inconnu ou supprimé.
+     */
+    public function findActiveUser(int $id): ?AdminUserView;
 }
