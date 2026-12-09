@@ -45,7 +45,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         label: "Pilotage",
         items: [
             { status: "available", label: "Tableau de bord", href: ADMIN_HOME, icon: LayoutDashboard, title: "Tableau de bord" },
-            { status: "soon", label: "Planning", icon: CalendarRange },
+            { status: "available", label: "Planning", href: "/admin/planning", icon: CalendarRange, title: "Planning du studio" },
         ],
     },
     {
