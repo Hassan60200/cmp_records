@@ -94,9 +94,23 @@ const sections: LegalSection[] = [
                     </li>
                     <li>
                         dates de création, de modification et, le cas échéant, d&apos;annulation et d&apos;envoi du rappel
-                        de la veille.
+                        de la veille ;
+                    </li>
+                    <li>
+                        origine de la réservation : faite par vous sur le site, ou enregistrée par le studio (par exemple
+                        après un appel téléphonique), auquel cas l&apos;acompte éventuel est à régler au studio ;
+                    </li>
+                    <li>
+                        le cas échéant, une <strong>note interne</strong> du studio sur la séance (1 000 caractères au
+                        plus), par exemple le matériel à prévoir ou le nombre de musiciens. Elle sert uniquement à
+                        l&apos;organisation du studio : elle n&apos;est visible que par l&apos;équipe du studio, et ne
+                        figure ni dans votre espace client, ni dans les e-mails, ni dans le fichier téléchargeable de vos
+                        données. Vous pouvez en obtenir la communication en écrivant au studio (voir « Vos droits »).
                     </li>
                 </ul>
+                <p>
+                    <LegalMark text="[À VALIDER : règles de rédaction des notes internes (faits utiles à la séance seulement, aucune donnée sensible ni appréciation sur la personne) et leur exclusion de l'export en libre-service, la communication restant possible sur demande (droit d'accès, article 15 du RGPD)]" />
+                </p>
                 <p>Aucune donnée bancaire n&apos;est collectée à ce jour : le paiement en ligne n&apos;est pas encore proposé.</p>
 
                 <h3>Messages envoyés par le formulaire de contact</h3>
@@ -199,6 +213,11 @@ const sections: LegalSection[] = [
                     <li>
                         <strong>Réservations :</strong>{" "}
                         <LegalMark text="[À COMPLÉTER : durée de conservation des réservations, y compris annulées — proposition à valider : 3 ans après la date de la séance, ou 10 ans pour celles donnant lieu à une pièce comptable une fois le paiement en ligne mis en place]" />
+                    </li>
+                    <li>
+                        <strong>Note interne d&apos;une réservation :</strong> modifiable ou effaçable à tout moment par le
+                        studio, et conservée au plus aussi longtemps que la réservation.{" "}
+                        <LegalMark text="[À VALIDER : durée de conservation des notes internes — proposition : les effacer dès que la séance a eu lieu et n'appelle plus de suivi]" />
                     </li>
                     <li>
                         <strong>Messages de contact :</strong>{" "}
@@ -319,7 +338,8 @@ const sections: LegalSection[] = [
                         télécharger une copie de vos données au format JSON : profil, réservations (y compris annulées)
                         et messages envoyés par le formulaire de contact avec l&apos;adresse e-mail de votre compte (
                         <Link href="/account/security">Mon compte &gt; Sécurité</Link>), ce qui répond à votre droit
-                        d&apos;accès et à votre droit à la portabilité{" "}
+                        d&apos;accès et à votre droit à la portabilité (les notes internes du studio n&apos;y figurent pas
+                        et sont communiquées sur demande){" "}
                         <LegalMark text="[À VALIDER : export JSON en libre-service comme moyen d'exercer les droits d'accès et à la portabilité]" />{" "}
                         ;
                     </li>
