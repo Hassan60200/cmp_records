@@ -3,7 +3,7 @@ import Link from "next/link"
 import { LegalDraftNotice, LegalPage, type LegalSection } from "@/components/legal/legal-page"
 import { LegalMark } from "@/components/legal/legal-mark"
 
-const LAST_UPDATED = "2026-12-07"
+const LAST_UPDATED = "2026-12-09"
 
 // Pas d'indexation tant que la page contient des informations à compléter (responsable du traitement,
 // durées, sous-traitants…). À passer en index: true une fois le texte complété et validé.
@@ -59,6 +59,29 @@ const sections: LegalSection[] = [
                         sa date d&apos;expiration (une heure), effacées dès que le mot de passe est changé.
                     </li>
                 </ul>
+
+                <h3>Compte créé par le studio</h3>
+                <p>
+                    Le studio peut aussi créer votre compte lui-même, par exemple lorsque vous réservez une séance par
+                    téléphone ou sur place. Dans ce cas, les données ne sont pas saisies par vous mais communiquées au
+                    studio, qui les enregistre :
+                </p>
+                <ul>
+                    <li>prénom, nom, adresse e-mail et numéro de téléphone ;</li>
+                    <li>
+                        l&apos;indication que le compte a été créé par le studio, et sa date de création ;
+                    </li>
+                    <li>
+                        aucun mot de passe : vous recevez un e-mail d&apos;invitation « Votre compte a été créé » qui
+                        contient un lien pour choisir le vôtre. Seule l&apos;empreinte de ce lien est conservée, avec sa
+                        date d&apos;expiration (7 jours) ; elle est effacée dès que vous avez choisi votre mot de passe.
+                        Tant que ce n&apos;est pas fait, personne ne peut se connecter au compte. Le studio peut vous
+                        renvoyer une invitation, ce qui rend la précédente inutilisable.
+                    </li>
+                </ul>
+                <p>
+                    <LegalMark text="[À VALIDER : information des personnes dont les données ne sont pas collectées directement auprès d'elles (article 14 du RGPD) : l'e-mail d'invitation, qui renvoie à cette page, suffit-il ?]" />
+                </p>
 
                 <h3>Réservations</h3>
                 <ul>
@@ -122,9 +145,15 @@ const sections: LegalSection[] = [
                         <LegalMark text="[À VALIDER : base légale « exécution du contrat » (article 6.1.b du RGPD)]" />
                     </li>
                     <li>
-                        <strong>E-mails liés à votre compte et à vos réservations</strong> (bienvenue, confirmation,
-                        rappel la veille de la séance, annulation, réinitialisation du mot de passe) : exécution du
-                        contrat.{" "}
+                        <strong>Création de votre compte par le studio</strong> (réservation par téléphone ou sur place)
+                        et envoi de l&apos;invitation à choisir votre mot de passe : mesures précontractuelles prises à
+                        votre demande, ou exécution du contrat.{" "}
+                        <LegalMark text="[À VALIDER : base légale de la création d'un compte par le studio pour le compte d'un client]" />
+                    </li>
+                    <li>
+                        <strong>E-mails liés à votre compte et à vos réservations</strong> (bienvenue, invitation à
+                        choisir votre mot de passe, confirmation, rappel la veille de la séance, annulation,
+                        réinitialisation du mot de passe) : exécution du contrat.{" "}
                         <LegalMark text="[À VALIDER : base légale des e-mails de service, notamment de l'e-mail de bienvenue (exécution du contrat ou intérêt légitime)]" />
                     </li>
                     <li>
@@ -178,6 +207,11 @@ const sections: LegalSection[] = [
                     <li>
                         <strong>Lien de réinitialisation du mot de passe :</strong> une heure au plus, effacé dès son
                         utilisation.
+                    </li>
+                    <li>
+                        <strong>Lien d&apos;invitation (compte créé par le studio) :</strong> 7 jours au plus, effacé dès
+                        son utilisation ou remplacé par une nouvelle invitation.{" "}
+                        <LegalMark text="[À COMPLÉTER : durée de conservation d'un compte créé par le studio dont l'invitation n'a jamais été utilisée — proposition à valider : suppression au bout de 3 mois]" />
                     </li>
                     <li>
                         <strong>Cookie d&apos;authentification :</strong> une heure, ou jusqu&apos;à la déconnexion.
@@ -242,7 +276,10 @@ const sections: LegalSection[] = [
         title: "Sécurité",
         content: (
             <ul>
-                <li>les mots de passe et les liens de réinitialisation ne sont conservés que sous forme d&apos;empreinte ;</li>
+                <li>
+                    les mots de passe et les liens de réinitialisation et d&apos;invitation ne sont conservés que sous forme
+                    d&apos;empreinte ;
+                </li>
                 <li>
                     le cookie d&apos;authentification est inaccessible aux scripts de la page (HttpOnly) et n&apos;est
                     transmis que sur une connexion chiffrée (Secure) ;
@@ -303,6 +340,11 @@ const sections: LegalSection[] = [
                     <Link href="/contact">page contact</Link>. Une preuve d&apos;identité pourra vous être demandée en cas
                     de doute raisonnable. Une réponse vous sera apportée dans un délai d&apos;un mois, qui peut être
                     prolongé de deux mois en cas de demande complexe ; vous en serez alors informé.
+                </p>
+                <p>
+                    Si votre compte a été créé par le studio et que vous n&apos;avez pas encore choisi votre mot de passe,
+                    vous ne pouvez pas utiliser votre espace client : écrivez au studio de la même façon pour accéder à vos
+                    données, les faire rectifier ou demander la suppression du compte.
                 </p>
             </>
         ),
