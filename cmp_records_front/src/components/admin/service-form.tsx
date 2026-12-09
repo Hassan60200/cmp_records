@@ -12,6 +12,15 @@ import { Textarea } from "@/components/ui/textarea"
 import type { AdminService, NewService, ServiceActionResult, ServiceChanges } from "@/hooks/useAdminServices"
 import { centsToEuroInput, parseEurosToCents } from "@/lib/money"
 import { formatMinutes } from "@/lib/services"
+import {
+    DEFAULT_SERVICE_COLOR,
+    contrastRatio,
+    formatContrastRatio,
+    isHexColor,
+    normalizeHexColor,
+    readableTextColor,
+    WHITE,
+} from "@/lib/color"
 import { cn } from "@/lib/utils"
 
 // Mêmes limites que le domaine côté back (Service, ServiceSlug, MinimumDuration)
@@ -24,7 +33,7 @@ const MAX_DISPLAY_ORDER = 9999
 // Durée minimale : multiples de 30 min, de 30 min à 24 h
 const MIN_DURATION_OPTIONS = Array.from({ length: 48 }, (_, i) => (i + 1) * 30)
 
-type Field = "name" | "slug" | "description" | "price" | "displayOrder"
+type Field = "name" | "slug" | "description" | "price" | "displayOrder" | "color"
 type FieldErrors = Partial<Record<Field, string>>
 
 const inputClass = "bg-gray-800/50 border-gray-600 text-white placeholder:text-gray-500 focus-visible:border-yellow-400"
@@ -51,6 +60,8 @@ export function ServiceForm({ service, onCreate, onUpdate, onDone, onCancel }: S
     const [minDuration, setMinDuration] = useState(String(service?.minDurationMinutes ?? 30))
     const [displayOrder, setDisplayOrder] = useState(service ? String(service.displayOrder) : "")
     const [active, setActive] = useState(service?.active ?? true)
+    // Couleur des créneaux du service dans le calendrier : "#RRGGBB" (défaut du back à la création)
+    const [color, setColor] = useState(service?.color ?? DEFAULT_SERVICE_COLOR)
     const [errors, setErrors] = useState<FieldErrors>({})
     const [formError, setFormError] = useState<string | null>(null)
     const [isSubmitting, setIsSubmitting] = useState(false)
@@ -83,6 +94,8 @@ export function ServiceForm({ service, onCreate, onUpdate, onDone, onCancel }: S
             next.displayOrder = "L'ordre d'affichage est obligatoire."
         }
 
+        if (!isHexColor(color.trim())) next.color = "Saisissez une couleur au format #RRGGBB (ex. #38BDF8)."
+
         return { errors: next, priceCents: parsedPrice.ok ? parsedPrice.cents : null, order }
     }
 
@@ -94,6 +107,7 @@ export function ServiceForm({ service, onCreate, onUpdate, onDone, onCancel }: S
         if (Object.keys(nextErrors).length > 0) return
 
         const minDurationMinutes = Number(minDuration)
+        const normalizedColor = normalizeHexColor(color)
         let result: ServiceActionResult
         setIsSubmitting(true)
         if (service) {
@@ -105,6 +119,7 @@ export function ServiceForm({ service, onCreate, onUpdate, onDone, onCancel }: S
             if (minDurationMinutes !== service.minDurationMinutes) changes.minDurationMinutes = minDurationMinutes
             if (order !== undefined && order !== service.displayOrder) changes.displayOrder = order
             if (active !== service.active) changes.active = active
+            if (normalizedColor !== normalizeHexColor(service.color)) changes.color = normalizedColor
             result = Object.keys(changes).length === 0 ? { ok: true } : await onUpdate(service.id, changes)
         } else {
             result = await onCreate({
@@ -115,6 +130,7 @@ export function ServiceForm({ service, onCreate, onUpdate, onDone, onCancel }: S
                 minDurationMinutes,
                 ...(order !== undefined ? { displayOrder: order } : {}),
                 active,
+                color: normalizedColor,
             })
         }
         setIsSubmitting(false)
@@ -248,6 +264,14 @@ export function ServiceForm({ service, onCreate, onUpdate, onDone, onCancel }: S
                 </div>
             </div>
 
+            <ServiceColorField
+                color={color}
+                serviceName={name.trim()}
+                error={errors.color}
+                describedBy={describedBy("color", "service-color-hint")}
+                onChange={setColor}
+            />
+
             <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                     <Label htmlFor="service-order" className="text-gray-300">
@@ -304,5 +328,79 @@ export function ServiceForm({ service, onCreate, onUpdate, onDone, onCancel }: S
                 </Button>
             </div>
         </form>
+    )
+}
+
+interface ServiceColorFieldProps {
+    color: string
+    serviceName: string
+    error?: string
+    describedBy?: string
+    onChange: (color: string) => void
+}
+
+/**
+ * Couleur du service : sélecteur natif, saisie hexadécimale (valeur lisible et modifiable au clavier) et aperçu d'un
+ * créneau du calendrier avec le texte noir ou blanc retenu par calcul de contraste (WCAG), comme sur /booking.
+ */
+function ServiceColorField({ color, serviceName, error, describedBy, onChange }: ServiceColorFieldProps) {
+    const valid = isHexColor(color.trim())
+    const preview = valid ? normalizeHexColor(color) : null
+    const text = preview ? readableTextColor(preview) : null
+
+    return (
+        <fieldset className="space-y-2">
+            <legend className="text-sm font-medium text-gray-300">Couleur dans le calendrier</legend>
+            <div className="flex flex-wrap items-center gap-3">
+                <Label htmlFor="service-color-picker" className="sr-only">
+                    Choisir la couleur
+                </Label>
+                <input
+                    id="service-color-picker"
+                    type="color"
+                    // Le sélecteur natif n'accepte que "#rrggbb" en minuscules
+                    value={(preview ?? DEFAULT_SERVICE_COLOR).toLowerCase()}
+                    onChange={(e) => onChange(normalizeHexColor(e.target.value))}
+                    className="h-9 w-14 cursor-pointer rounded-md border border-gray-600 bg-gray-800/50 p-1 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-yellow-400/50"
+                />
+                <div className="space-y-1">
+                    <Label htmlFor="service-color" className="sr-only">
+                        Code hexadécimal de la couleur
+                    </Label>
+                    <Input
+                        id="service-color"
+                        value={color}
+                        onChange={(e) => onChange(e.target.value)}
+                        onBlur={() => valid && onChange(normalizeHexColor(color))}
+                        maxLength={7}
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="#RRGGBB"
+                        aria-invalid={error ? true : undefined}
+                        aria-describedby={describedBy}
+                        className={cn(inputClass, "w-32 font-mono uppercase")}
+                    />
+                </div>
+                {preview && text && (
+                    <div
+                        aria-hidden="true"
+                        className="rounded px-2 py-1 text-xs font-medium"
+                        style={{ backgroundColor: preview, color: text, border: `1px solid ${preview}` }}
+                    >
+                        Réservé · {serviceName || "Service"}
+                    </div>
+                )}
+            </div>
+            <p id="service-color-hint" className="text-xs text-gray-500">
+                {preview && text
+                    ? `Aperçu d'un créneau : texte ${text === WHITE ? "blanc" : "noir"}, contraste ${formatContrastRatio(contrastRatio(preview, text))}. Préférez une couleur claire, lisible sur le fond sombre du calendrier.`
+                    : "Format #RRGGBB, par exemple #38BDF8."}
+            </p>
+            {error && (
+                <p id="service-color-error" className="text-sm text-red-300">
+                    {error}
+                </p>
+            )}
+        </fieldset>
     )
 }

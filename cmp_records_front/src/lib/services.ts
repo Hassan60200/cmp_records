@@ -13,6 +13,7 @@ export interface BookableService {
     priced: boolean
     minDurationMinutes: number // multiple de 30
     displayOrder: number
+    color: string // "#RRGGBB" en majuscules (HexColor), couleur des créneaux de ce service dans le calendrier
     depositPercent: number // pourcentage d'acompte en ligne (BOOKING_DEPOSIT_PERCENT), identique pour tous les services
     minDepositCents: number // acompte minimal (DepositPolicy::MINIMUM_CENTS) : en dessous, aucun acompte demandé
 }
