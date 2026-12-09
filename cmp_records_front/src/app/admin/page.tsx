@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { MonthlyBookingsChart, MonthlyRevenueChart, ServiceHoursChart } from "@/components/admin/stats-charts"
-import { STATS_PERIOD_MONTHS, useAdminStats } from "@/hooks/useAdminStats"
+import { STATS_PERIOD_MONTHS, statsPeriodLabel, useAdminStats } from "@/hooks/useAdminStats"
 import type { AdminStats } from "@/hooks/useAdminStats"
 import { dateFormatter, parseApiDate, shortDateFormatter, timeFormatter } from "@/lib/bookings"
 import { formatCents } from "@/lib/money"
@@ -25,6 +25,15 @@ const formatMonth = (month: string): string => {
 
 // "2026-03-01" -> "01/03/2026"
 const formatDay = (day: string): string => shortDateFormatter.format(parseApiDate(`${day} 00:00:00`))
+
+// Période réellement renvoyée par le back : « décembre 2026, du 01/12/2026 au 31/12/2026 » pour un mois entier
+const periodDescription = ({ from, to }: AdminStats["period"]): string => {
+    const range = `du ${formatDay(from)} au ${formatDay(to)}`
+    if (from.slice(0, 7) !== to.slice(0, 7)) return range.charAt(0).toUpperCase() + range.slice(1)
+    const [year, m] = from.split("-").map(Number)
+    const monthName = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(new Date(year, m - 1, 1))
+    return `${monthName.charAt(0).toUpperCase()}${monthName.slice(1)}, ${range}`
+}
 
 const formatHours = (hours: number): string => `${numberFormatter.format(hours)} h`
 
@@ -331,9 +340,7 @@ export default function AdminDashboardPage() {
             <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between mt-5">
                 <div>
                     <p className="text-gray-400 mt-2">
-                        {stats
-                            ? `Du ${formatDay(stats.period.from)} au ${formatDay(stats.period.to)}`
-                            : "Activité du studio"}
+                        {stats ? periodDescription(stats.period) : "Activité du studio"}
                     </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -354,7 +361,7 @@ export default function AdminDashboardPage() {
                                     months === option && "bg-yellow-400 text-black hover:bg-yellow-300 hover:text-black",
                                 )}
                             >
-                                {option} mois
+                                {statsPeriodLabel(option)}
                             </Button>
                         ))}
                     </div>

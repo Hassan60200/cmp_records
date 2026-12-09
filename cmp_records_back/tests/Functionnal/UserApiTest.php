@@ -231,7 +231,11 @@ final class UserApiTest extends ApiTestCase
 
         $this->api('GET', '/admin/users', $admin);
         $this->assertResponseIsSuccessful();
-        $this->assertSame(['id', 'email', 'firstName', 'lastName', 'roles', 'cellPhone'], array_keys($this->responseJson()[0]));
+        // Champs historiques dans le même ordre, puis les champs ajoutés
+        $this->assertSame(
+            ['id', 'email', 'firstName', 'lastName', 'roles', 'cellPhone', 'createdAt', 'bookingsCount', 'cancelledBookingsCount'],
+            array_keys($this->responseJson()[0]),
+        );
 
         $this->api('GET', '/admin/bookings', $admin);
         $this->assertResponseIsSuccessful();
@@ -243,6 +247,80 @@ final class UserApiTest extends ApiTestCase
         // "id" et "name" : contrat historique (slug et code en majuscules de l'ancienne énumération) ; "label" : nom du service
         $this->assertSame(['id' => 'recording', 'name' => 'RECORDING', 'slug' => 'recording', 'label' => 'Enregistrement'], $booking['service']);
         $this->assertNull($booking['priceCents'], 'service sans tarif');
+    }
+
+    public function testAdminUserListShowsRegistrationDateAndBookingCounts(): void
+    {
+        $admin = $this->createAdmin();
+        $legacy = $this->createUser('ancien@test.com');
+        $customer = $this->createUser('client@test.com');
+        $idle = $this->createUser('sans-resa@test.com');
+
+        $connection = $this->em->getConnection();
+        // Compte antérieur à l'enregistrement de la date d'inscription
+        $connection->update('users', ['created_at' => null], ['id' => $legacy->getId()?->toInt()]);
+        // Date stockée telle quelle (fuseau PHP par défaut, Europe/Paris sous Docker), relue sans conversion
+        $connection->update('users', ['created_at' => '2026-03-01 14:30:00'], ['id' => $customer->getId()?->toInt()]);
+
+        // client : 2 confirmées, 1 en attente d'acompte, 2 annulées ; ancien : 1 annulée seulement
+        $this->createBooking($customer, '+2 days 10:00', '+2 days 11:00');
+        // Séance passée (création dans le passé refusée par le domaine : dates reculées en SQL)
+        $past = $this->createBooking($customer, '+8 days 10:00', '+8 days 11:00');
+        $pending = $this->createBooking($customer, '+3 days 10:00', '+3 days 11:00');
+        $cancelled = [
+            $this->createBooking($customer, '+4 days 10:00', '+4 days 11:00'),
+            $this->createBooking($customer, '+5 days 10:00', '+5 days 11:00'),
+            $this->createBooking($legacy, '+6 days 10:00', '+6 days 11:00'),
+        ];
+        $connection->update('booking', ['start_at' => '2026-01-05 10:00:00', 'end_at' => '2026-01-05 11:00:00'], ['uuid' => $past->getId()->toBinary()]);
+        $connection->update('booking', ['status' => 'pending'], ['uuid' => $pending->getId()->toBinary()]);
+        foreach ($cancelled as $booking) {
+            $connection->update('booking', ['status' => 'cancelled', 'cancelled_at' => '2026-01-01 10:00:00'], ['uuid' => $booking->getId()->toBinary()]);
+        }
+
+        // Nouvelle inscription par l'API : date d'inscription renseignée
+        $before = new \DateTimeImmutable('-1 second');
+        $this->api('POST', '/api/registration', body: [
+            'email' => 'nouveau@test.com',
+            'password' => self::PASSWORD,
+            'firstName' => 'New',
+            'lastName' => 'User',
+            'cellPhone' => '0611223344',
+        ]);
+        $this->assertResponseIsSuccessful();
+        $after = new \DateTimeImmutable('+1 second');
+
+        $this->api('GET', '/admin/users', $admin);
+        $this->assertResponseIsSuccessful();
+        $users = array_column($this->responseJson(), null, 'email');
+        $this->assertSame(['admin@test.com', 'ancien@test.com', 'client@test.com', 'sans-resa@test.com', 'nouveau@test.com'], array_keys($users));
+
+        $this->assertNull($users['ancien@test.com']['createdAt']);
+        $this->assertSame(0, $users['ancien@test.com']['bookingsCount']);
+        $this->assertSame(1, $users['ancien@test.com']['cancelledBookingsCount']);
+
+        $this->assertSame('2026-03-01 14:30:00', $users['client@test.com']['createdAt']);
+        $this->assertSame(3, $users['client@test.com']['bookingsCount'], 'confirmées et en attente, passées comprises');
+        $this->assertSame(2, $users['client@test.com']['cancelledBookingsCount']);
+
+        $this->assertSame(0, $users['sans-resa@test.com']['bookingsCount']);
+        $this->assertSame(0, $users['sans-resa@test.com']['cancelledBookingsCount']);
+        $this->assertSame(0, $users['admin@test.com']['bookingsCount']);
+        // Rôles identiques à User::getRoles (ROLE_USER ajouté), comme avant
+        $this->assertSame(['ROLE_CUSTOMER', 'ROLE_ADMIN', 'ROLE_USER'], $users['admin@test.com']['roles']);
+        $this->assertSame(['ROLE_CUSTOMER', 'ROLE_USER'], $users['client@test.com']['roles']);
+
+        $registeredAt = $users['nouveau@test.com']['createdAt'];
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $registeredAt);
+        $this->assertGreaterThanOrEqual($before->format('Y-m-d H:i:s'), $registeredAt);
+        $this->assertLessThanOrEqual($after->format('Y-m-d H:i:s'), $registeredAt);
+        $this->assertSame(0, $users['nouveau@test.com']['bookingsCount']);
+
+        // GET /api/users (API Platform) garde sa forme : les champs de la liste admin n'y sont pas ajoutés
+        $this->api('GET', '/api/users', $admin);
+        $this->assertResponseIsSuccessful();
+        $this->assertArrayNotHasKey('bookingsCount', $this->responseJson()[0]);
+        $this->assertArrayNotHasKey('createdAt', $this->responseJson()[0]);
     }
 
     /**
