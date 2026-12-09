@@ -8,6 +8,8 @@
       pas la ligne ;
     - `service_id` : service réservé (table `service`, Version20261208120000) ; `hourly_price_cents` et
       `price_cents` : prix figés à la réservation (centimes TTC, NULL si le service était sans tarif).
+    - `origin` (website / admin, BookingOrigin ; défaut SQL 'website' pour les lignes existantes et les insertions
+      SQL directes) et `internal_note` (note interne du studio, jamais exposée au client) : Version20261209120000.
     Les clés étrangères user_id -> users.id et service_id -> service.id, ainsi que l'ancienne colonne `service`
     (slug, conservée temporairement et nullable, plus écrite), sont ajoutées au schéma par BookingSchemaListener
     (le domaine ne référence le client et le service que par leur id, sans association Doctrine).
@@ -42,5 +44,11 @@
         <field name="reminderSentAt" type="datetime_immutable" column="reminder_sent_at" nullable="true"/>
         <field name="status" type="string" column="status" length="20" enum-type="App\Booking\Domain\Enum\BookingStatus"/>
         <field name="cancelledAt" type="datetime_immutable" column="cancelled_at" nullable="true"/>
+        <field name="origin" type="string" column="origin" length="20" enum-type="App\Booking\Domain\Enum\BookingOrigin">
+            <options>
+                <option name="default">website</option>
+            </options>
+        </field>
+        <field name="internalNote" type="string" column="internal_note" length="1000" nullable="true"/>
     </entity>
 </doctrine-mapping>

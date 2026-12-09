@@ -5,22 +5,19 @@ namespace App\Booking\Application\Command\CreateBooking;
 use App\Booking\Application\Exception\BookingSlotLockUnavailableException;
 use App\Booking\Application\Exception\PaymentGatewayException;
 use App\Booking\Application\Port\BookingNotifierInterface;
-use App\Booking\Application\Port\BookingSlotLockInterface;
 use App\Booking\Application\Port\CheckoutSessionRequest;
 use App\Booking\Application\Port\PaymentGatewayInterface;
+use App\Booking\Application\Service\BookingSlotReservation;
 use App\Booking\Domain\Entity\Booking;
 use App\Booking\Domain\Entity\Payment;
 use App\Booking\Domain\Exception\InvalidBookingException;
 use App\Booking\Domain\Exception\ServiceNotBookableException;
 use App\Booking\Domain\Exception\SlotAlreadyTakenException;
 use App\Booking\Domain\Exception\SlotNotBookableException;
-use App\Booking\Domain\Policy\BookableSlotPolicy;
 use App\Booking\Domain\Policy\DepositPolicy;
 use App\Booking\Domain\Repository\BookingRepositoryInterface;
-use App\Booking\Domain\Repository\OpeningHoursRepositoryInterface;
 use App\Booking\Domain\Repository\PaymentRepositoryInterface;
 use App\Booking\Domain\Repository\ServiceRepositoryInterface;
-use App\Booking\Domain\Repository\StudioClosureRepositoryInterface;
 use App\Booking\Domain\ValueObject\Money;
 use App\Booking\Domain\ValueObject\TimeSlot;
 
@@ -38,10 +35,7 @@ final class CreateBookingHandler
     public function __construct(
         private readonly BookingRepositoryInterface $repository,
         private readonly BookingNotifierInterface $notifier,
-        private readonly BookingSlotLockInterface $lock,
-        private readonly OpeningHoursRepositoryInterface $openingHours,
-        private readonly StudioClosureRepositoryInterface $closures,
-        private readonly BookableSlotPolicy $policy,
+        private readonly BookingSlotReservation $slots,
         private readonly ServiceRepositoryInterface $services,
         private readonly DepositPolicy $depositPolicy,
         private readonly PaymentRepositoryInterface $payments,
@@ -73,11 +67,7 @@ final class CreateBookingHandler
         );
 
         // Horaires et fermetures : contrôlés avant le verrou (refus en 400, sans bloquer les autres réservations)
-        $this->policy->assertBookable(
-            $slot,
-            $this->openingHours->get(),
-            $this->closures->findOverlapping($slot->getStartAt(), $slot->getEndAt()),
-        );
+        $this->slots->assertBookable($slot);
 
         $deposit = $booking->isAwaitingPayment() ? $this->depositPolicy->depositFor($booking->getPrice()) : null;
         $payment = null === $deposit
@@ -87,16 +77,7 @@ final class CreateBookingHandler
         // Contrôle de chevauchement et insertion sous verrou : deux demandes simultanées sur le même créneau
         // sont traitées l'une après l'autre, la seconde voit la première et reçoit SlotAlreadyTakenException.
         // Une réservation en attente d'acompte bloque le créneau comme une réservation confirmée.
-        $this->lock->synchronized(function () use ($slot, $booking, $payment): void {
-            if ($this->repository->isSlotTaken($slot)) {
-                throw new SlotAlreadyTakenException();
-            }
-
-            $this->repository->save($booking);
-            if (null !== $payment) {
-                $this->payments->save($payment);
-            }
-        });
+        $this->slots->reserve($booking, $payment);
 
         if (null === $payment) {
             // Hors verrou : l'envoi de l'e-mail ne doit pas bloquer les autres réservations

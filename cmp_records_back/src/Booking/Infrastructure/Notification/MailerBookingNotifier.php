@@ -4,6 +4,7 @@ namespace App\Booking\Infrastructure\Notification;
 
 use App\Booking\Application\Port\BookingNotifierInterface;
 use App\Booking\Domain\Entity\Booking;
+use App\Booking\Domain\Policy\DepositPolicy;
 use App\Booking\Domain\Repository\PaymentRepositoryInterface;
 use App\Booking\Domain\Repository\ServiceRepositoryInterface;
 use App\Booking\Domain\ValueObject\Money;
@@ -27,6 +28,9 @@ use Twig\Environment;
  *   qui retentera l'envoi au passage suivant.
  * Chaque template reçoit aussi "deposit" (acompte en ligne de la réservation, ou null) : montant, statut du paiement,
  * remboursé / conservé, solde restant : la confirmation et les annulations l'affichent.
+ * Réservation saisie par le studio (origine admin) : variable "studioDeposit" = {amount, balance} (acompte à régler
+ * au studio, même calcul que sur le site, et reste) ou null ; aucun lien de paiement. La note interne n'est jamais
+ * transmise aux templates.
  * Le client est lu dans le contexte User (adaptateur d'Infrastructure : le domaine Booking n'en dépend pas).
  * Aucun e-mail n'est envoyé à un compte supprimé (adresse anonymisée).
  */
@@ -38,6 +42,7 @@ final class MailerBookingNotifier implements BookingNotifierInterface
         private readonly UserRepositoryInterface $users,
         private readonly ServiceRepositoryInterface $services,
         private readonly PaymentRepositoryInterface $payments,
+        private readonly DepositPolicy $depositPolicy,
         private readonly LoggerInterface $logger,
         #[Autowire('%app.email_from%')]
         private readonly string $emailFrom,
@@ -148,6 +153,7 @@ final class MailerBookingNotifier implements BookingNotifierInterface
         $html = $this->twig->render($template, $context + [
             'user' => $user,
             'deposit' => $this->depositContext($booking),
+            'studioDeposit' => $this->studioDepositContext($booking),
             'booking' => [
                 'id' => $booking->getNumber(),
                 'service' => $service?->getSlug()->toString(),
@@ -168,6 +174,28 @@ final class MailerBookingNotifier implements BookingNotifierInterface
             ->to($user->getEmail())
             ->subject($subject)
             ->html($html));
+    }
+
+    /**
+     * Acompte à régler au studio d'une réservation saisie par le studio (null sinon, ou si aucun acompte n'est dû).
+     *
+     * @return array{amount: string, balance: string}|null
+     */
+    private function studioDepositContext(Booking $booking): ?array
+    {
+        if (!$booking->isRecordedByStudio()) {
+            return null;
+        }
+        $price = $booking->getPrice();
+        $deposit = $this->depositPolicy->depositFor($price);
+        if (null === $price || null === $deposit) {
+            return null;
+        }
+
+        return [
+            'amount' => $deposit->format(),
+            'balance' => Money::fromCents(max(0, $price->cents() - $deposit->cents()))->format(),
+        ];
     }
 
     /**

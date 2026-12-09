@@ -8,6 +8,7 @@ use App\Booking\Application\Exception\BookingSlotLockUnavailableException;
 use App\Booking\Application\Exception\PaymentGatewayException;
 use App\Booking\Application\Port\BookingNotifierInterface;
 use App\Booking\Application\Port\BookingSlotLockInterface;
+use App\Booking\Application\Service\BookingSlotReservation;
 use App\Booking\Domain\Entity\Booking;
 use App\Booking\Domain\Entity\StudioClosure;
 use App\Booking\Domain\Enum\BookingStatus;
@@ -285,10 +286,7 @@ final class CreateBookingHandlerTest extends TestCase
         return new CreateBookingHandler(
             $repository,
             $notifier,
-            $lock,
-            $openingHours,
-            $closures,
-            new BookableSlotPolicy(),
+            new BookingSlotReservation($repository, $lock, $openingHours, $closures, new BookableSlotPolicy(), $this->payments),
             $this->services,
             new DepositPolicy($this->depositPercent, 30),
             $this->payments,

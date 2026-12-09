@@ -16,6 +16,7 @@ use App\Tests\Unit\Booking\InMemoryPaymentRepository;
 use App\Tests\Unit\Booking\InMemoryServiceRepository;
 use App\Tests\Unit\Booking\ServiceFixture;
 use PHPUnit\Framework\TestCase;
+use App\Booking\Domain\Policy\DepositPolicy;
 use Psr\Log\NullLogger;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\TransportException;
@@ -120,6 +121,7 @@ final class MailerBookingNotifierTest extends TestCase
             $users,
             new InMemoryServiceRepository([self::service()]),
             new InMemoryPaymentRepository(),
+            new DepositPolicy(),
             new NullLogger(),
             'no-reply@test.com',
         );

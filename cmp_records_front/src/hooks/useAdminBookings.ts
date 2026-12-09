@@ -69,7 +69,8 @@ export type AdminCancellationResult =
 
 /**
  * Annulation par le studio : DELETE /api/bookings/{id} (annulation logique, 204 sans corps).
- * 409 = déjà annulée (seul cas de 409 côté admin, par le client entre-temps par exemple), 404 = inconnue.
+ * 409 = déjà annulée (seul cas de 409 côté admin, par le client entre-temps par exemple), 404 = inconnue,
+ * 503 = remboursement de l'acompte en échec chez Stripe (rien n'est annulé, message du back).
  */
 export async function requestAdminCancellation(id: number): Promise<AdminCancellationResult> {
     try {
@@ -77,6 +78,12 @@ export async function requestAdminCancellation(id: number): Promise<AdminCancell
         if (res.status === 404) return { outcome: "notFound", message: "Cette réservation n'existe plus." }
         if (res.status === 409)
             return { outcome: "alreadyCancelled", message: await readApiError(res, "Cette réservation est déjà annulée.") }
+        // Remboursement de l'acompte refusé par Stripe : rien n'est annulé, à retenter
+        if (res.status === 503)
+            return {
+                outcome: "error",
+                message: await readApiError(res, "Le remboursement de l'acompte a échoué : la réservation n'est pas annulée. Réessayez plus tard."),
+            }
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         return { outcome: "cancelled" }
     } catch (err) {
