@@ -30,6 +30,9 @@ final class BookableSlotPolicyTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
     public static function bookableSlots(): iterable
     {
         yield 'en pleine journée' => ['2030-01-07 14:00', '2030-01-07 16:00'];
@@ -51,6 +54,9 @@ final class BookableSlotPolicyTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
     public static function refusedSlots(): iterable
     {
         yield 'jour fermé' => ['2030-01-13 10:00', '2030-01-13 11:00', 'Le studio est fermé le dimanche.'];
@@ -76,6 +82,9 @@ final class BookableSlotPolicyTest extends TestCase
         $this->policy()->assertBookable(self::slot('2030-01-07 14:00', '2030-01-07 16:00'), self::week(), [$closure]);
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
     public static function overlappingClosures(): iterable
     {
         yield 'couvre le début' => ['2030-01-07 12:00', '2030-01-07 14:30'];
@@ -151,6 +160,9 @@ final class BookableSlotPolicyTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
     public static function slotsAllowedByTheOverride(): iterable
     {
         yield 'avant l\'ouverture' => ['2030-01-07 07:00', '2030-01-07 09:00'];
@@ -172,6 +184,9 @@ final class BookableSlotPolicyTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
     public static function slotsRefusedEvenWithTheOverride(): iterable
     {
         yield 'hors grille' => ['2030-01-07 07:15', '2030-01-07 09:00', 'tranches de 30 minutes'];

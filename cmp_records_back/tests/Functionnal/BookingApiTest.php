@@ -88,6 +88,9 @@ final class BookingApiTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(201);
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     #[DataProvider('invalidPayloads')]
     public function testInvalidPayloadIsRefused(array $payload): void
     {
@@ -98,6 +101,9 @@ final class BookingApiTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(400);
     }
 
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
     public static function invalidPayloads(): iterable
     {
         yield 'date relative' => [['service' => 1, 'startAt' => '+10 years', 'endAt' => '+10 years 1 hour']];

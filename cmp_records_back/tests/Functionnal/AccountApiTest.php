@@ -84,6 +84,9 @@ final class AccountApiTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(200);
     }
 
+    /**
+     * @param array<string, string>|null $body
+     */
     #[DataProvider('invalidPasswordChanges')]
     public function testInvalidPasswordChangesAreRefused(?array $body, string $message): void
     {
@@ -96,6 +99,9 @@ final class AccountApiTest extends ApiTestCase
         $this->assertEmailCount(0);
     }
 
+    /**
+     * @return iterable<string, array{array<string, string>|null, string}>
+     */
     public static function invalidPasswordChanges(): iterable
     {
         yield 'corps absent' => [null, 'Le mot de passe actuel et le nouveau mot de passe sont obligatoires.'];
@@ -346,6 +352,9 @@ final class AccountApiTest extends ApiTestCase
         $this->api('POST', '/api/login', body: ['email' => $email, 'password' => $password]);
     }
 
+    /**
+     * @param array<string, mixed> $body
+     */
     private function bearerRequest(string $method, string $uri, string $jwt, array $body): void
     {
         $this->client->request($method, $uri, server: [

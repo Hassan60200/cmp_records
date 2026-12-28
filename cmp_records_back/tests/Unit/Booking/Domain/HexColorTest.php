@@ -20,6 +20,9 @@ final class HexColorTest extends TestCase
         $this->assertSame('#FB7185', HexColor::fromString($input)->toString());
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
     public static function caseVariants(): iterable
     {
         yield 'minuscules' => ['#fb7185'];
@@ -50,6 +53,9 @@ final class HexColorTest extends TestCase
         HexColor::fromString($value);
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
     public static function invalidColors(): iterable
     {
         yield 'vide' => [''];
