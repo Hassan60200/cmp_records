@@ -4,7 +4,7 @@ PHP = $(DC) exec php
 CONSOLE = $(PHP) php bin/console
 
 .DEFAULT_GOAL := help
-.PHONY: help start up down restart logs worker-logs stripe-logs stripe-secret install jwt db migrate test test-db sh lint-front typecheck-front
+.PHONY: help start up down restart logs worker-logs stripe-logs stripe-secret install jwt db migrate test test-db sh lint-front typecheck-front phpstan
 
 help: ## Affiche cette aide
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -58,3 +58,6 @@ lint-front: ## Lance le lint du front
 
 typecheck-front: ## Vérifie les types TypeScript du front
 	$(DC) exec front npx tsc --noEmit
+
+phpstan: ## Lance l'analyse statique PHPStan
+	$(PHP) vendor/bin/phpstan analyse --memory-limit=1G

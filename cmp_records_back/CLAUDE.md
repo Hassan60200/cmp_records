@@ -9,7 +9,7 @@ php bin/console doctrine:database:create
 php bin/console doctrine:migrations:migrate -n
 php -S 0.0.0.0:8000 -t public                       # http://localhost:8000 (serveur du conteneur php sous Docker ; `symfony serve` aussi possible)
 php bin/phpunit                                     # tests
-vendor/bin/phpstan analyse --memory-limit=1G        # analyse statique (phpstan.dist.neon : niveau 5, src + tests, baseline)
+vendor/bin/phpstan analyse --memory-limit=1G        # analyse statique (phpstan.dist.neon : niveau 7, src + tests, baseline ; `make phpstan` à la racine)
 php bin/console debug:router                        # routes
 php bin/console app:booking:send-reminders [--dry-run]   # rappels de la veille (séances de demain, heure de Paris)
 php bin/console messenger:consume scheduler_booking_reminders   # worker du Scheduler (conteneur "worker" sous Docker)
