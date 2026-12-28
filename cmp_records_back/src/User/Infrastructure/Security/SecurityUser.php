@@ -40,6 +40,11 @@ final class SecurityUser implements UserInterface, PasswordAuthenticatedUserInte
 
     public function getUserIdentifier(): string
     {
+        // Toujours rempli par un compte du domaine (Email validé) ; garde exigée par le contrat de UserInterface
+        if ('' === $this->email) {
+            throw new \LogicException('Compte sans adresse e-mail : aucun identifiant de connexion.');
+        }
+
         return $this->email;
     }
 

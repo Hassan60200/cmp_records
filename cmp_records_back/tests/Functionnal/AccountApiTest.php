@@ -40,7 +40,7 @@ final class AccountApiTest extends ApiTestCase
             'CONTENT_TYPE' => 'application/json',
             'HTTP_AUTHORIZATION' => 'Bearer '.$this->tokenFor($user),
             'HTTP_ORIGIN' => 'https://evil.example',
-        ], content: json_encode(['password' => self::PASSWORD]));
+        ], content: json_encode(['password' => self::PASSWORD], JSON_THROW_ON_ERROR));
 
         $this->assertResponseStatusCodeSame(403);
         $this->assertFalse($this->reloadUser($user)->isDeleted());
@@ -114,7 +114,7 @@ final class AccountApiTest extends ApiTestCase
     {
         $user = $this->createUser('client@test.com');
         $user->requestPasswordReset('jeton-en-cours', new \DateTimeImmutable());
-        static::getContainer()->get(UserRepositoryInterface::class)->save($user);
+        self::fromContainer(UserRepositoryInterface::class)->save($user);
 
         $this->api('PATCH', '/api/me/password', $user, ['currentPassword' => self::PASSWORD, 'newPassword' => 'Nouveau-Secret-456']);
         $this->assertResponseStatusCodeSame(200);
@@ -214,7 +214,7 @@ final class AccountApiTest extends ApiTestCase
             'CONTENT_TYPE' => 'application/json',
             'HTTP_AUTHORIZATION' => 'Bearer '.$this->tokenFor($user),
             'HTTP_ORIGIN' => self::FRONT,
-        ], content: json_encode(['password' => self::PASSWORD]));
+        ], content: json_encode(['password' => self::PASSWORD], JSON_THROW_ON_ERROR));
 
         $this->assertResponseStatusCodeSame(204);
         $cookie = $this->bearerCookie();
@@ -361,7 +361,7 @@ final class AccountApiTest extends ApiTestCase
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ACCEPT' => 'application/json',
             'HTTP_AUTHORIZATION' => 'Bearer '.$jwt,
-        ], content: json_encode($body));
+        ], content: json_encode($body, JSON_THROW_ON_ERROR));
     }
 
     private function bearerCookie(): ?Cookie
@@ -407,7 +407,7 @@ final class AccountApiTest extends ApiTestCase
 
     private function saveBooking(Booking $booking): void
     {
-        static::getContainer()->get(BookingRepositoryInterface::class)->save($booking);
+        self::fromContainer(BookingRepositoryInterface::class)->save($booking);
     }
 
     private function reloadUser(User $user): User

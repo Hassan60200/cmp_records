@@ -151,15 +151,15 @@ docker compose exec php php bin/console lexik:jwt:generate-keypair --overwrite
 | `make logs` | Suit les logs des conteneurs |
 | `make migrate` | Joue les migrations Doctrine |
 | `make test` | Lance les tests PHPUnit (crée la base de test si besoin) |
+| `make phpstan` | Analyse statique PHPStan du back (niveau 7, `src` + `tests`) |
 | `make sh` | Ouvre un shell dans le conteneur PHP |
 | `make lint-front` | Lint du front |
 | `make typecheck-front` | Vérification des types TypeScript |
 
-Commandes Symfony et analyse statique :
+Commandes Symfony et logs :
 
 ```bash
 docker compose exec php php bin/console <commande>        # ex. debug:router
-docker compose exec php vendor/bin/phpstan analyse --memory-limit=1G
 docker compose exec php tail -f var/log/dev.log           # logs Symfony
 ```
 

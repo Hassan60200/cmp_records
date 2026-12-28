@@ -184,7 +184,7 @@ final class JwtCookieTest extends ApiTestCase
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ACCEPT' => 'application/json',
             'HTTP_ORIGIN' => self::FRONT,
-        ], content: json_encode(['email' => $email, 'password' => $password]));
+        ], content: json_encode(['email' => $email, 'password' => $password], JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -208,7 +208,7 @@ final class JwtCookieTest extends ApiTestCase
 
     private function expiredTokenFor(User $user): string
     {
-        return static::getContainer()->get(JWTTokenManagerInterface::class)
+        return self::fromContainer(JWTTokenManagerInterface::class)
             ->createFromPayload(SecurityUser::fromUser($user), ['exp' => time() - 60]);
     }
 }

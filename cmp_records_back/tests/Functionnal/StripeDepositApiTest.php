@@ -717,6 +717,6 @@ final class StripeDepositApiTest extends ApiTestCase
 
     private function connection(): Connection
     {
-        return static::getContainer()->get(Connection::class);
+        return self::fromContainer(Connection::class);
     }
 }

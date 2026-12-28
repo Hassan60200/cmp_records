@@ -37,7 +37,7 @@ final class DbalPlanningReadModel implements PlanningReadModelInterface
             ->addOrderBy('b.id', 'ASC')
             ->fetchAllAssociative();
 
-        return array_map($this->toView(...), $rows);
+        return array_map($this->toView(...), array_values($rows));
     }
 
     public function findBooking(int $number): ?PlanningBookingView
@@ -70,7 +70,7 @@ final class DbalPlanningReadModel implements PlanningReadModelInterface
             ClosureReason::from($row['reason']),
             null === $row['comment'] ? null : (string) $row['comment'],
             new \DateTimeImmutable($row['created_at']),
-        ), $rows);
+        ), array_values($rows));
     }
 
     private function select(): QueryBuilder

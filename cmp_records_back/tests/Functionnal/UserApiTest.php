@@ -49,7 +49,7 @@ final class UserApiTest extends ApiTestCase
         $this->assertEmailAddressContains($email, 'To', 'bienvenue@test.com');
         $this->assertEmailHeaderSame($email, 'Subject', 'Bienvenue chez CMP Records');
         $this->assertEmailHtmlBodyContains($email, 'Bonjour Nouveau');
-        $this->assertEmailHtmlBodyContains($email, static::getContainer()->getParameter('app.frontend_url').'/booking');
+        $this->assertEmailHtmlBodyContains($email, self::stringParameter('app.frontend_url').'/booking');
     }
 
     public function testRefusedRegistrationSendsNoEmail(): void

@@ -330,7 +330,7 @@ final class AdminServiceApiTest extends ApiTestCase
             'CONTENT_TYPE' => 'application/json',
             'HTTP_AUTHORIZATION' => 'Bearer '.$this->tokenFor($this->createAdmin()),
             'HTTP_ORIGIN' => 'https://evil.example',
-        ], content: json_encode(['name' => 'Piège']));
+        ], content: json_encode(['name' => 'Piège'], JSON_THROW_ON_ERROR));
 
         $this->assertResponseStatusCodeSame(403);
         $this->assertSame(['message' => 'Origine de la requête non autorisée.'], $this->responseJson());
@@ -348,6 +348,6 @@ final class AdminServiceApiTest extends ApiTestCase
             'HTTP_ACCEPT' => 'application/json',
             'HTTP_AUTHORIZATION' => 'Bearer '.$this->tokenFor($as),
             'HTTP_ORIGIN' => self::FRONT,
-        ], content: null === $body ? null : json_encode($body));
+        ], content: null === $body ? null : json_encode($body, JSON_THROW_ON_ERROR));
     }
 }

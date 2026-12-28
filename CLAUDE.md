@@ -22,6 +22,7 @@ make up / down    # démarrer / arrêter
 make worker-logs  # logs du worker (tâches planifiées : rappels de la veille, acomptes impayés)
 make stripe-logs  # logs de stripe-cli (webhooks Stripe relayés) ; make stripe-secret : secret whsec_ à copier
 make test         # PHPUnit (crée la base de test si besoin)
+make phpstan      # analyse statique PHPStan du back (niveau 7)
 make lint-front   # lint du front ; make typecheck-front pour les types
 make help         # toutes les commandes
 ```
@@ -114,7 +115,7 @@ Détails, routes et règles complètes : `cmp_records_back/CLAUDE.md` et `cmp_re
 
 ### Tests et CI
 
-- `make test` : tests fonctionnels de l'API dans `tests/Functionnal/` (authentification, cookie JWT, anti-CSRF, droits, rate limiting, parcours réservation / horaires / compte / contact, rappels, statistiques, acompte Stripe, planning admin) et tests unitaires sans kernel dans `tests/Unit/<Contexte>/`. Les tests n'appellent jamais Stripe : faux adaptateur `tests/Support/Payment/FakePaymentGateway` (branché par `when@test` dans `config/services.yaml`) et secret de webhook factice de `.env.test` (signatures HMAC réellement vérifiées). PHPStan niveau 5.
+- `make test` : tests fonctionnels de l'API dans `tests/Functionnal/` (authentification, cookie JWT, anti-CSRF, droits, rate limiting, parcours réservation / horaires / compte / contact, rappels, statistiques, acompte Stripe, planning admin) et tests unitaires sans kernel dans `tests/Unit/<Contexte>/`. Les tests n'appellent jamais Stripe : faux adaptateur `tests/Support/Payment/FakePaymentGateway` (branché par `when@test` dans `config/services.yaml`) et secret de webhook factice de `.env.test` (signatures HMAC réellement vérifiées). PHPStan niveau 7 (`make phpstan`).
 - CI (`.github/workflows/ci.yml`, push et PR sur `master` et `develop`) : back (PHP 8.3, MySQL 8, migrations, `doctrine:schema:validate`, PHPUnit, PHPStan) et front (Node 22, `npm audit --audit-level=high --omit=dev`, lint, types, build). Aucun test automatisé côté front.
 
 ## Conventions générales

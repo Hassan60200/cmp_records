@@ -54,7 +54,7 @@ final class ServiceBookingApiTest extends ApiTestCase
     {
         $mixing = $this->service('mixing');
         $mixing->recolor(HexColor::fromString('#22c55e'));
-        static::getContainer()->get(ServiceRepositoryInterface::class)->save($mixing);
+        self::fromContainer(ServiceRepositoryInterface::class)->save($mixing);
 
         $this->api('GET', '/api/booking/services');
 
@@ -91,7 +91,7 @@ final class ServiceBookingApiTest extends ApiTestCase
         $customer = $this->createUser('client@test.com');
         $service = $this->service('production');
         $service->deactivate();
-        static::getContainer()->get(ServiceRepositoryInterface::class)->save($service);
+        self::fromContainer(ServiceRepositoryInterface::class)->save($service);
 
         $this->book($customer, 'production', '10:00', '11:00');
 
@@ -140,7 +140,7 @@ final class ServiceBookingApiTest extends ApiTestCase
 
         // Le tarif change ensuite : la réservation garde son prix
         $service->changeHourlyPrice(Money::fromCents(9000));
-        static::getContainer()->get(ServiceRepositoryInterface::class)->save($service);
+        self::fromContainer(ServiceRepositoryInterface::class)->save($service);
 
         $this->api('GET', '/api/bookings/user/'.$customer->getId()->toInt(), $customer);
         $this->assertSame(5000, $this->responseJson()[0]['priceCents']);
@@ -168,7 +168,7 @@ final class ServiceBookingApiTest extends ApiTestCase
         $this->createBooking($customer, '+3 days 10:00', '+3 days 11:00', 'mixing');
         $service = $this->service('mixing');
         $service->deactivate();
-        static::getContainer()->get(ServiceRepositoryInterface::class)->save($service);
+        self::fromContainer(ServiceRepositoryInterface::class)->save($service);
 
         $this->api('GET', '/api/bookings/user/'.$customer->getId()->toInt(), $customer);
         $this->assertSame('Mixage & Mastering', $this->responseJson()[0]['service']['label']);

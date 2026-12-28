@@ -509,7 +509,7 @@ final class AdminPlanningApiTest extends ApiTestCase
             $booking->expireUnpaid($now);
         }
         $this->bookings()->save($booking);
-        static::getContainer()->get(PaymentRepositoryInterface::class)->save($payment);
+        self::fromContainer(PaymentRepositoryInterface::class)->save($payment);
 
         return $booking;
     }
@@ -527,7 +527,7 @@ final class AdminPlanningApiTest extends ApiTestCase
 
     private function bookings(): BookingRepositoryInterface
     {
-        return static::getContainer()->get(BookingRepositoryInterface::class);
+        return self::fromContainer(BookingRepositoryInterface::class);
     }
 
     private function reload(Booking $booking): Booking

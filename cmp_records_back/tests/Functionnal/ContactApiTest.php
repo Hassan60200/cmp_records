@@ -65,7 +65,7 @@ final class ContactApiTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(201);
         $this->assertEmailCount(1);
         $email = $this->getMailerMessage();
-        $this->assertEmailAddressContains($email, 'To', static::getContainer()->getParameter('app.contact_email'));
+        $this->assertEmailAddressContains($email, 'To', self::stringParameter('app.contact_email'));
         $this->assertEmailAddressContains($email, 'Reply-To', 'john.doe@test.com');
         $this->assertEmailHeaderSame($email, 'Subject', 'Nouveau message de contact : booking');
         $this->assertEmailHtmlBodyContains($email, 'John Doe');
@@ -246,6 +246,6 @@ final class ContactApiTest extends ApiTestCase
 
     private function repository(): ContactMessageRepositoryInterface
     {
-        return static::getContainer()->get(ContactMessageRepositoryInterface::class);
+        return self::fromContainer(ContactMessageRepositoryInterface::class);
     }
 }

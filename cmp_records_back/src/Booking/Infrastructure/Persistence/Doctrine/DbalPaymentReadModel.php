@@ -56,6 +56,6 @@ final class DbalPaymentReadModel implements PaymentReadModelInterface
             serviceSlug: (string) $row['service_slug'],
             serviceName: (string) $row['service_name'],
             customer: new CustomerView((int) $row['user_id'], (string) $row['first_name'], (string) $row['last_name'], (string) $row['email']),
-        ), $qb->fetchAllAssociative());
+        ), array_values($qb->fetchAllAssociative()));
     }
 }

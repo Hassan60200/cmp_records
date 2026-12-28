@@ -22,6 +22,7 @@ use App\User\Infrastructure\Security\SecurityUser;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
+use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
@@ -48,7 +49,7 @@ abstract class ApiTestCase extends WebTestCase
     protected function setUp(): void
     {
         $this->client = static::createClient();
-        $this->em = static::getContainer()->get(EntityManagerInterface::class);
+        $this->em = self::fromContainer(EntityManagerInterface::class);
 
         $metadata = $this->em->getMetadataFactory()->getAllMetadata();
         $schemaTool = new SchemaTool($this->em);
@@ -61,10 +62,40 @@ abstract class ApiTestCase extends WebTestCase
         $this->createService('production', 'Production', displayOrder: 3, color: self::PRODUCTION_COLOR);
 
         // Compteurs de limitation de débit (config/packages/rate_limiter.yaml) remis à zéro : chaque test part de zéro
-        static::getContainer()->get('cache.rate_limiter')->clear();
+        $rateLimiterCache = static::getContainer()->get('cache.rate_limiter');
+        \assert($rateLimiterCache instanceof CacheItemPoolInterface);
+        $rateLimiterCache->clear();
 
         // Faux prestataire de paiement (état statique, voir la classe) : aucune session ni remboursement d'un test à l'autre
         FakePaymentGateway::reset();
+    }
+
+    /**
+     * Service du conteneur de test, typé (le conteneur ne renvoie que object).
+     *
+     * @template T of object
+     *
+     * @param class-string<T> $id
+     *
+     * @return T
+     */
+    protected static function fromContainer(string $id): object
+    {
+        $service = static::getContainer()->get($id);
+        \assert($service instanceof $id);
+
+        return $service;
+    }
+
+    /**
+     * Paramètre du conteneur attendu en chaîne (app.frontend_url, app.contact_email…).
+     */
+    protected static function stringParameter(string $name): string
+    {
+        $value = static::getContainer()->getParameter($name);
+        \assert(\is_string($value));
+
+        return $value;
     }
 
     /**
@@ -72,7 +103,7 @@ abstract class ApiTestCase extends WebTestCase
      */
     protected function createUser(string $email, array $roles = ['ROLE_CUSTOMER']): User
     {
-        $hasher = static::getContainer()->get(PasswordHasherInterface::class);
+        $hasher = self::fromContainer(PasswordHasherInterface::class);
 
         $user = User::register(
             PersonName::create('Test', 'User'),
@@ -84,7 +115,7 @@ abstract class ApiTestCase extends WebTestCase
             $user->promoteToAdmin();
         }
 
-        static::getContainer()->get(UserRepositoryInterface::class)->save($user);
+        self::fromContainer(UserRepositoryInterface::class)->save($user);
 
         return $user;
     }
@@ -116,14 +147,14 @@ abstract class ApiTestCase extends WebTestCase
             $active,
             null === $color ? null : HexColor::fromString($color),
         );
-        static::getContainer()->get(ServiceRepositoryInterface::class)->save($service);
+        self::fromContainer(ServiceRepositoryInterface::class)->save($service);
 
         return $service;
     }
 
     protected function service(string $slug): Service
     {
-        return static::getContainer()->get(ServiceRepositoryInterface::class)->findBySlug($slug)
+        return self::fromContainer(ServiceRepositoryInterface::class)->findBySlug($slug)
             ?? throw new \LogicException(sprintf('Service "%s" absent.', $slug));
     }
 
@@ -135,14 +166,14 @@ abstract class ApiTestCase extends WebTestCase
             $this->service($service),
         );
 
-        static::getContainer()->get(BookingRepositoryInterface::class)->save($booking);
+        self::fromContainer(BookingRepositoryInterface::class)->save($booking);
 
         return $booking;
     }
 
     protected function tokenFor(User $user): string
     {
-        return static::getContainer()->get(JWTTokenManagerInterface::class)->create(SecurityUser::fromUser($user));
+        return self::fromContainer(JWTTokenManagerInterface::class)->create(SecurityUser::fromUser($user));
     }
 
     /**
@@ -157,7 +188,7 @@ abstract class ApiTestCase extends WebTestCase
             $server['HTTP_AUTHORIZATION'] = 'Bearer '.$this->tokenFor($as);
         }
 
-        $this->client->request($method, $uri, [], [], $server, null === $body ? null : json_encode($body));
+        $this->client->request($method, $uri, [], [], $server, null === $body ? null : json_encode($body, JSON_THROW_ON_ERROR));
     }
 
     protected function responseJson(): mixed
