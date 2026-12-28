@@ -67,6 +67,9 @@ abstract class ApiTestCase extends WebTestCase
         FakePaymentGateway::reset();
     }
 
+    /**
+     * @param list<string> $roles
+     */
     protected function createUser(string $email, array $roles = ['ROLE_CUSTOMER']): User
     {
         $hasher = static::getContainer()->get(PasswordHasherInterface::class);
@@ -144,6 +147,8 @@ abstract class ApiTestCase extends WebTestCase
 
     /**
      * Envoie une requête JSON. $as = null : sans authentification.
+     *
+     * @param array<mixed>|null $body
      */
     protected function api(string $method, string $uri, ?User $as = null, ?array $body = null): void
     {

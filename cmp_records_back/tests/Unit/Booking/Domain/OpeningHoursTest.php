@@ -39,6 +39,9 @@ final class OpeningHoursTest extends TestCase
         TimeOfDay::fromString($value);
     }
 
+    /**
+     * @return iterable<int, array{string}>
+     */
     public static function invalidTimes(): iterable
     {
         yield ['24:30'];
@@ -57,6 +60,9 @@ final class OpeningHoursTest extends TestCase
         OpeningDay::create(DayOfWeek::MONDAY, true, TimeOfDay::fromString($opensAt), TimeOfDay::fromString($closesAt));
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
     public static function invalidDays(): iterable
     {
         yield 'fermeture avant ouverture' => ['22:00', '09:00'];
