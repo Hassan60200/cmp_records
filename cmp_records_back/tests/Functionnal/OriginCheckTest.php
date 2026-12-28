@@ -40,7 +40,7 @@ final class OriginCheckTest extends ApiTestCase
         $this->client->request('POST', '/api/login', server: [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ORIGIN' => self::EVIL,
-        ], content: json_encode(['email' => 'rappeur@test.com', 'password' => self::PASSWORD]));
+        ], content: json_encode(['email' => 'rappeur@test.com', 'password' => self::PASSWORD], JSON_THROW_ON_ERROR));
 
         $this->assertResponseStatusCodeSame(403);
         $this->assertSame([], $this->client->getResponse()->headers->getCookies());
@@ -51,7 +51,7 @@ final class OriginCheckTest extends ApiTestCase
         $this->client->request('POST', '/api/contact', server: [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ORIGIN' => 'null',
-        ], content: json_encode(['name' => 'Test', 'email' => 'a@test.com', 'subject' => 'Sujet', 'message' => 'Bonjour le studio']));
+        ], content: json_encode(['name' => 'Test', 'email' => 'a@test.com', 'subject' => 'Sujet', 'message' => 'Bonjour le studio'], JSON_THROW_ON_ERROR));
 
         $this->assertResponseStatusCodeSame(403);
     }
@@ -107,7 +107,7 @@ final class OriginCheckTest extends ApiTestCase
 
         for ($i = 0; $i < 6; ++$i) {
             $this->client->request('POST', '/api/login', server: ['CONTENT_TYPE' => 'application/json', 'HTTP_ORIGIN' => self::EVIL],
-                content: json_encode(['email' => 'rappeur@test.com', 'password' => 'mauvais']));
+                content: json_encode(['email' => 'rappeur@test.com', 'password' => 'mauvais'], JSON_THROW_ON_ERROR));
             $this->assertResponseStatusCodeSame(403);
         }
 
@@ -121,7 +121,7 @@ final class OriginCheckTest extends ApiTestCase
 
         // Même origine que l'API (ex. documentation API Platform servie par le back)
         $this->client->request('POST', '/api/login', server: ['CONTENT_TYPE' => 'application/json', 'HTTP_ORIGIN' => 'http://localhost'],
-            content: json_encode(['email' => 'rappeur@test.com', 'password' => self::PASSWORD]));
+            content: json_encode(['email' => 'rappeur@test.com', 'password' => self::PASSWORD], JSON_THROW_ON_ERROR));
 
         $this->assertResponseIsSuccessful();
     }

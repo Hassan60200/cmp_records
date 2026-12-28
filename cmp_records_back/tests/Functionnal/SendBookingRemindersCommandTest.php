@@ -97,7 +97,7 @@ final class SendBookingRemindersCommandTest extends ApiTestCase
 
     private function repository(): BookingRepositoryInterface
     {
-        return static::getContainer()->get(BookingRepositoryInterface::class);
+        return self::fromContainer(BookingRepositoryInterface::class);
     }
 
     private function reload(Booking $booking): Booking

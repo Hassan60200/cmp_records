@@ -80,6 +80,7 @@ final class AdminUserCreationApiTest extends ApiTestCase
 
         // En base : rôle client, origine admin, aucun mot de passe, seule l'empreinte du jeton
         $row = $this->db()->fetchAssociative('SELECT roles, origin, password, reset_token_hash, created_at FROM users WHERE id = ?', [$json['id']]);
+        $this->assertIsArray($row);
         $this->assertSame(['ROLE_CUSTOMER'], json_decode($row['roles'], true));
         $this->assertSame('admin', $row['origin']);
         $this->assertNull($row['password']);
@@ -91,7 +92,7 @@ final class AdminUserCreationApiTest extends ApiTestCase
         $this->assertInstanceOf(Email::class, $email);
         $this->assertEmailAddressContains($email, 'To', 'jeanne.martin@test.com');
         $this->assertEmailHeaderSame($email, 'Subject', 'Votre compte a été créé');
-        $frontend = static::getContainer()->getParameter('app.frontend_url');
+        $frontend = self::stringParameter('app.frontend_url');
         $html = (string) $email->getHtmlBody();
         $this->assertMatchesRegularExpression('#'.preg_quote($frontend, '#').'/reset-password\?token=[a-f0-9]{64}(&|&amp;)invitation=1"#', $html);
         $this->assertStringContainsString($frontend.'/confidentialite', $html);

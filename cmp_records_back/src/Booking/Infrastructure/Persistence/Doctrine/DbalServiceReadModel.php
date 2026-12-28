@@ -20,7 +20,7 @@ final class DbalServiceReadModel implements ServiceReadModelInterface
             ->where('s.is_active = 1')
             ->fetchAllAssociative();
 
-        return array_map($this->toView(...), $rows);
+        return array_map($this->toView(...), array_values($rows));
     }
 
     public function findAll(): array
@@ -29,7 +29,7 @@ final class DbalServiceReadModel implements ServiceReadModelInterface
             ->addSelect('(SELECT COUNT(*) FROM booking b WHERE b.service_id = s.id) AS bookings_count')
             ->fetchAllAssociative();
 
-        return array_map($this->toView(...), $rows);
+        return array_map($this->toView(...), array_values($rows));
     }
 
     public function findById(Uuid $id): ?ServiceView

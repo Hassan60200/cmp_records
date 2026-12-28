@@ -202,7 +202,7 @@ final class StudioAvailabilityApiTest extends ApiTestCase
             'CONTENT_TYPE' => 'application/json',
             'HTTP_AUTHORIZATION' => 'Bearer '.$this->tokenFor($this->createAdmin()),
             'HTTP_ORIGIN' => 'https://evil.example',
-        ], content: json_encode(['allDay' => true, 'startDate' => $this->day, 'reason' => 'vacation']));
+        ], content: json_encode(['allDay' => true, 'startDate' => $this->day, 'reason' => 'vacation'], JSON_THROW_ON_ERROR));
 
         $this->assertResponseStatusCodeSame(403);
     }
@@ -382,7 +382,7 @@ final class StudioAvailabilityApiTest extends ApiTestCase
             'HTTP_ACCEPT' => 'application/json',
             'HTTP_AUTHORIZATION' => 'Bearer '.$this->tokenFor($admin),
             'HTTP_ORIGIN' => self::FRONT,
-        ], content: null === $body ? null : json_encode($body));
+        ], content: null === $body ? null : json_encode($body, JSON_THROW_ON_ERROR));
     }
 
     /**

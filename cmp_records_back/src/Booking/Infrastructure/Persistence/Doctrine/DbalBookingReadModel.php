@@ -43,7 +43,7 @@ final class DbalBookingReadModel implements BookingReadModelInterface
             ->orderBy('b.id', 'ASC')
             ->fetchAllAssociative();
 
-        return array_map($this->toView(...), $rows);
+        return array_map($this->toView(...), array_values($rows));
     }
 
     public function findAllWithCustomer(): array
@@ -54,7 +54,7 @@ final class DbalBookingReadModel implements BookingReadModelInterface
             ->orderBy('b.id', 'ASC')
             ->fetchAllAssociative();
 
-        return array_map($this->toView(...), $rows);
+        return array_map($this->toView(...), array_values($rows));
     }
 
     public function findBusySlots(\DateTimeImmutable $from, \DateTimeImmutable $to, ?UserId $viewer = null): array
@@ -86,7 +86,7 @@ final class DbalBookingReadModel implements BookingReadModelInterface
                 (string) $row['service_color'],
                 1 === (int) $row['mine'],
             ),
-            $rows,
+            array_values($rows),
         );
     }
 
@@ -106,7 +106,7 @@ final class DbalBookingReadModel implements BookingReadModelInterface
             ->addOrderBy('b.id', 'ASC')
             ->fetchAllAssociative();
 
-        return array_map($this->toView(...), $rows);
+        return array_map($this->toView(...), array_values($rows));
     }
 
     public function customerExists(UserId $userId): bool
