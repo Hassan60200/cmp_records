@@ -25,6 +25,8 @@ use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Mailer\Event\MessageEvent;
+use Symfony\Component\Mime\RawMessage;
 
 /**
  * Base des tests fonctionnels : schéma recréé à chaque test, avec les trois services historiques
@@ -189,6 +191,51 @@ abstract class ApiTestCase extends WebTestCase
         }
 
         $this->client->request($method, $uri, [], [], $server, null === $body ? null : json_encode($body, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * Repère dans les e-mails envoyés pendant le test. Depuis Symfony 8.2, les assertions Mailer voient les e-mails de
+     * toutes les requêtes du client de test, et plus seulement ceux de la dernière : prendre un repère avant la requête
+     * testée, puis lire ce qui a été envoyé depuis (emailsSentSince, assertEmailCountSince).
+     */
+    protected static function emailCheckpoint(): int
+    {
+        return \count(self::sentEmails());
+    }
+
+    /**
+     * @return list<RawMessage>
+     */
+    protected static function emailsSentSince(int $checkpoint): array
+    {
+        return \array_slice(self::sentEmails(), $checkpoint);
+    }
+
+    protected static function assertEmailCountSince(int $checkpoint, int $count, string $message = ''): void
+    {
+        self::assertCount($count, self::emailsSentSince($checkpoint), $message);
+    }
+
+    protected static function lastSentEmail(): RawMessage
+    {
+        $emails = self::sentEmails();
+        if ([] === $emails) {
+            self::fail('Aucun e-mail envoyé pendant le test.');
+        }
+
+        return $emails[\count($emails) - 1];
+    }
+
+    /**
+     * E-mails envoyés depuis le début du test, dans l'ordre (événements « envoyé » seulement, comme assertEmailCount).
+     *
+     * @return list<RawMessage>
+     */
+    private static function sentEmails(): array
+    {
+        $sent = array_filter(self::getMailerEvents(), static fn (MessageEvent $event): bool => !$event->isQueued());
+
+        return array_values(array_map(static fn (MessageEvent $event): RawMessage => $event->getMessage(), $sent));
     }
 
     protected function responseJson(): mixed

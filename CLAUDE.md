@@ -7,14 +7,14 @@ Monorepo :
 
 | Dossier | Stack |
 |---|---|
-| `cmp_records_back/` | Symfony 7.3, PHP ≥ 8.2, API Platform, Doctrine ORM 3, MySQL 8, Lexik JWT, Messenger, Mailer, PHPUnit 11 |
+| `cmp_records_back/` | Symfony 8.2, PHP ≥ 8.4.1, API Platform 4, Doctrine ORM 3 / DBAL 4 (DoctrineBundle 3), MySQL 8, Lexik JWT, Messenger, Mailer, PHPUnit 11 |
 | `cmp_records_front/` | Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind 4, shadcn/ui (new-york), FullCalendar, chart.js |
 
 Chaque sous-projet a son propre `CLAUDE.md` avec les détails. Lis-le avant de travailler dedans.
 
 ## Lancer le projet avec Docker
 
-Prérequis : Docker Desktop et `make`. Tout tourne dans des conteneurs (`docker-compose.yml`) : `php` (PHP 8.3 + Composer), `worker` (même image que `php` : worker Messenger des tâches planifiées), `database` (MySQL 8), `mailer` (Mailpit), `front` (Node 22), `stripe-cli` (image officielle `stripe/stripe-cli` : relaie les webhooks Stripe du compte de test au back).
+Prérequis : Docker Desktop et `make`. Tout tourne dans des conteneurs (`docker-compose.yml`) : `php` (PHP 8.4 + Composer), `worker` (même image que `php` : worker Messenger des tâches planifiées), `database` (MySQL 8), `mailer` (Mailpit), `front` (Node 22), `stripe-cli` (image officielle `stripe/stripe-cli` : relaie les webhooks Stripe du compte de test au back).
 
 ```bash
 make start        # 1re fois : conteneurs, composer install, clés JWT, base, migrations
@@ -44,7 +44,7 @@ make help         # toutes les commandes
 
 ## État du projet (à connaître avant toute tâche)
 
-Détails, routes et règles complètes : `cmp_records_back/CLAUDE.md` et `cmp_records_front/CLAUDE.md`. Toutes les migrations de `cmp_records_back/migrations/` sont non destructives (`Version20261208120000` crée la table `service` et rattache les réservations existantes en conservant l'ancienne colonne `booking.service` ; `Version20261208150749` crée la table `payment` des acomptes, sans toucher aux données existantes ; `Version20261208153857` ajoute la colonne nullable `payment.checkout_url` ; `Version20261209100000` ajoute `service.color` (couleur d'affichage : couleurs distinctes pour les 3 services historiques, `#94A3B8` pour les autres, puis NOT NULL) ; `Version20261209120000` ajoute `booking.origin` (VARCHAR(20) NOT NULL DEFAULT `website`, qui remplit l'existant) et `booking.internal_note` (VARCHAR(1000) nullable) ; la dernière, `Version20261209150000`, ajoute `users.origin` (VARCHAR(20) NOT NULL DEFAULT `website`) et rend `users.password` nullable (compte créé par le studio, mot de passe pas encore défini)) : `make migrate` (ou `make start`) met une base de dev à jour.
+Détails, routes et règles complètes : `cmp_records_back/CLAUDE.md` et `cmp_records_front/CLAUDE.md`. Toutes les migrations de `cmp_records_back/migrations/` sont non destructives (`Version20261208120000` crée la table `service` et rattache les réservations existantes en conservant l'ancienne colonne `booking.service` ; `Version20261208150749` crée la table `payment` des acomptes, sans toucher aux données existantes ; `Version20261208153857` ajoute la colonne nullable `payment.checkout_url` ; `Version20261209100000` ajoute `service.color` (couleur d'affichage : couleurs distinctes pour les 3 services historiques, `#94A3B8` pour les autres, puis NOT NULL) ; `Version20261209120000` ajoute `booking.origin` (VARCHAR(20) NOT NULL DEFAULT `website`, qui remplit l'existant) et `booking.internal_note` (VARCHAR(1000) nullable) ; `Version20261209150000` ajoute `users.origin` (VARCHAR(20) NOT NULL DEFAULT `website`) et rend `users.password` nullable (compte créé par le studio, mot de passe pas encore défini) ; la dernière, `Version20261230124123` (passage à DBAL 4 / Symfony 8), retire les commentaires de colonne `(DC2Type:…)` sans changer types ni données et remplace les 3 index de `messenger_messages` par un index composite) : `make migrate` (ou `make start`) met une base de dev à jour ; après le passage à Symfony 8.2, `make up` (image PHP 8.4), `make install` puis `make migrate`.
 
 ### Back : architecture
 
@@ -115,8 +115,8 @@ Détails, routes et règles complètes : `cmp_records_back/CLAUDE.md` et `cmp_re
 
 ### Tests et CI
 
-- `make test` : tests fonctionnels de l'API dans `tests/Functionnal/` (authentification, cookie JWT, anti-CSRF, droits, rate limiting, parcours réservation / horaires / compte / contact, rappels, statistiques, acompte Stripe, planning admin) et tests unitaires sans kernel dans `tests/Unit/<Contexte>/`. Les tests n'appellent jamais Stripe : faux adaptateur `tests/Support/Payment/FakePaymentGateway` (branché par `when@test` dans `config/services.yaml`) et secret de webhook factice de `.env.test` (signatures HMAC réellement vérifiées). PHPStan niveau 7 (`make phpstan`).
-- CI (`.github/workflows/ci.yml`, push et PR sur `master` et `develop`) : back (PHP 8.3, MySQL 8, migrations, `doctrine:schema:validate`, PHPUnit, PHPStan) et front (Node 22, `npm audit --audit-level=high --omit=dev`, lint, types, build). Aucun test automatisé côté front.
+- `make test` : tests fonctionnels de l'API dans `tests/Functionnal/` (authentification, cookie JWT, anti-CSRF, droits, rate limiting, parcours réservation / horaires / compte / contact, rappels, statistiques, acompte Stripe, planning admin) et tests unitaires sans kernel dans `tests/Unit/<Contexte>/`. Les tests n'appellent jamais Stripe : faux adaptateur `tests/Support/Payment/FakePaymentGateway` (branché par `when@test` dans `config/services.yaml`) et secret de webhook factice de `.env.test` (signatures HMAC réellement vérifiées). Depuis Symfony 8.2, les assertions Mailer cumulent les e-mails de **toutes** les requêtes d'un test : compter ou lire les e-mails d'une requête avec les repères d'`ApiTestCase` (`emailCheckpoint()`, `emailsSentSince()`, `assertEmailCountSince()`, `lastSentEmail()`). PHPStan niveau 7 (`make phpstan`).
+- CI (`.github/workflows/ci.yml`, push et PR sur `master` et `develop`) : back (PHP 8.4, MySQL 8, migrations, `doctrine:schema:validate`, PHPUnit, PHPStan) et front (Node 22, `npm audit --audit-level=high --omit=dev`, lint, types, build). Aucun test automatisé côté front.
 
 ## Conventions générales
 

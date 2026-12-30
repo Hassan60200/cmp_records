@@ -269,6 +269,7 @@ final class AdminUserCreationApiTest extends ApiTestCase
         $oldToken = $this->tokenFromLastEmail();
         // Invitation expirée : le renvoi la remplace (le renvoi est aussi possible avant l'expiration, voir plus bas)
         $this->db()->update('users', ['reset_token_expire_at' => '2026-01-01 00:00:00'], ['id' => $id]);
+        $checkpoint = self::emailCheckpoint();
 
         $this->api('POST', '/admin/users/'.$id.'/resend-invitation', $admin);
 
@@ -278,8 +279,8 @@ final class AdminUserCreationApiTest extends ApiTestCase
         $this->assertSame($id, $json['id']);
         $this->assertTrue($json['invitationPending']);
         $this->assertFalse($json['invitationExpired']);
-        $this->assertEmailCount(1);
-        $this->assertEmailHeaderSame($this->getMailerMessage(), 'Subject', 'Votre compte a été créé');
+        self::assertEmailCountSince($checkpoint, 1);
+        $this->assertEmailHeaderSame(self::lastSentEmail(), 'Subject', 'Votre compte a été créé');
         $newToken = $this->tokenFromLastEmail();
         $this->assertNotSame($oldToken, $newToken);
 
@@ -296,10 +297,11 @@ final class AdminUserCreationApiTest extends ApiTestCase
         $this->assertResponseIsSuccessful();
 
         // Mot de passe défini : plus d'invitation à renvoyer
+        $checkpoint = self::emailCheckpoint();
         $this->api('POST', '/admin/users/'.$id.'/resend-invitation', $admin);
         $this->assertResponseStatusCodeSame(409);
         $this->assertSame(['message' => 'Le mot de passe de ce compte est déjà défini : aucune invitation n\'est en attente.'], $this->responseJson());
-        $this->assertEmailCount(0);
+        self::assertEmailCountSince($checkpoint, 0);
     }
 
     public function testResendIsRefusedForAnAccountWithAPasswordOrUnknown(): void
@@ -372,7 +374,7 @@ final class AdminUserCreationApiTest extends ApiTestCase
         $this->api('POST', '/forgot/password', body: ['email' => 'client@test.com']);
         $this->assertResponseIsSuccessful();
         $this->assertSame($active, $this->client->getResponse()->getContent(), 'même réponse qu\'un compte actif');
-        $this->assertEmailHeaderSame($this->getMailerMessage(), 'Subject', 'Réinitialisation de votre mot de passe');
+        $this->assertEmailHeaderSame(self::lastSentEmail(), 'Subject', 'Réinitialisation de votre mot de passe');
         $resetToken = $this->tokenFromLastEmail();
 
         // Le lien de mot de passe oublié remplace l'invitation
@@ -427,10 +429,11 @@ final class AdminUserCreationApiTest extends ApiTestCase
 
     private function tokenFromLastEmail(): string
     {
-        $this->assertEmailCount(1);
-        $message = self::getMailerMessage();
+        $message = self::lastSentEmail();
         $this->assertInstanceOf(Email::class, $message);
-        $this->assertSame(1, preg_match('/token=([a-f0-9]{64})/', (string) $message->getHtmlBody(), $matches));
+        if (1 !== preg_match('/token=([a-f0-9]{64})/', (string) $message->getHtmlBody(), $matches)) {
+            $this->fail('Aucun jeton dans le dernier e-mail.');
+        }
 
         return $matches[1];
     }

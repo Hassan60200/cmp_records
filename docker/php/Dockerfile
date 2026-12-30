@@ -1,5 +1,5 @@
-# Image de développement du back Symfony (PHP 8.3 + Composer + extensions du projet)
-FROM php:8.3-cli
+# Image de développement du back Symfony (PHP 8.4 + Composer + extensions du projet)
+FROM php:8.4-cli
 
 # Installeur d'extensions PHP (gère les dépendances système)
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/

@@ -44,10 +44,10 @@ Le studio propose trois services :
 
 | Dossier | Rôle | Stack |
 |---|---|---|
-| [`cmp_records_back/`](cmp_records_back) | API | Symfony 7.3, PHP ≥ 8.2, API Platform, Doctrine ORM 3, MySQL 8, Lexik JWT, Mailer, Messenger, PHPUnit 11, PHPStan |
+| [`cmp_records_back/`](cmp_records_back) | API | Symfony 8.2, PHP ≥ 8.4.1, API Platform 4, Doctrine ORM 3 / DBAL 4, MySQL 8, Lexik JWT, Mailer, Messenger, PHPUnit 11, PHPStan |
 | [`cmp_records_front/`](cmp_records_front) | Interface | Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, shadcn/ui, FullCalendar, Chart.js |
 
-En développement, tout tourne sous Docker Compose : `php` (PHP 8.3 + Composer), `database` (MySQL 8), `front` (Node 22) et `mailer` (Mailpit, qui capture les e-mails).
+En développement, tout tourne sous Docker Compose : `php` (PHP 8.4 + Composer), `database` (MySQL 8), `front` (Node 22) et `mailer` (Mailpit, qui capture les e-mails).
 
 ## Architecture du back
 
@@ -130,6 +130,18 @@ make start
 
 Aucun e-mail ne sort réellement en développement : tout est capturé par Mailpit.
 
+### Mettre à jour un environnement existant
+
+Après un `git pull` qui change l'image PHP, les dépendances ou le schéma (par exemple le passage à Symfony 8.2, qui exige PHP 8.4) :
+
+```bash
+make up        # reconstruit les images (PHP 8.4) et relance les conteneurs
+make install   # composer install (vendor/ partagé avec l'hôte)
+make migrate   # joue les nouvelles migrations
+```
+
+Revenir sur une branche antérieure à Symfony 8.2 demande la même séquence (image PHP 8.3 et dépendances de cette branche).
+
 ### Configuration et secrets
 
 Les fichiers `.env`, `.env.dev` et `.env.test` sont commités et ne contiennent que des **valeurs factices** (`APP_SECRET`, `JWT_PASSPHRASE` = `change_me_in_env_local`). Les vraies valeurs vont dans `cmp_records_back/.env.local`, qui est ignoré par git.
@@ -176,7 +188,7 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) tourne à cha
 
 | Job | Étapes |
 |---|---|
-| **Back** (PHP 8.3, MySQL 8) | `composer install`, génération des clés JWT, migrations, `doctrine:schema:validate`, PHPUnit, PHPStan |
+| **Back** (PHP 8.4, MySQL 8) | `composer install`, génération des clés JWT, migrations, `doctrine:schema:validate`, PHPUnit, PHPStan |
 | **Front** (Node 22) | `npm ci`, `npm audit` (niveau high, dépendances de production), lint (CLI ESLint), typecheck, build |
 
 ## Sécurité

@@ -133,12 +133,13 @@ final class StripeDepositApiTest extends ApiTestCase
         $this->webhook($event);
         $this->assertResponseIsSuccessful();
         $paidAt = $this->paymentRow($number)['paid_at'];
+        $checkpoint = self::emailCheckpoint();
 
         $this->webhook($event);
 
         $this->assertResponseIsSuccessful();
         $this->assertSame(['received' => true, 'outcome' => 'already_processed'], $this->responseJson());
-        $this->assertEmailCount(0);
+        self::assertEmailCountSince($checkpoint, 0);
         $this->assertSame($paidAt, $this->paymentRow($number)['paid_at']);
         $this->assertSame('confirmed', $this->bookingStatus($number));
 
@@ -219,6 +220,7 @@ final class StripeDepositApiTest extends ApiTestCase
         $customer = $this->createUser('client@test.com');
         $number = $this->bookPending($customer);
         $this->webhook($this->sessionEvent('checkout.session.expired', $this->paymentRow($number), 'unpaid', 'evt_expired'));
+        $checkpoint = self::emailCheckpoint();
 
         $this->webhook($this->sessionEvent('checkout.session.completed', $this->paymentRow($number), eventId: 'evt_paid'));
 
@@ -228,7 +230,7 @@ final class StripeDepositApiTest extends ApiTestCase
         $this->assertSame('refunded', $this->paymentRow($number)['status']);
         $this->assertCount(1, FakePaymentGateway::refunds());
         $this->assertSame('pi_test_fake', FakePaymentGateway::refunds()[0]->providerPaymentId);
-        $this->assertEmailCount(1);
+        self::assertEmailCountSince($checkpoint, 1);
     }
 
     public function testUnrelatedOrUnknownEventsAreAcknowledged(): void
@@ -321,6 +323,7 @@ final class StripeDepositApiTest extends ApiTestCase
     {
         $customer = $this->createUser('client@test.com');
         $number = $this->bookPaid($customer);
+        $checkpoint = self::emailCheckpoint();
 
         $this->api('POST', sprintf('/api/bookings/%d/cancel', $number), $customer);
 
@@ -329,7 +332,8 @@ final class StripeDepositApiTest extends ApiTestCase
         $this->assertSame('refunded', $this->paymentRow($number)['status']);
         $this->assertCount(1, FakePaymentGateway::refunds());
         $this->assertSame(self::DEPOSIT, FakePaymentGateway::refunds()[0]->amountCents);
-        $email = $this->getMailerMessage();
+        self::assertEmailCountSince($checkpoint, 1);
+        $email = self::lastSentEmail();
         $this->assertInstanceOf(Email::class, $email);
         $this->assertEmailHtmlBodyContains($email, 'intégralement remboursé');
     }
@@ -352,6 +356,7 @@ final class StripeDepositApiTest extends ApiTestCase
         $customer = $this->createUser('client@test.com');
         $soon = $this->bookPaid($customer, day: '+1 day');
         $later = $this->bookPaid($customer, '14:00', '15:00');
+        $checkpoint = self::emailCheckpoint();
 
         $this->api('DELETE', '/api/me', $customer, ['password' => self::PASSWORD]);
 
@@ -360,9 +365,9 @@ final class StripeDepositApiTest extends ApiTestCase
         $this->assertSame('paid', $this->paymentRow($soon)['status'], 'moins de 48 h : acompte conservé');
         $this->assertSame('refunded', $this->paymentRow($later)['status'], 'plus de 48 h : remboursé');
         $this->assertCount(1, FakePaymentGateway::refunds());
-        $this->assertEmailCount(2);
-        // Un e-mail par séance annulée (getMailerMessages peut lister un message plusieurs fois : dédoublonné)
-        $bodies = array_unique(array_map(static fn ($m): string => $m instanceof Email ? (string) $m->getHtmlBody() : '', $this->getMailerMessages()));
+        self::assertEmailCountSince($checkpoint, 2);
+        // Un e-mail par séance annulée
+        $bodies = array_map(static fn ($m): string => $m instanceof Email ? (string) $m->getHtmlBody() : '', self::emailsSentSince($checkpoint));
         $this->assertCount(1, array_filter($bodies, static fn (string $b): bool => str_contains($b, 'reste acquis au studio')));
         $this->assertCount(1, array_filter($bodies, static fn (string $b): bool => str_contains($b, 'intégralement remboursé')));
     }
@@ -371,13 +376,16 @@ final class StripeDepositApiTest extends ApiTestCase
     {
         $customer = $this->createUser('client@test.com');
         $number = $this->bookPaid($customer, day: '+1 day');
+        $admin = $this->createAdmin();
+        $checkpoint = self::emailCheckpoint();
 
-        $this->api('DELETE', sprintf('/api/bookings/%d', $number), $this->createAdmin());
+        $this->api('DELETE', sprintf('/api/bookings/%d', $number), $admin);
 
         $this->assertResponseStatusCodeSame(204);
         $this->assertSame('refunded', $this->paymentRow($number)['status']);
         $this->assertCount(1, FakePaymentGateway::refunds());
-        $email = $this->getMailerMessage();
+        self::assertEmailCountSince($checkpoint, 1);
+        $email = self::lastSentEmail();
         $this->assertInstanceOf(Email::class, $email);
         $this->assertEmailHtmlBodyContains($email, 'intégralement remboursé');
     }
@@ -387,13 +395,15 @@ final class StripeDepositApiTest extends ApiTestCase
         $customer = $this->createUser('client@test.com');
         $number = $this->bookPaid($customer);
         FakePaymentGateway::failFromNowOn();
+        $admin = $this->createAdmin();
+        $checkpoint = self::emailCheckpoint();
 
-        $this->api('DELETE', sprintf('/api/bookings/%d', $number), $this->createAdmin());
+        $this->api('DELETE', sprintf('/api/bookings/%d', $number), $admin);
 
         $this->assertResponseStatusCodeSame(503);
         $this->assertSame('confirmed', $this->bookingStatus($number));
         $this->assertSame('paid', $this->paymentRow($number)['status']);
-        $this->assertEmailCount(0);
+        self::assertEmailCountSince($checkpoint, 0);
     }
 
     public function testCancellingAPendingBookingClosesTheCheckoutSession(): void

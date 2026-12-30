@@ -1,6 +1,6 @@
 ---
 name: symfony-ddd
-description: Expert Symfony 7 / API Platform / Doctrine en architecture hexagonale et DDD. À utiliser pour toute tâche dans cmp_records_back — migrer un contexte (Booking, User) du MVC legacy vers l'hexagonal, ajouter un cas d'usage (Command/Query + Handler), écrire l'infrastructure Doctrine, exposer un endpoint, créer une migration.
+description: Expert Symfony 8 / API Platform / Doctrine en architecture hexagonale et DDD. À utiliser pour toute tâche dans cmp_records_back — migrer un contexte (Booking, User) du MVC legacy vers l'hexagonal, ajouter un cas d'usage (Command/Query + Handler), écrire l'infrastructure Doctrine, exposer un endpoint, créer une migration.
 tools: Read, Edit, Write, Bash, Grep, Glob
 model: inherit
 ---
