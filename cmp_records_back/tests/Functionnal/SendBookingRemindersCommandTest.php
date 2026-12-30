@@ -23,7 +23,7 @@ final class SendBookingRemindersCommandTest extends ApiTestCase
         $this->repository()->save($alreadyReminded);
         $afterTomorrow = $this->createBooking($customer, '+2 days 10:00 Europe/Paris', '+2 days 11:00 Europe/Paris');
 
-        $first = $this->runCommand();
+        $first = $this->runReminderCommand();
 
         $this->assertSame(Command::SUCCESS, $first->getStatusCode());
         $this->assertStringContainsString('1 rappel(s) envoyé(s)', $first->getDisplay());
@@ -43,7 +43,7 @@ final class SendBookingRemindersCommandTest extends ApiTestCase
         $this->assertNull($this->reload($afterTomorrow)->getReminderSentAt());
 
         // Second passage : rien de plus n'est envoyé
-        $second = $this->runCommand();
+        $second = $this->runReminderCommand();
 
         $this->assertSame(Command::SUCCESS, $second->getStatusCode());
         $this->assertStringContainsString('0 rappel(s) envoyé(s)', $second->getDisplay());
@@ -57,7 +57,7 @@ final class SendBookingRemindersCommandTest extends ApiTestCase
         $cancelled->cancelByAdmin();
         $this->repository()->save($cancelled);
 
-        $tester = $this->runCommand();
+        $tester = $this->runReminderCommand();
 
         $this->assertSame(Command::SUCCESS, $tester->getStatusCode());
         $this->assertStringContainsString('0 rappel(s) envoyé(s)', $tester->getDisplay());
@@ -72,7 +72,7 @@ final class SendBookingRemindersCommandTest extends ApiTestCase
         $customer = $this->createUser('client@test.com');
         $booking = $this->createBooking($customer, 'tomorrow 10:00 Europe/Paris', 'tomorrow 11:00 Europe/Paris');
 
-        $tester = $this->runCommand(['--dry-run' => true]);
+        $tester = $this->runReminderCommand(['--dry-run' => true]);
 
         $this->assertSame(Command::SUCCESS, $tester->getStatusCode());
         $this->assertStringContainsString('1 rappel(s) à envoyer', $tester->getDisplay());
@@ -86,7 +86,7 @@ final class SendBookingRemindersCommandTest extends ApiTestCase
     /**
      * @param array<string, mixed> $options
      */
-    private function runCommand(array $options = []): CommandTester
+    private function runReminderCommand(array $options = []): CommandTester
     {
         $application = new Application(static::$kernel);
         $tester = new CommandTester($application->find('app:booking:send-reminders'));

@@ -333,8 +333,9 @@ final class UserApiTest extends ApiTestCase
         $message = self::getMailerMessage();
         $this->assertInstanceOf(Email::class, $message);
         $html = (string) $message->getHtmlBody();
-        $this->assertMatchesRegularExpression('/token=([a-f0-9]{64})/', $html);
-        preg_match('/token=([a-f0-9]{64})/', $html, $matches);
+        if (1 !== preg_match('/token=([a-f0-9]{64})/', $html, $matches)) {
+            $this->fail('Aucun jeton dans le dernier e-mail.');
+        }
 
         return $matches[1];
     }

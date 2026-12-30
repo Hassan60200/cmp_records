@@ -241,11 +241,12 @@ final class BookingApiTest extends ApiTestCase
         $this->api('DELETE', '/api/bookings/'.$booking->getNumber(), $admin);
         $this->assertResponseStatusCodeSame(204);
         $this->assertEmailCount(1);
+        $checkpoint = self::emailCheckpoint();
 
         $this->api('DELETE', '/api/bookings/'.$booking->getNumber(), $admin);
         $this->assertResponseStatusCodeSame(409);
         $this->assertSame('Cette réservation est déjà annulée.', $this->responseJson()['message']);
-        $this->assertEmailCount(0, message: 'pas de second e-mail');
+        self::assertEmailCountSince($checkpoint, 0, 'pas de second e-mail');
     }
 
     public function testCustomerCanCancelOwnBookingMoreThan48HoursAhead(): void
@@ -307,11 +308,12 @@ final class BookingApiTest extends ApiTestCase
         $this->api('POST', '/api/bookings/'.$booking->getNumber().'/cancel', $customer);
         $this->assertResponseStatusCodeSame(200);
         $this->assertEmailCount(1);
+        $checkpoint = self::emailCheckpoint();
 
         $this->api('POST', '/api/bookings/'.$booking->getNumber().'/cancel', $customer);
         $this->assertResponseStatusCodeSame(409);
         $this->assertSame('Cette réservation est déjà annulée.', $this->responseJson()['message']);
-        $this->assertEmailCount(0, message: 'pas de second e-mail');
+        self::assertEmailCountSince($checkpoint, 0, 'pas de second e-mail');
     }
 
     public function testCancellingAnUnknownBookingIsNotFound(): void
