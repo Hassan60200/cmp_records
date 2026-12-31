@@ -27,5 +27,7 @@ setup("réinitialise la base E2E et crée les données de test", async ({ reques
     runConsole("app:e2e:seed --no-interaction", seedSpec())
 
     const services = await request.get(`${API_URL}/api/booking/services`)
-    expect(services.ok()).toBe(true)
+    // Statut et début du corps dans le message : en env dev, la page d'erreur Symfony donne l'exception exacte
+    const detail = services.ok() ? "" : (await services.text()).slice(0, 2000)
+    expect(services.ok(), `GET /api/booking/services : HTTP ${services.status()}\n${detail}`).toBe(true)
 })
