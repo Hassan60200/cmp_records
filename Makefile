@@ -4,10 +4,10 @@ PHP = $(DC) exec php
 CONSOLE = $(PHP) php bin/console
 
 .DEFAULT_GOAL := help
-.PHONY: help start up down restart logs worker-logs stripe-logs stripe-secret install jwt db migrate test test-db sh lint-front typecheck-front phpstan
+.PHONY: help start up down restart logs worker-logs stripe-logs stripe-secret install jwt db migrate test test-db sh lint-front typecheck-front phpstan e2e e2e-ui e2e-up e2e-down
 
 help: ## Affiche cette aide
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
 start: up install jwt db migrate ## Première installation complète (à lancer une fois)
 	@echo "Back : http://localhost:8000  |  Front : http://localhost:3000"
@@ -61,3 +61,15 @@ typecheck-front: ## Vérifie les types TypeScript du front
 
 phpstan: ## Lance l'analyse statique PHPStan
 	$(PHP) vendor/bin/phpstan analyse --memory-limit=1G
+
+e2e: e2e-up ## Tests de bout en bout Playwright (pile E2E dédiée, base cmp_records_e2e réinitialisée ; E2E_SKIP_STRIPE=1 saute le paiement)
+	cd cmp_records_front && npx playwright test
+
+e2e-ui: e2e-up ## Tests de bout en bout en mode interactif (Playwright UI)
+	cd cmp_records_front && npx playwright test --ui
+
+e2e-up: ## Démarre la pile E2E (back :8001, front :3001, stripe-cli-e2e) et attend qu'elle réponde
+	./docker/e2e/up.sh
+
+e2e-down: ## Arrête et supprime les conteneurs de la pile E2E (la pile de dev n'est pas touchée)
+	$(DC) --profile e2e rm -sf php-e2e front-e2e stripe-cli-e2e

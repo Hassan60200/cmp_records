@@ -11,11 +11,22 @@ npm run build    # ne lance plus le lint
 npm run lint     # CLI ESLint (`eslint .`, config eslint.config.mjs) : `next lint` n'existe plus
 npx tsc --noEmit # vérification des types (make typecheck-front)
 npx shadcn@latest add <composant>   # ajoute un composant dans src/components/ui
+npx playwright install chromium     # une fois : navigateur des tests de bout en bout (cache de l'utilisateur)
+npm run e2e      # = playwright test (pile E2E déjà démarrée : `make e2e-up` à la racine) ; npm run e2e:ui
 ```
 
 Dans Docker : `make lint-front`, `make typecheck-front`. `next dev` écrit dans `.next/dev` et `next build` dans `.next` : les deux peuvent tourner en même temps.
 
 L'URL de l'API vient de `NEXT_PUBLIC_API_URL` : `http://localhost:8000` sous Docker (fourni par `docker-compose.yml`) ; hors Docker, copier `.env.example` en `.env.local` (repli codé dans `src/lib/api.ts` : `https://localhost:8000`, à aligner sur l'URL réelle du back).
+
+## Tests de bout en bout (Playwright)
+
+- Lancer depuis la racine : `make e2e` (démarre la pile E2E puis la suite), `make e2e-ui` (mode interactif), `make e2e-down`. Prérequis et pile E2E (back :8001 sur la base `cmp_records_e2e`, front :3001, `stripe-cli-e2e`) : section « Tests et CI » du `CLAUDE.md` racine.
+- Playwright tourne **sur l'hôte** (Node 22, Chromium dans le cache de l'utilisateur, `npx playwright install chromium`), pas dans un conteneur : le navigateur doit joindre front et API sous `localhost` (même site, cookie `BEARER` SameSite=Lax, CORS et anti-CSRF sur l'origine exacte http://localhost:3001), ce qu'un conteneur ne permet pas sans réseau hôte (expérimental sous Docker Desktop), et le mode UI (`--ui`) a besoin d'un affichage.
+- `playwright.config.ts` : Chromium seul, projet `setup` (`e2e/global.setup.ts` : base E2E recréée, compteurs du rate limiting vidés, `app:e2e:seed`) dont dépend `chromium` ; `fullyParallel`, 3 workers, aucune nouvelle tentative en local ; trace et capture d'écran gardées en cas d'échec (`test-results/`, rapport HTML dans `playwright-report/`, ignorés par git). Adresses surchargeables : `E2E_FRONT_URL`, `E2E_API_URL`, `E2E_MAILPIT_URL`, `E2E_CONSOLE` (commande `bin/console` du back E2E, défaut `docker compose --profile e2e exec -T php-e2e php bin/console`).
+- Specs : `e2e/account.spec.ts` (inscription + e-mail de bienvenue, connexion / déconnexion, mot de passe oublié avec le lien de Mailpit), `e2e/booking.spec.ts` (service sans tarif confirmé ; service avec tarif : Stripe Checkout, carte 4242, retour `/booking/success` confirmé par le webhook ; annulation à plus de 48 h depuis Mon compte, acompte remboursé), `e2e/admin.spec.ts` (client renvoyé hors du back-office et 403 de l'API ; séance visible dans le planning, vue mois, panneau de détail). `E2E_SKIP_STRIPE=1` saute les deux tests Stripe.
+- Aides `e2e/support/` : `data.ts` (comptes : un par test, mot de passe commun ; service avec tarif `e2e-studio`), `api.ts` (JWT lu dans le cookie de `POST /api/login` puis envoyé en `Authorization: Bearer`, création de réservation), `mailpit.ts` (`waitForEmail` par `expect.poll` sur l'API de Mailpit, recherche par destinataire ; `findLink`), `stripe.ts` (formulaire Stripe dans son iframe, libellés français : le back impose `locale=fr`), `ui.ts` (`loginViaUi`, `fillBookingForm` : première heure libre proposée par le formulaire), `dates.ts` (dates de Paris calculées depuis aujourd'hui), `console.ts`.
+- Règles : sélecteurs par rôles et libellés accessibles (aucun `data-testid` ajouté au front), aucune attente fixe (`waitForTimeout` interdit : assertions web-first, `expect.poll`), données créées par le test ou le seed (jamais celles d'une base existante), un jour de séance distinct par test (tests parallèles sans conflit de créneau), toujours à plus de 48 h sauf le planning (demain, pour rester dans la vue mois). Rejouer un test en mode UI sans relancer le setup peut donner un 409 sur les réservations créées par l'API (créneaux fixes) : relancer le projet `setup`.
 
 ## Structure
 

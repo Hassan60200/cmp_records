@@ -167,6 +167,8 @@ docker compose exec php php bin/console lexik:jwt:generate-keypair --overwrite
 | `make sh` | Ouvre un shell dans le conteneur PHP |
 | `make lint-front` | Lint du front |
 | `make typecheck-front` | Vérification des types TypeScript |
+| `make e2e` / `make e2e-ui` | Tests de bout en bout Playwright (pile E2E dédiée ; `E2E_SKIP_STRIPE=1` saute le paiement) / en mode interactif |
+| `make e2e-down` | Arrête la pile E2E (la pile de dev n'est pas touchée) |
 
 Commandes Symfony et logs :
 
@@ -181,6 +183,12 @@ docker compose exec php tail -f var/log/dev.log           # logs Symfony
 
 - **Unitaires** (`tests/Unit/`) : domaine et cas d'usage, sans kernel ni base. Exemples : `TimeSlot`, `Booking`, `User`, `PhoneNumber`, `CreateBookingHandler`.
 - **Fonctionnels** (`tests/Functionnal/`) : appels HTTP réels sur une base de test recréée à chaque test. Ils couvrent l'authentification, les droits d'accès, les parcours Booking et User, la limitation de débit et le verrou de réservation.
+
+### Tests de bout en bout du front (`make e2e`)
+
+Playwright (Chromium) pilote le front dans un vrai navigateur, sur une **pile E2E dédiée** (profil Compose `e2e`) : front http://localhost:3001, back http://localhost:8001 sur sa propre base `cmp_records_e2e` (réinitialisée avant chaque suite, la base de dev n'est jamais touchée), Mailpit partagé et un second écouteur `stripe-cli` pour les webhooks. Parcours : inscription (e-mail de bienvenue lu dans Mailpit), connexion / déconnexion, mot de passe oublié, réservation sans tarif, paiement de l'acompte sur Stripe Checkout (carte de test 4242), annulation avec remboursement, accès admin refusé à un client, planning admin.
+
+Prérequis : `make up`, Node 22 sur l'hôte, `npm install` puis `npx playwright install chromium` dans `cmp_records_front`, clé Stripe de **test** dans `cmp_records_back/.env.local` (sinon `E2E_SKIP_STRIPE=1 make e2e`). Détails : `CLAUDE.md` (section « Tests et CI ») et `cmp_records_front/CLAUDE.md`.
 
 ### CI GitHub Actions
 
