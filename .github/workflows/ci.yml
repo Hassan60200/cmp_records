@@ -196,7 +196,10 @@ jobs:
 
       - name: Back - start server on :8001
         working-directory: cmp_records_back
-        run: php -S 0.0.0.0:8001 -t public > "$RUNNER_TEMP/php.log" 2>&1 &
+        # variables_order=EGPCS : le php.ini du runner (GPCS) ne remplit pas $_ENV et, sous `php -S`, $_SERVER ne
+        # contient que la requête ; sans ce réglage, Symfony ne voit pas les variables du job et retombe sur .env
+        # (DATABASE_URL sans mot de passe → « Access denied »). La console, elle, les voit dans $_SERVER.
+        run: php -d variables_order=EGPCS -S 0.0.0.0:8001 -t public > "$RUNNER_TEMP/php.log" 2>&1 &
 
       - name: Front - install, build and start on :3001
         working-directory: cmp_records_front
