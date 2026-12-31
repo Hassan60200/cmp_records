@@ -112,3 +112,122 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # Tests de bout en bout Playwright (cmp_records_front/e2e) SANS le paiement Stripe : ni clé Stripe de test ni
+  # stripe-cli en CI, donc E2E_SKIP_STRIPE=1 saute la réservation payée et l'annulation avec remboursement.
+  # Back (serveur PHP intégré, :8001) et front (build de production, :3001) tournent sur le runner, MySQL et Mailpit
+  # en services ; le setup Playwright recrée la base cmp_records_e2e et lance app:e2e:seed.
+  e2e:
+    name: E2E (Playwright, sans paiement Stripe)
+    runs-on: ubuntu-latest
+    needs: [back, front]
+    timeout-minutes: 20
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+      mailer:
+        image: axllent/mailpit
+        ports:
+          - 1025:1025
+          - 8025:8025
+
+    env:
+      # Playwright
+      E2E_SKIP_STRIPE: '1'
+      E2E_FRONT_URL: http://localhost:3001
+      E2E_API_URL: http://localhost:8001
+      E2E_MAILPIT_URL: http://localhost:8025
+      # Le setup lance la console depuis la racine du dépôt
+      E2E_CONSOLE: php cmp_records_back/bin/console
+      # Back : env dev (app:e2e:seed n'existe qu'en dev / test) ; valeurs factices, aucun secret en CI
+      APP_ENV: dev
+      APP_SECRET: ci_e2e_not_a_secret
+      JWT_PASSPHRASE: ci_e2e_not_a_secret
+      DATABASE_URL: mysql://root:root@127.0.0.1:3306/cmp_records_e2e?serverVersion=8.0
+      MAILER_DSN: smtp://127.0.0.1:1025
+      APP_FRONTEND_URL: http://localhost:3001
+      CORS_ALLOW_ORIGIN: http://localhost:3001
+      # Plusieurs requêtes traitées en parallèle par le serveur intégré (sinon une seule à la fois)
+      PHP_CLI_SERVER_WORKERS: 4
+      NEXT_TELEMETRY_DISABLED: 1
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: intl, pdo_mysql, zip
+          coverage: none
+          tools: composer:v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: cmp_records_front/package-lock.json
+
+      - name: Get Composer cache directory
+        id: composer-cache
+        working-directory: cmp_records_back
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('cmp_records_back/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Back - dependencies and JWT keys
+        working-directory: cmp_records_back
+        run: |
+          composer install --no-interaction --no-progress --prefer-dist
+          php bin/console lexik:jwt:generate-keypair --skip-if-exists
+
+      - name: Back - start server on :8001
+        working-directory: cmp_records_back
+        run: php -S 0.0.0.0:8001 -t public > "$RUNNER_TEMP/php.log" 2>&1 &
+
+      - name: Front - install, build and start on :3001
+        working-directory: cmp_records_front
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8001
+        run: |
+          npm ci
+          npm run build
+          npx next start -p 3001 > "$RUNNER_TEMP/next.log" 2>&1 &
+
+      - name: Playwright - install Chromium
+        working-directory: cmp_records_front
+        run: npx playwright install --with-deps chromium
+
+      - name: Wait for servers
+        run: |
+          curl -s --retry 30 --retry-connrefused --retry-delay 2 -o /dev/null http://localhost:8001/
+          curl -sf --retry 30 --retry-connrefused --retry-delay 2 -o /dev/null http://localhost:3001/login
+
+      - name: Playwright (Stripe payment skipped)
+        working-directory: cmp_records_front
+        run: npx playwright test
+
+      - name: Upload Playwright report and server logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            cmp_records_front/playwright-report
+            cmp_records_front/test-results
+            ${{ runner.temp }}/php.log
+            ${{ runner.temp }}/next.log
+          retention-days: 7
