@@ -198,6 +198,7 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) tourne à cha
 |---|---|
 | **Back** (PHP 8.4, MySQL 8) | `composer install`, génération des clés JWT, migrations, `doctrine:schema:validate`, PHPUnit, PHPStan |
 | **Front** (Node 22) | `npm ci`, `npm audit` (niveau high, dépendances de production), lint (CLI ESLint), typecheck, build |
+| **E2E** (après Back et Front) | Suite Playwright sans paiement Stripe (`E2E_SKIP_STRIPE=1`) : back `php -S` sur :8001, front en build de production sur :3001, MySQL et Mailpit en services ; rapport en artefact si échec |
 
 ## Sécurité
 
