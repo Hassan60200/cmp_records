@@ -46,7 +46,8 @@ final class DeleteOwnAccountHandler
     {
         $user = $this->users->findById($command->userId) ?? throw new UserNotFoundException();
         $user->assertCanBeDeleted();
-        if (!$this->hasher->verify($user->getPasswordHash(), $command->password)) {
+        $hash = $user->getPasswordHash();
+        if (null === $hash || !$this->hasher->verify($hash, $command->password)) {
             throw new InvalidCurrentPasswordException();
         }
 

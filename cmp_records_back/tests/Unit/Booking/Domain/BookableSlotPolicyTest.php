@@ -30,6 +30,9 @@ final class BookableSlotPolicyTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
     public static function bookableSlots(): iterable
     {
         yield 'en pleine journée' => ['2030-01-07 14:00', '2030-01-07 16:00'];
@@ -51,6 +54,9 @@ final class BookableSlotPolicyTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
     public static function refusedSlots(): iterable
     {
         yield 'jour fermé' => ['2030-01-13 10:00', '2030-01-13 11:00', 'Le studio est fermé le dimanche.'];
@@ -76,6 +82,9 @@ final class BookableSlotPolicyTest extends TestCase
         $this->policy()->assertBookable(self::slot('2030-01-07 14:00', '2030-01-07 16:00'), self::week(), [$closure]);
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
     public static function overlappingClosures(): iterable
     {
         yield 'couvre le début' => ['2030-01-07 12:00', '2030-01-07 14:30'];
@@ -134,6 +143,55 @@ final class BookableSlotPolicyTest extends TestCase
         $this->policy()->assertBookable($slot, self::week(), [$closure]);
 
         $this->addToAssertionCount(1);
+    }
+
+    #[DataProvider('slotsAllowedByTheOverride')]
+    public function testOverrideLiftsWeeklyOpeningHours(string $start, string $end): void
+    {
+        // Refusé sans dérogation…
+        try {
+            $this->policy()->assertBookable(self::slot($start, $end), self::week(), []);
+            $this->fail('SlotNotBookableException attendue sans dérogation');
+        } catch (SlotNotBookableException) {
+        }
+
+        // … accepté avec
+        $this->policy()->assertBookable(self::slot($start, $end), self::week(), [], overrideOpeningHours: true);
+        $this->addToAssertionCount(1);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function slotsAllowedByTheOverride(): iterable
+    {
+        yield 'avant l\'ouverture' => ['2030-01-07 07:00', '2030-01-07 09:00'];
+        yield 'après la fermeture' => ['2030-01-07 21:00', '2030-01-07 23:30'];
+        yield 'fin à minuit un jour qui ferme à 22:00' => ['2030-01-07 22:00', '2030-01-08 00:00'];
+        yield 'jour fermé de la semaine type' => ['2030-01-13 10:00', '2030-01-13 11:00'];
+    }
+
+    #[DataProvider('slotsRefusedEvenWithTheOverride')]
+    public function testOverrideDoesNotLiftGridMidnightNorClosures(string $start, string $end, string $expectedMessage): void
+    {
+        $closure = StudioClosure::forFullDays(new \DateTimeImmutable('2030-01-09'), new \DateTimeImmutable('2030-01-09'), ClosureReason::VACATION, null, new \DateTimeImmutable(self::NOW));
+
+        try {
+            $this->policy()->assertBookable(self::slot($start, $end), self::week(), [$closure], overrideOpeningHours: true);
+            $this->fail('SlotNotBookableException attendue malgré la dérogation');
+        } catch (SlotNotBookableException $e) {
+            $this->assertStringContainsString($expectedMessage, $e->getMessage());
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function slotsRefusedEvenWithTheOverride(): iterable
+    {
+        yield 'hors grille' => ['2030-01-07 07:15', '2030-01-07 09:00', 'tranches de 30 minutes'];
+        yield 'à cheval sur minuit' => ['2030-01-07 23:00', '2030-01-08 01:00', 'au plus tard à minuit'];
+        yield 'fermeture exceptionnelle' => ['2030-01-09 07:00', '2030-01-09 08:00', 'Le studio est fermé le 09/01/2030'];
     }
 
     private function policy(): BookableSlotPolicy

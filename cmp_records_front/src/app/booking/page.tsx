@@ -19,6 +19,7 @@ export default function BookingPage() {
                 <div className="grid lg:grid-cols-2 gap-12">
                     <BookingCalendar
                         events={booking.calendarEvents}
+                        services={booking.services}
                         availability={booking.availability}
                         isLoadingAvailability={booking.isLoadingAvailability}
                         availabilityError={booking.availabilityError}

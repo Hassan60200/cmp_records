@@ -36,6 +36,9 @@ final class StudioAvailabilityApiTest extends ApiTestCase
         $this->assertSame(0, $this->em->getRepository(Booking::class)->count([]));
     }
 
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
     public static function slotsOutsideOpeningHours(): iterable
     {
         yield 'avant l\'ouverture' => ['08:00', '10:00', 'en dehors des horaires d\'ouverture du studio'];
@@ -153,6 +156,9 @@ final class StudioAvailabilityApiTest extends ApiTestCase
         $this->assertCount(1, $this->responseJson());
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     #[DataProvider('invalidClosures')]
     public function testInvalidClosureIsRefused(array $payload): void
     {
@@ -162,6 +168,9 @@ final class StudioAvailabilityApiTest extends ApiTestCase
         $this->assertIsString($this->responseJson()['message']);
     }
 
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
     public static function invalidClosures(): iterable
     {
         $day = (new \DateTimeImmutable('+7 days'))->format('Y-m-d');
@@ -193,7 +202,7 @@ final class StudioAvailabilityApiTest extends ApiTestCase
             'CONTENT_TYPE' => 'application/json',
             'HTTP_AUTHORIZATION' => 'Bearer '.$this->tokenFor($this->createAdmin()),
             'HTTP_ORIGIN' => 'https://evil.example',
-        ], content: json_encode(['allDay' => true, 'startDate' => $this->day, 'reason' => 'vacation']));
+        ], content: json_encode(['allDay' => true, 'startDate' => $this->day, 'reason' => 'vacation'], JSON_THROW_ON_ERROR));
 
         $this->assertResponseStatusCodeSame(403);
     }
@@ -221,6 +230,9 @@ final class StudioAvailabilityApiTest extends ApiTestCase
         $this->assertSame('24:00', $days[5]['closesAt']);
     }
 
+    /**
+     * @param array<mixed> $payload
+     */
     #[DataProvider('invalidWeeks')]
     public function testInvalidOpeningHoursAreRefused(array $payload): void
     {
@@ -236,6 +248,9 @@ final class StudioAvailabilityApiTest extends ApiTestCase
         $this->assertSame('09:00', $this->responseJson()['days'][0]['opensAt']);
     }
 
+    /**
+     * @return iterable<string, array{array<mixed>}>
+     */
     public static function invalidWeeks(): iterable
     {
         $week = self::week();
@@ -265,6 +280,9 @@ final class StudioAvailabilityApiTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(403);
     }
 
+    /**
+     * @return iterable<int, array{string, string}>
+     */
     public static function adminRoutes(): iterable
     {
         yield ['GET', '/admin/opening-hours'];
@@ -332,6 +350,9 @@ final class StudioAvailabilityApiTest extends ApiTestCase
         $this->assertIsString($this->responseJson()['message']);
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
     public static function invalidPeriods(): iterable
     {
         yield 'plus de 3 mois' => ['from=2030-01-01&to=2030-04-01'];
@@ -351,6 +372,8 @@ final class StudioAvailabilityApiTest extends ApiTestCase
 
     /**
      * Écriture admin comme le ferait le front : JWT + en-tête Origin du front (anti-CSRF).
+     *
+     * @param array<mixed>|null $body
      */
     private function adminWrite(string $method, string $uri, User $admin, ?array $body = null): void
     {
@@ -359,7 +382,7 @@ final class StudioAvailabilityApiTest extends ApiTestCase
             'HTTP_ACCEPT' => 'application/json',
             'HTTP_AUTHORIZATION' => 'Bearer '.$this->tokenFor($admin),
             'HTTP_ORIGIN' => self::FRONT,
-        ], content: null === $body ? null : json_encode($body));
+        ], content: null === $body ? null : json_encode($body, JSON_THROW_ON_ERROR));
     }
 
     /**

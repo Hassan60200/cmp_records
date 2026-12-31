@@ -2,6 +2,7 @@
 
 namespace App\Tests\Functionnal;
 
+use App\Booking\Domain\ValueObject\HexColor;
 use App\Booking\Domain\ValueObject\Money;
 use App\Booking\Domain\Repository\ServiceRepositoryInterface;
 
@@ -33,6 +34,8 @@ final class ServiceBookingApiTest extends ApiTestCase
             'priced' => true,
             'minDurationMinutes' => 90,
             'displayOrder' => 0,
+            // Créé sans couleur : couleur par défaut
+            'color' => '#94A3B8',
             // Réglages de l'acompte en ligne (BOOKING_DEPOSIT_PERCENT, minimum encaissable), identiques pour tous
             'depositPercent' => 30,
             'minDepositCents' => 50,
@@ -43,6 +46,23 @@ final class ServiceBookingApiTest extends ApiTestCase
         $this->assertSame([null, null, null], array_column(\array_slice($services, 1), 'hourlyPriceCents'));
         $this->assertSame([false, false, false], array_column(\array_slice($services, 1), 'priced'));
         $this->assertSame(['Mic', 'Headphones', 'Music'], array_column(\array_slice($services, 1), 'icon'));
+        // Couleurs des services historiques (migration Version20261209100000)
+        $this->assertSame([self::RECORDING_COLOR, self::MIXING_COLOR, self::PRODUCTION_COLOR], array_column(\array_slice($services, 1), 'color'));
+    }
+
+    public function testCatalogReturnsTheColorChangedByTheAdmin(): void
+    {
+        $mixing = $this->service('mixing');
+        $mixing->recolor(HexColor::fromString('#22c55e'));
+        self::fromContainer(ServiceRepositoryInterface::class)->save($mixing);
+
+        $this->api('GET', '/api/booking/services');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSame(
+            ['recording' => self::RECORDING_COLOR, 'mixing' => '#22C55E', 'production' => self::PRODUCTION_COLOR],
+            array_column($this->responseJson(), 'color', 'id'),
+        );
     }
 
     public function testCatalogIsPublic(): void
@@ -71,7 +91,7 @@ final class ServiceBookingApiTest extends ApiTestCase
         $customer = $this->createUser('client@test.com');
         $service = $this->service('production');
         $service->deactivate();
-        static::getContainer()->get(ServiceRepositoryInterface::class)->save($service);
+        self::fromContainer(ServiceRepositoryInterface::class)->save($service);
 
         $this->book($customer, 'production', '10:00', '11:00');
 
@@ -120,7 +140,7 @@ final class ServiceBookingApiTest extends ApiTestCase
 
         // Le tarif change ensuite : la réservation garde son prix
         $service->changeHourlyPrice(Money::fromCents(9000));
-        static::getContainer()->get(ServiceRepositoryInterface::class)->save($service);
+        self::fromContainer(ServiceRepositoryInterface::class)->save($service);
 
         $this->api('GET', '/api/bookings/user/'.$customer->getId()->toInt(), $customer);
         $this->assertSame(5000, $this->responseJson()[0]['priceCents']);
@@ -148,7 +168,7 @@ final class ServiceBookingApiTest extends ApiTestCase
         $this->createBooking($customer, '+3 days 10:00', '+3 days 11:00', 'mixing');
         $service = $this->service('mixing');
         $service->deactivate();
-        static::getContainer()->get(ServiceRepositoryInterface::class)->save($service);
+        self::fromContainer(ServiceRepositoryInterface::class)->save($service);
 
         $this->api('GET', '/api/bookings/user/'.$customer->getId()->toInt(), $customer);
         $this->assertSame('Mixage & Mastering', $this->responseJson()[0]['service']['label']);

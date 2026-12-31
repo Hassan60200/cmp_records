@@ -42,12 +42,15 @@ final class ChangePasswordHandler
         if ($user->isDeleted()) {
             throw new AccountDeletedException();
         }
-        if (!$this->hasher->verify($user->getPasswordHash(), $command->currentPassword)) {
+        // Sans mot de passe défini (invitation en attente, connexion de toute façon impossible) : aucun mot de passe
+        // actuel ne peut être vérifié
+        $currentHash = $user->getPasswordHash();
+        if (null === $currentHash || !$this->hasher->verify($currentHash, $command->currentPassword)) {
             throw new InvalidCurrentPasswordException();
         }
 
         PasswordPolicy::assertAcceptable($command->newPassword, 'newPassword');
-        if ($this->hasher->verify($user->getPasswordHash(), $command->newPassword)) {
+        if ($this->hasher->verify($currentHash, $command->newPassword)) {
             throw new PasswordUnchangedException();
         }
 

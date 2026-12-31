@@ -84,9 +84,10 @@ final class RateLimitTest extends ApiTestCase
         }
 
         // Casse différente : même e-mail normalisé
+        $checkpoint = self::emailCheckpoint();
         $this->api('POST', '/forgot/password', body: ['email' => 'Client@Test.com']);
         $this->assertTooManyRequests();
-        $this->assertEmailCount(0, message: 'aucun e-mail envoyé au-delà de la limite');
+        self::assertEmailCountSince($checkpoint, 0, 'aucun e-mail envoyé au-delà de la limite');
     }
 
     public function testBookingCreationIsLimitedPerUser(): void
@@ -121,10 +122,11 @@ final class RateLimitTest extends ApiTestCase
             $this->assertResponseStatusCodeSame(201);
         }
 
+        $checkpoint = self::emailCheckpoint();
         $this->api('POST', '/api/contact', body: $payload);
 
         $this->assertTooManyRequests();
-        $this->assertEmailCount(0, message: 'aucune notification envoyée au-delà de la limite');
+        self::assertEmailCountSince($checkpoint, 0, 'aucune notification envoyée au-delà de la limite');
     }
 
         private function assertTooManyRequests(): void

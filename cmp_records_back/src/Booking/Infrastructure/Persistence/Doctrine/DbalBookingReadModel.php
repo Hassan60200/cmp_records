@@ -5,6 +5,7 @@ namespace App\Booking\Infrastructure\Persistence\Doctrine;
 use App\Booking\Application\ReadModel\BookingPaymentView;
 use App\Booking\Application\ReadModel\BookingReadModelInterface;
 use App\Booking\Application\ReadModel\BookingView;
+use App\Booking\Application\ReadModel\BusySlotView;
 use App\Booking\Application\ReadModel\CustomerView;
 use App\Booking\Domain\Enum\BookingStatus;
 use App\Booking\Domain\Enum\PaymentStatus;
@@ -42,7 +43,7 @@ final class DbalBookingReadModel implements BookingReadModelInterface
             ->orderBy('b.id', 'ASC')
             ->fetchAllAssociative();
 
-        return array_map($this->toView(...), $rows);
+        return array_map($this->toView(...), array_values($rows));
     }
 
     public function findAllWithCustomer(): array
@@ -53,14 +54,17 @@ final class DbalBookingReadModel implements BookingReadModelInterface
             ->orderBy('b.id', 'ASC')
             ->fetchAllAssociative();
 
-        return array_map($this->toView(...), $rows);
+        return array_map($this->toView(...), array_values($rows));
     }
 
-    public function findBusySlots(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    public function findBusySlots(\DateTimeImmutable $from, \DateTimeImmutable $to, ?UserId $viewer = null): array
     {
         $rows = $this->connection->createQueryBuilder()
-            ->select('b.start_at', 'b.end_at')
+            // "mine" calculé en SQL : booking.user_id n'est jamais lu, seul le booléen sort de la base.
+            // Visiteur anonyme : :viewer = 0, aucun utilisateur n'a cet id (UserId > 0)
+            ->select('b.start_at', 'b.end_at', 's.slug AS service_slug', 's.color AS service_color', 'CASE WHEN b.user_id = :viewer THEN 1 ELSE 0 END AS mine')
             ->from('booking', 'b')
+            ->innerJoin('b', 'service', 's', 's.id = b.service_id')
             ->where('b.start_at < :to')
             ->andWhere('b.end_at > :from')
             // Une réservation annulée libère son créneau
@@ -68,15 +72,21 @@ final class DbalBookingReadModel implements BookingReadModelInterface
             ->setParameter('cancelled', BookingStatus::CANCELLED->value)
             ->setParameter('from', $from, Types::DATETIME_IMMUTABLE)
             ->setParameter('to', $to, Types::DATETIME_IMMUTABLE)
+            ->setParameter('viewer', $viewer?->toInt() ?? 0, Types::INTEGER)
             ->orderBy('b.start_at', 'ASC')
             ->fetchAllAssociative();
 
         return array_map(
-            static fn (array $row): TimeSlot => TimeSlot::create(
-                new \DateTimeImmutable($row['start_at']),
-                new \DateTimeImmutable($row['end_at']),
+            static fn (array $row): BusySlotView => new BusySlotView(
+                TimeSlot::create(
+                    new \DateTimeImmutable($row['start_at']),
+                    new \DateTimeImmutable($row['end_at']),
+                ),
+                (string) $row['service_slug'],
+                (string) $row['service_color'],
+                1 === (int) $row['mine'],
             ),
-            $rows,
+            array_values($rows),
         );
     }
 
@@ -96,7 +106,7 @@ final class DbalBookingReadModel implements BookingReadModelInterface
             ->addOrderBy('b.id', 'ASC')
             ->fetchAllAssociative();
 
-        return array_map($this->toView(...), $rows);
+        return array_map($this->toView(...), array_values($rows));
     }
 
     public function customerExists(UserId $userId): bool

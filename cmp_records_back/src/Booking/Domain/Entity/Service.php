@@ -4,6 +4,7 @@ namespace App\Booking\Domain\Entity;
 
 use App\Booking\Domain\Exception\InvalidServiceException;
 use App\Booking\Domain\Exception\ServiceNotBookableException;
+use App\Booking\Domain\ValueObject\HexColor;
 use App\Booking\Domain\ValueObject\MinimumDuration;
 use App\Booking\Domain\ValueObject\Money;
 use App\Booking\Domain\ValueObject\ServiceSlug;
@@ -20,6 +21,7 @@ use Symfony\Component\Uid\Uuid;
  * - $active : un service inactif n'est plus proposé ni réservable, mais reste affiché dans les réservations
  *   existantes et les statistiques. On désactive plutôt que de supprimer dès qu'une réservation y est rattachée.
  * - $displayOrder : ordre d'affichage (croissant).
+ * - $color : couleur d'affichage (HexColor, "#RRGGBB" en majuscules) ; HexColor::DEFAULT si non précisée à la création.
  *
  * Changer le prix ne modifie jamais les réservations existantes (prix figé à la réservation).
  *
@@ -35,6 +37,7 @@ class Service
 
     private ?int $hourlyPriceCents;
     private int $minDurationMinutes;
+    private string $color;
     private ?\DateTimeImmutable $updatedAt = null;
 
     private function __construct(
@@ -46,10 +49,12 @@ class Service
         MinimumDuration $minimumDuration,
         private bool $active,
         private int $displayOrder,
+        HexColor $color,
         private readonly \DateTimeImmutable $createdAt,
     ) {
         $this->hourlyPriceCents = $hourlyPrice?->cents();
         $this->minDurationMinutes = $minimumDuration->minutes();
+        $this->color = $color->toString();
     }
 
     /**
@@ -63,6 +68,7 @@ class Service
         MinimumDuration $minimumDuration,
         int $displayOrder,
         bool $active = true,
+        ?HexColor $color = null,
     ): self {
         return new self(
             Uuid::v4(),
@@ -73,6 +79,7 @@ class Service
             $minimumDuration,
             $active,
             self::validDisplayOrder($displayOrder),
+            $color ?? HexColor::default(),
             new \DateTimeImmutable(),
         );
     }
@@ -107,6 +114,12 @@ class Service
     public function moveTo(int $displayOrder): void
     {
         $this->displayOrder = self::validDisplayOrder($displayOrder);
+        $this->touch();
+    }
+
+    public function recolor(HexColor $color): void
+    {
+        $this->color = $color->toString();
         $this->touch();
     }
 
@@ -157,6 +170,7 @@ class Service
     public function isActive(): bool { return $this->active; }
     public function isPriced(): bool { return null !== $this->hourlyPriceCents; }
     public function getDisplayOrder(): int { return $this->displayOrder; }
+    public function getColor(): HexColor { return HexColor::fromString($this->color); }
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
     public function getUpdatedAt(): ?\DateTimeImmutable { return $this->updatedAt; }
 

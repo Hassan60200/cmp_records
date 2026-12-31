@@ -40,7 +40,7 @@ final class AccountApiTest extends ApiTestCase
             'CONTENT_TYPE' => 'application/json',
             'HTTP_AUTHORIZATION' => 'Bearer '.$this->tokenFor($user),
             'HTTP_ORIGIN' => 'https://evil.example',
-        ], content: json_encode(['password' => self::PASSWORD]));
+        ], content: json_encode(['password' => self::PASSWORD], JSON_THROW_ON_ERROR));
 
         $this->assertResponseStatusCodeSame(403);
         $this->assertFalse($this->reloadUser($user)->isDeleted());
@@ -84,6 +84,9 @@ final class AccountApiTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(200);
     }
 
+    /**
+     * @param array<string, string>|null $body
+     */
     #[DataProvider('invalidPasswordChanges')]
     public function testInvalidPasswordChangesAreRefused(?array $body, string $message): void
     {
@@ -96,6 +99,9 @@ final class AccountApiTest extends ApiTestCase
         $this->assertEmailCount(0);
     }
 
+    /**
+     * @return iterable<string, array{array<string, string>|null, string}>
+     */
     public static function invalidPasswordChanges(): iterable
     {
         yield 'corps absent' => [null, 'Le mot de passe actuel et le nouveau mot de passe sont obligatoires.'];
@@ -108,7 +114,7 @@ final class AccountApiTest extends ApiTestCase
     {
         $user = $this->createUser('client@test.com');
         $user->requestPasswordReset('jeton-en-cours', new \DateTimeImmutable());
-        static::getContainer()->get(UserRepositoryInterface::class)->save($user);
+        self::fromContainer(UserRepositoryInterface::class)->save($user);
 
         $this->api('PATCH', '/api/me/password', $user, ['currentPassword' => self::PASSWORD, 'newPassword' => 'Nouveau-Secret-456']);
         $this->assertResponseStatusCodeSame(200);
@@ -208,7 +214,7 @@ final class AccountApiTest extends ApiTestCase
             'CONTENT_TYPE' => 'application/json',
             'HTTP_AUTHORIZATION' => 'Bearer '.$this->tokenFor($user),
             'HTTP_ORIGIN' => self::FRONT,
-        ], content: json_encode(['password' => self::PASSWORD]));
+        ], content: json_encode(['password' => self::PASSWORD], JSON_THROW_ON_ERROR));
 
         $this->assertResponseStatusCodeSame(204);
         $cookie = $this->bearerCookie();
@@ -346,13 +352,16 @@ final class AccountApiTest extends ApiTestCase
         $this->api('POST', '/api/login', body: ['email' => $email, 'password' => $password]);
     }
 
+    /**
+     * @param array<string, mixed> $body
+     */
     private function bearerRequest(string $method, string $uri, string $jwt, array $body): void
     {
         $this->client->request($method, $uri, server: [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ACCEPT' => 'application/json',
             'HTTP_AUTHORIZATION' => 'Bearer '.$jwt,
-        ], content: json_encode($body));
+        ], content: json_encode($body, JSON_THROW_ON_ERROR));
     }
 
     private function bearerCookie(): ?Cookie
@@ -398,7 +407,7 @@ final class AccountApiTest extends ApiTestCase
 
     private function saveBooking(Booking $booking): void
     {
-        static::getContainer()->get(BookingRepositoryInterface::class)->save($booking);
+        self::fromContainer(BookingRepositoryInterface::class)->save($booking);
     }
 
     private function reloadUser(User $user): User

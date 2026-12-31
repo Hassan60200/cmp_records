@@ -7,15 +7,11 @@ doctrine:
         #server_version: '16'
 
         profiling_collect_backtrace: '%kernel.debug%'
-        use_savepoints: true
         types:
             user_id: App\Shared\Infrastructure\Persistence\Doctrine\Type\UserIdType
             # Heure "HH:MM" des horaires d'ouverture du studio (24:00 = minuit)
             time_of_day: App\Booking\Infrastructure\Persistence\Doctrine\Type\TimeOfDayType
     orm:
-        auto_generate_proxy_classes: true
-        enable_lazy_ghost_objects: true
-        report_fields_where_declared: true
         validate_xml_mapping: true
         naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
         identity_generation_preferences:
@@ -28,21 +24,16 @@ doctrine:
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Booking/Infrastructure/Persistence/Doctrine/Mapping'
                 prefix: 'App\Booking\Domain'
-                alias: Booking
             User:
                 type: xml
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/User/Infrastructure/Persistence/Doctrine/Mapping'
                 prefix: 'App\User\Domain'
-                alias: User
             Contact:
                 type: xml
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Contact/Infrastructure/Persistence/Doctrine/Mapping'
                 prefix: 'App\Contact\Domain'
-                alias: Contact
-        controller_resolver:
-            auto_mapping: false
 
 when@test:
     doctrine:
@@ -53,8 +44,6 @@ when@test:
 when@prod:
     doctrine:
         orm:
-            auto_generate_proxy_classes: false
-            proxy_dir: '%kernel.build_dir%/doctrine/orm/Proxies'
             query_cache_driver:
                 type: pool
                 pool: doctrine.system_cache_pool

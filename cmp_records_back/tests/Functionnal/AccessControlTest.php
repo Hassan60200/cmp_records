@@ -175,7 +175,7 @@ final class AccessControlTest extends ApiTestCase
         $this->client->request('PATCH', '/api/bookings/'.$booking->getNumber(), [], [], [
             'CONTENT_TYPE' => 'application/merge-patch+json',
             'HTTP_AUTHORIZATION' => 'Bearer '.$this->tokenFor($customer),
-        ], json_encode(['startAt' => '2030-01-01T10:00:00']));
+        ], json_encode(['startAt' => '2030-01-01T10:00:00'], JSON_THROW_ON_ERROR));
 
         $this->assertResponseStatusCodeSame(405);
     }

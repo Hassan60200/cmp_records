@@ -169,6 +169,7 @@ final class AccountRightsHandlersTest extends TestCase
             public function userRegistered(User $user): void {}
             public function passwordResetRequested(User $user, string $resetToken): void {}
             public function passwordWasReset(User $user): void {}
+            public function customerInvited(User $user, string $invitationToken, \DateTimeImmutable $expiresAt): bool { return true; }
 
             public function passwordChanged(User $user): void
             {

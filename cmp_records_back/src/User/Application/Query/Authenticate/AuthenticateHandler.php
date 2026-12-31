@@ -27,8 +27,11 @@ final class AuthenticateHandler
             return null;
         }
 
-        // Compte supprimé : jamais d'authentification (son mot de passe est de toute façon inutilisable)
-        if (null === $user || $user->isDeleted() || !$this->hasher->verify($user->getPasswordHash(), $query->plainPassword)) {
+        // Compte supprimé : jamais d'authentification (son mot de passe est de toute façon inutilisable).
+        // Compte créé par le studio sans mot de passe défini (invitation en attente) : même échec qu'un mauvais mot de
+        // passe, rien ne révèle que le compte existe ni qu'il attend son mot de passe.
+        $hash = $user?->getPasswordHash();
+        if (null === $user || null === $hash || $user->isDeleted() || !$this->hasher->verify($hash, $query->plainPassword)) {
             return null;
         }
 

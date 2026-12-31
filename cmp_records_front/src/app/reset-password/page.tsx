@@ -13,8 +13,25 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ArrowLeft, Lock, Eye, EyeOff, CheckCircle, AlertCircle } from "lucide-react"
 import Link from "next/link"
 
+// Message du back pour un jeton inconnu, expiré ou déjà utilisé (POST /reset/password, 400 {error})
+const INVALID_TOKEN_ERROR = "Token invalide ou expiré"
+
+const INVITATION_LINK_INVALID =
+  "Ce lien d'invitation n'est plus valable (expiré ou déjà utilisé). Contactez le studio pour recevoir une nouvelle invitation."
+const RESET_LINK_INVALID =
+  "Ce lien de réinitialisation n'est plus valable (expiré ou déjà utilisé). Demandez un nouveau lien."
+
+/**
+ * Définition du mot de passe par un lien à usage unique : mot de passe oublié (`?token=…`) ou invitation d'un compte
+ * créé par le studio (`?token=…&invitation=1`). Même route back (POST /reset/password, GET /verify/{token}) ;
+ * GET /verify/{token} ne renvoie que `{valid}` : l'invitation n'est reconnue que par le paramètre `invitation=1`
+ * du lien de l'e-mail, qui ne change que les textes.
+ */
 export default function ResetPasswordConfirmPage() {
   const searchParams = useSearchParams()
+  const token = searchParams.get("token") ?? ""
+  const isInvitation = searchParams.get("invitation") === "1"
+  const invalidLinkMessage = isInvitation ? INVITATION_LINK_INVALID : RESET_LINK_INVALID
   const [password, setPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
@@ -22,16 +39,30 @@ export default function ResetPasswordConfirmPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [isSuccess, setIsSuccess] = useState(false)
   const [error, setError] = useState("")
-  const [token, setToken] = useState("")
+  // Lien vérifié dès l'ouverture (GET /verify/{token}) : pas de saisie inutile sur un lien expiré
+  const [linkInvalid, setLinkInvalid] = useState(false)
 
   useEffect(() => {
-    const tokenParam = searchParams.get("token")
-    if (tokenParam) {
-      setToken(tokenParam)
-    } else {
-      setError("Token de réinitialisation manquant ou invalide")
+    if (!token) return
+    const controller = new AbortController()
+    const verify = async () => {
+      try {
+        const response = await apiFetch(`/verify/${encodeURIComponent(token)}`, { auth: false, signal: controller.signal })
+        if (!response.ok) return // vérification indisponible : le back tranchera à l'envoi
+        const data = (await response.json()) as { valid?: unknown }
+        if (!controller.signal.aborted && data.valid === false) setLinkInvalid(true)
+      } catch {
+        // Requête annulée ou API injoignable : rien à afficher avant l'envoi
+      }
     }
-  }, [searchParams])
+    void verify()
+    return () => controller.abort()
+  }, [token])
+
+  const missingTokenMessage = isInvitation
+    ? "Lien d'invitation incomplet : ouvrez le lien reçu par e-mail ou contactez le studio."
+    : "Token de réinitialisation manquant ou invalide"
+  const displayedError = !token ? missingTokenMessage : linkInvalid ? invalidLinkMessage : error
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -60,7 +91,9 @@ export default function ResetPasswordConfirmPage() {
         setIsSuccess(true)
       } else {
         // 400 {error} jeton invalide, 403 {message} origine refusée…
-        setError(await readApiError(response, "Une erreur est survenue"))
+        const message = await readApiError(response, "Une erreur est survenue")
+        if (message === INVALID_TOKEN_ERROR) setLinkInvalid(true)
+        else setError(message)
       }
     } catch {
       // Échec réseau (API injoignable) : le message suffit, aucun détail technique à afficher
@@ -95,21 +128,33 @@ export default function ResetPasswordConfirmPage() {
               <Lock className="h-6 w-6 text-yellow-400" />
             </div>
             <CardTitle className="text-white text-2xl">
-              {isSuccess ? "Mot de passe modifié !" : "Nouveau mot de passe"}
+              {isInvitation
+                ? isSuccess
+                  ? "Mot de passe enregistré !"
+                  : "Bienvenue, choisissez votre mot de passe"
+                : isSuccess
+                  ? "Mot de passe modifié !"
+                  : "Nouveau mot de passe"}
             </CardTitle>
             <CardDescription className="text-gray-400">
-              {isSuccess
-                ? "Votre mot de passe a été mis à jour avec succès"
-                : "Choisissez un nouveau mot de passe sécurisé"}
+              {isInvitation
+                ? isSuccess
+                  ? "Votre compte CMP Records est prêt"
+                  : "Le studio vous a créé un compte : choisissez le mot de passe qui vous servira à vous connecter"
+                : isSuccess
+                  ? "Votre mot de passe a été mis à jour avec succès"
+                  : "Choisissez un nouveau mot de passe sécurisé"}
             </CardDescription>
           </CardHeader>
           <CardContent>
             {isSuccess ? (
               <div className="space-y-4">
-                <Alert className="bg-green-900/20 border-green-400/30">
-                  <CheckCircle className="h-4 w-4 text-green-400" />
+                <Alert role="status" className="bg-green-900/20 border-green-400/30">
+                  <CheckCircle className="h-4 w-4 text-green-400" aria-hidden="true" />
                   <AlertDescription className="text-green-400">
-                    Votre mot de passe a été modifié avec succès !
+                    {isInvitation
+                      ? "Votre mot de passe est enregistré. Connectez-vous avec votre adresse e-mail et ce mot de passe pour réserver et suivre vos séances."
+                      : "Votre mot de passe a été modifié avec succès !"}
                   </AlertDescription>
                 </Alert>
                 <div className="text-center">
@@ -124,14 +169,14 @@ export default function ResetPasswordConfirmPage() {
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="password" className="text-white">
-                    Nouveau mot de passe
+                    {isInvitation ? "Mot de passe" : "Nouveau mot de passe"}
                   </Label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
                     <Input
                       id="password"
                       type={showPassword ? "text" : "password"}
-                      placeholder="Entrez votre nouveau mot de passe"
+                      placeholder={isInvitation ? "Choisissez votre mot de passe" : "Entrez votre nouveau mot de passe"}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
@@ -156,7 +201,7 @@ export default function ResetPasswordConfirmPage() {
                     <Input
                       id="confirmPassword"
                       type={showConfirmPassword ? "text" : "password"}
-                      placeholder="Confirmez votre nouveau mot de passe"
+                      placeholder={isInvitation ? "Confirmez votre mot de passe" : "Confirmez votre nouveau mot de passe"}
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       required
@@ -172,10 +217,20 @@ export default function ResetPasswordConfirmPage() {
                   </div>
                 </div>
 
-                {error && (
-                  <Alert className="bg-red-900/20 border-red-400/30">
-                    <AlertCircle className="h-4 w-4 text-red-400" />
-                    <AlertDescription className="text-red-400">{error}</AlertDescription>
+                {displayedError && (
+                  <Alert role="alert" className="bg-red-900/20 border-red-400/30">
+                    <AlertCircle className="h-4 w-4 text-red-400" aria-hidden="true" />
+                    <AlertDescription className="text-red-400">
+                      {displayedError}
+                      {(linkInvalid || !token) && (
+                        <Link
+                          href={isInvitation ? "/contact" : "/forgot-password"}
+                          className="mt-1 block underline text-red-300 hover:text-red-200"
+                        >
+                          {isInvitation ? "Contacter le studio" : "Demander un nouveau lien"}
+                        </Link>
+                      )}
+                    </AlertDescription>
                   </Alert>
                 )}
 
@@ -190,10 +245,16 @@ export default function ResetPasswordConfirmPage() {
 
                 <Button
                   type="submit"
-                  disabled={isLoading || !token}
+                  disabled={isLoading || !token || linkInvalid}
                   className="w-full bg-yellow-400 text-black hover:bg-yellow-500 font-semibold"
                 >
-                  {isLoading ? "Modification en cours..." : "Modifier le mot de passe"}
+                  {isInvitation
+                    ? isLoading
+                      ? "Enregistrement en cours..."
+                      : "Enregistrer mon mot de passe"
+                    : isLoading
+                      ? "Modification en cours..."
+                      : "Modifier le mot de passe"}
                 </Button>
               </form>
             )}

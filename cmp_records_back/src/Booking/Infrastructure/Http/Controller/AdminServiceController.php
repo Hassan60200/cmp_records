@@ -32,7 +32,7 @@ use Symfony\Component\String\Slugger\AsciiSlugger;
 #[IsGranted('ROLE_ADMIN')]
 final class AdminServiceController extends AbstractController
 {
-    private const UPDATABLE_FIELDS = ['slug', 'name', 'description', 'hourlyPriceCents', 'minDurationMinutes', 'active', 'displayOrder'];
+    private const UPDATABLE_FIELDS = ['slug', 'name', 'description', 'hourlyPriceCents', 'minDurationMinutes', 'active', 'displayOrder', 'color'];
 
     #[Route('/admin/services', name: 'admin_services', methods: ['GET'])]
     public function list(ListServicesHandler $listServices): JsonResponse
@@ -45,7 +45,8 @@ final class AdminServiceController extends AbstractController
 
     /**
      * Corps : {"name", "slug"?, "description"?, "hourlyPriceCents"?: entier|null, "minDurationMinutes"?: 30,
-     * "displayOrder"?, "active"?: true}. Sans slug, il est déduit du nom ("Mixage & Mastering" → "mixage-mastering").
+     * "displayOrder"?, "active"?: true, "color"?: "#RRGGBB"}. Sans slug, il est déduit du nom ("Mixage & Mastering" →
+     * "mixage-mastering") ; sans couleur, HexColor::DEFAULT.
      */
     #[Route('/admin/services', name: 'admin_service_create', methods: ['POST'])]
     public function create(Request $request, CreateServiceHandler $createService): JsonResponse
@@ -75,6 +76,7 @@ final class AdminServiceController extends AbstractController
                 minDurationMinutes: $data['minDurationMinutes'] ?? 30,
                 displayOrder: $data['displayOrder'] ?? null,
                 active: $data['active'] ?? true,
+                color: $data['color'] ?? null,
             ));
         } catch (UniqueConstraintViolationException) {
             // Deux créations simultanées avec le même slug : la contrainte unique tranche
@@ -86,7 +88,8 @@ final class AdminServiceController extends AbstractController
 
     /**
      * Modification partielle : "name", "description", "hourlyPriceCents" (entier ou null), "minDurationMinutes",
-     * "active", "displayOrder". Le slug ne change pas (400 s'il est envoyé différent).
+     * "active", "displayOrder", "color" ("#RRGGBB", casse indifférente, renvoyée en majuscules). Le slug ne change pas
+     * (400 s'il est envoyé différent).
      */
     #[Route('/admin/services/{id}', name: 'admin_service_update', methods: ['PATCH'])]
     public function update(string $id, Request $request, UpdateServiceHandler $updateService): JsonResponse
@@ -114,6 +117,7 @@ final class AdminServiceController extends AbstractController
             active: $data['active'] ?? null,
             displayOrder: $data['displayOrder'] ?? null,
             slug: $data['slug'] ?? null,
+            color: $data['color'] ?? null,
         ))));
     }
 
@@ -144,7 +148,7 @@ final class AdminServiceController extends AbstractController
      */
     private static function typeError(array $data): ?string
     {
-        foreach (['slug', 'name', 'description'] as $field) {
+        foreach (['slug', 'name', 'description', 'color'] as $field) {
             if (\array_key_exists($field, $data) && !\is_string($data[$field])) {
                 return sprintf('Le champ "%s" doit être une chaîne de caractères.', $field);
             }

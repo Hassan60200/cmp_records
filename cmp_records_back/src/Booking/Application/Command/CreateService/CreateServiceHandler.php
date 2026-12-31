@@ -8,6 +8,7 @@ use App\Booking\Domain\Exception\InvalidMoneyException;
 use App\Booking\Domain\Exception\InvalidServiceException;
 use App\Booking\Domain\Exception\ServiceSlugAlreadyUsedException;
 use App\Booking\Domain\Repository\ServiceRepositoryInterface;
+use App\Booking\Domain\ValueObject\HexColor;
 use App\Booking\Domain\ValueObject\MinimumDuration;
 use App\Booking\Domain\ValueObject\Money;
 use App\Booking\Domain\ValueObject\ServiceSlug;
@@ -37,6 +38,7 @@ final class CreateServiceHandler
             MinimumDuration::ofMinutes($command->minDurationMinutes),
             $command->displayOrder ?? $this->services->maxDisplayOrder() + 1,
             $command->active,
+            null === $command->color ? null : HexColor::fromString($command->color),
         );
         $this->services->save($service);
 

@@ -19,5 +19,7 @@ final class UpdateServiceCommand
         public readonly ?int $displayOrder = null,
         /** Slug envoyé par le client : accepté seulement s'il est identique (le slug ne change jamais). */
         public readonly ?string $slug = null,
+        /** "#RRGGBB" (casse indifférente, enregistrée en majuscules). */
+        public readonly ?string $color = null,
     ) {}
 }

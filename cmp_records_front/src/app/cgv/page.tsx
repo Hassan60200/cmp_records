@@ -3,10 +3,12 @@ import Link from "next/link"
 import { LegalDraftNotice, LegalPage, type LegalSection } from "@/components/legal/legal-page"
 import { LegalMark } from "@/components/legal/legal-mark"
 
-const LAST_UPDATED = "2026-12-07"
+const LAST_UPDATED = "2026-12-09"
 
-// Structure prête pour le paiement en ligne, pas encore applicable : pas d'indexation tant que les
-// « À COMPLÉTER » (prix, acompte, médiateur…) et les « À VALIDER » ne sont pas levés.
+// Paiement en ligne de l'acompte en place (Stripe Checkout) : pas d'indexation tant que les
+// « À COMPLÉTER » (prix, solde, médiateur…) et les « À VALIDER » ne sont pas levés.
+// Pourcentage et délai repris des valeurs par défaut du back : BOOKING_DEPOSIT_PERCENT (30) et
+// BOOKING_PAYMENT_TIMEOUT_MINUTES (30) ; à corriger ici si la configuration de production diffère.
 export const metadata: Metadata = {
     title: "Conditions générales de vente",
     description:
@@ -16,7 +18,9 @@ export const metadata: Metadata = {
 
 // Règles reprises du code : grille de 30 min et horaires (BookableSlotPolicy), annulation client jusqu'à 48 h
 // avant la séance (Booking::CUSTOMER_CANCELLATION_NOTICE_HOURS), annulation par le studio avec e-mail
-// (CancelBookingByAdminHandler), statut « en attente » réservé au futur acompte (BookingStatus::PENDING).
+// (CancelBookingByAdminHandler), réservation « en attente » jusqu'au paiement de l'acompte (BookingStatus::PENDING),
+// acompte (DepositPolicy : pourcentage du prix figé, arrondi au centime, aucun en dessous de 0,50 €), remboursement
+// selon l'auteur et le délai (DepositRefundPolicy), réservation enregistrée par le studio (Booking::recordByStudio).
 const sections: LegalSection[] = [
     {
         id: "objet",
@@ -52,20 +56,20 @@ const sections: LegalSection[] = [
         title: "Services et prix",
         content: (
             <>
-                <p>Le studio propose à la réservation les services suivants :</p>
-                <ul>
-                    <li>
-                        <strong>Enregistrement</strong> : session d&apos;enregistrement en studio ;
-                    </li>
-                    <li>
-                        <strong>Mixage &amp; Mastering</strong> : mixage et mastering de vos pistes audio ;
-                    </li>
-                    <li>
-                        <strong>Production</strong> : création d&apos;instrumentales et production complète.
-                    </li>
-                </ul>
+                <p>
+                    Les services proposés (par exemple enregistrement, mixage et mastering, production), leur description,
+                    leur prix horaire TTC et leur durée minimale de séance sont affichés sur la{" "}
+                    <Link href="/booking">page de réservation</Link>.
+                </p>
                 <p>
                     Prix : <LegalMark text="[À COMPLÉTER : grille tarifaire (prix TTC par service et par durée de séance)]" />
+                </p>
+                <p>
+                    Le prix d&apos;une séance est égal au prix horaire du service multiplié par la durée de la séance,
+                    arrondi au centime. Il est affiché à titre d&apos;estimation avant la réservation, puis{" "}
+                    <strong>figé au moment de la réservation</strong> : un changement de tarif ultérieur ne modifie pas
+                    une réservation déjà faite. Lorsqu&apos;un service est indiqué « Tarif à définir », le prix de la
+                    séance est communiqué par le studio et aucun acompte n&apos;est demandé en ligne.
                 </p>
                 <p>
                     TVA : <LegalMark text="[À COMPLÉTER : régime de TVA applicable (taux appliqué, ou mention « TVA non applicable, art. 293 B du CGI » le cas échéant)]" />
@@ -95,9 +99,17 @@ const sections: LegalSection[] = [
                     <li>un créneau déjà réservé par un autre client ne peut pas être choisi.</li>
                 </ul>
                 <p>
-                    Une fois le paiement en ligne en place, le créneau choisi est retenu « en attente » jusqu&apos;au
-                    paiement de l&apos;acompte, puis la réservation est confirmée. Un e-mail de confirmation est envoyé au
-                    client, puis un e-mail de rappel la veille de la séance.
+                    Lorsqu&apos;un acompte est demandé (voir l&apos;article suivant), le client accepte les présentes CGV
+                    puis est redirigé vers la page de paiement. Le créneau est retenu « en attente » jusqu&apos;au
+                    paiement de l&apos;acompte, et la réservation est confirmée dès que le paiement est reçu. Sans
+                    acompte (service sans tarif affiché, ou acompte inférieur à 0,50 €), la réservation est confirmée
+                    immédiatement. Dans les deux cas, un e-mail de confirmation est envoyé au client, puis un e-mail de
+                    rappel la veille de la séance.
+                </p>
+                <p>
+                    Le studio peut aussi enregistrer une réservation pour le compte du client, par exemple à la suite
+                    d&apos;un appel téléphonique. Elle est alors confirmée immédiatement, sans paiement en ligne :
+                    l&apos;acompte éventuel est à régler au studio, et le client reçoit le même e-mail de confirmation.
                 </p>
                 <p>
                     <LegalMark text="[À VALIDER : moment de formation du contrat (validation de la réservation ou paiement de l'acompte)]" />
@@ -111,22 +123,31 @@ const sections: LegalSection[] = [
         content: (
             <ul>
                 <li>
-                    Montant de l&apos;acompte :{" "}
-                    <LegalMark text="[À COMPLÉTER : montant ou pourcentage de l'acompte demandé à la réservation]" />
+                    <strong>Montant :</strong> pour un service dont le prix est affiché, un acompte de 30 % du prix de la
+                    séance, arrondi au centime, est payé à la réservation. Son montant et le reste à payer au studio sont
+                    indiqués avant le paiement. Aucun acompte n&apos;est demandé lorsque le service est sans tarif affiché
+                    ou que l&apos;acompte serait inférieur à 0,50 €.
                 </li>
                 <li>
-                    Délai de paiement :{" "}
-                    <LegalMark text="[À COMPLÉTER : délai pour payer l'acompte avant que le créneau retenu ne soit libéré]" />
+                    <strong>Paiement en ligne :</strong> par carte bancaire, sur une page de paiement sécurisée hébergée
+                    par Stripe. Les données de carte sont saisies chez Stripe et ne sont jamais communiquées au studio.
                 </li>
                 <li>
-                    Paiement en ligne :{" "}
-                    <LegalMark text="[À VALIDER : prestataire de paiement (Stripe prévu) et moyens de paiement acceptés]" />
+                    <strong>Délai de paiement :</strong> l&apos;acompte doit être payé dans les 30 minutes qui suivent la
+                    réservation. Pendant ce délai, le client peut reprendre le paiement depuis son espace « Mon compte ».
+                    Passé ce délai, la réservation est annulée, le créneau est libéré et le client en est informé par
+                    e-mail ; un paiement qui parviendrait malgré tout après l&apos;annulation est intégralement remboursé.
                 </li>
                 <li>
-                    Solde : <LegalMark text="[À COMPLÉTER : date et moyens de paiement du solde de la prestation]" />
+                    <strong>Réservation enregistrée par le studio :</strong> l&apos;acompte éventuel, calculé de la même
+                    façon, est à régler au studio.
                 </li>
                 <li>
-                    <LegalMark text="[À VALIDER : qualification juridique de la somme versée (acompte ou arrhes) et conséquences en cas d'annulation]" />
+                    <strong>Solde :</strong> le reste du prix de la séance est à régler au studio.{" "}
+                    <LegalMark text="[À COMPLÉTER : date et moyens de paiement du solde de la prestation]" />
+                </li>
+                <li>
+                    <LegalMark text="[À VALIDER : qualification juridique de la somme versée (acompte ou arrhes) au regard des règles de remboursement ci-dessous, et mention à retenir dans tout le site]" />
                 </li>
             </ul>
         ),
@@ -145,20 +166,25 @@ const sections: LegalSection[] = [
                 </p>
                 <ul>
                     <li>
-                        Annulation 48 heures ou plus avant la séance :{" "}
-                        <LegalMark text="[À VALIDER : remboursement de l'acompte en cas d'annulation dans le délai]" />
+                        <strong>Annulation 48 heures ou plus avant la séance :</strong> l&apos;acompte payé en ligne est
+                        intégralement remboursé, sur la carte utilisée pour le paiement. Si l&apos;acompte n&apos;avait pas
+                        encore été payé, la page de paiement est fermée et rien n&apos;est dû.
                     </li>
                     <li>
-                        Annulation à moins de 48 heures, retard ou absence :{" "}
-                        <LegalMark text="[À COMPLÉTER : conséquences d'une annulation tardive, d'un retard ou d'une absence (sort de l'acompte, prestation due)]" />
+                        <strong>Moins de 48 heures avant la séance :</strong> l&apos;annulation en ligne n&apos;est plus
+                        possible et l&apos;acompte reste acquis au studio. C&apos;est aussi le cas lorsque le client
+                        supprime son compte : ses séances à venir sont annulées, l&apos;acompte étant remboursé si la
+                        séance a lieu dans 48 heures ou plus, et conservé sinon.{" "}
+                        <LegalMark text="[À VALIDER : conservation de l'acompte en cas d'annulation tardive ; conséquences d'un retard ou d'une absence (prestation due ou non)]" />
                     </li>
                 </ul>
 
                 <h3>Annulation par le studio</h3>
                 <p>
                     Le studio peut être amené à annuler une réservation, notamment en cas de fermeture exceptionnelle. Le
-                    client en est informé par e-mail si la séance n&apos;a pas commencé.{" "}
-                    <LegalMark text="[À VALIDER : remboursement intégral de l'acompte et éventuelle proposition d'un nouveau créneau en cas d'annulation par le studio]" />
+                    client en est informé par e-mail si la séance n&apos;a pas commencé. L&apos;acompte payé en ligne est
+                    alors <strong>toujours intégralement remboursé</strong>, quel que soit le délai.{" "}
+                    <LegalMark text="[À VALIDER : éventuelle proposition d'un nouveau créneau en cas d'annulation par le studio]" />
                 </p>
 
                 <h3>Modification</h3>
@@ -239,10 +265,9 @@ export default function TermsOfSalePage() {
             notices={[
                 <p key="applicable">
                     <strong className="font-semibold text-yellow-400">
-                        Applicable à partir de la mise en place du paiement en ligne.
+                        Le paiement en ligne de l&apos;acompte est disponible sur le site.
                     </strong>{" "}
-                    Le paiement en ligne n&apos;est pas encore disponible sur le site.{" "}
-                    <LegalMark text="[À VALIDER : conditions applicables aux réservations effectuées avant la mise en place du paiement en ligne]" />
+                    <LegalMark text="[À COMPLÉTER : date d'entrée en vigueur de ces CGV ; conditions applicables aux réservations effectuées avant cette date, sans acompte]" />
                 </p>,
                 <LegalDraftNotice key="draft" />,
             ]}

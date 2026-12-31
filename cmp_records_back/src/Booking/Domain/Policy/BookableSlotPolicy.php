@@ -20,6 +20,11 @@ use App\Booking\Domain\ValueObject\WeeklyOpeningHours;
  *     n'empêche pas une séance qui commence à 14:00, et inversement).
  *
  * Toutes les heures sont des heures murales du studio (Europe/Paris), voir StudioWallClock.
+ * Saisie par le studio avec dérogation ($overrideOpeningHours, POST /admin/bookings avec override=true) : seuls les
+ * points 3 et 4 (semaine type : jour fermé et horaires du jour) sont levés. La grille, l'interdiction de passer minuit
+ * et les fermetures exceptionnelles (décision explicite du studio : congés, maintenance… à supprimer d'abord si besoin)
+ * restent appliquées, comme le chevauchement avec les autres réservations.
+ *
  * Le chevauchement avec les autres réservations n'est pas du ressort de cette politique (contrôlé sous verrou
  * par CreateBookingHandler).
  */
@@ -28,11 +33,12 @@ final class BookableSlotPolicy
     public const GRID_MINUTES = 30;
 
     /**
-     * @param iterable<StudioClosure> $closures fermetures susceptibles de chevaucher le créneau
+     * @param iterable<StudioClosure> $closures            fermetures susceptibles de chevaucher le créneau
+     * @param bool                    $overrideOpeningHours dérogation du studio : jour fermé et horaires du jour ignorés
      *
      * @throws SlotNotBookableException si le créneau n'est pas réservable
      */
-    public function assertBookable(TimeSlot $slot, WeeklyOpeningHours $openingHours, iterable $closures): void
+    public function assertBookable(TimeSlot $slot, WeeklyOpeningHours $openingHours, iterable $closures, bool $overrideOpeningHours = false): void
     {
         $start = StudioWallClock::normalize($slot->getStartAt());
         $end = StudioWallClock::normalize($slot->getEndAt());
@@ -44,12 +50,14 @@ final class BookableSlotPolicy
         $startTime = TimeOfDay::ofDateTime($start);
         $endTime = self::endTimeOnStartDay($start, $end);
 
-        $day = $openingHours->forDate($start);
-        if (!$day->isOpen()) {
-            throw SlotNotBookableException::dayClosed($day);
-        }
-        if (!$day->covers($startTime, $endTime)) {
-            throw SlotNotBookableException::outsideOpeningHours($day);
+        if (!$overrideOpeningHours) {
+            $day = $openingHours->forDate($start);
+            if (!$day->isOpen()) {
+                throw SlotNotBookableException::dayClosed($day);
+            }
+            if (!$day->covers($startTime, $endTime)) {
+                throw SlotNotBookableException::outsideOpeningHours($day);
+            }
         }
 
         foreach ($closures as $closure) {

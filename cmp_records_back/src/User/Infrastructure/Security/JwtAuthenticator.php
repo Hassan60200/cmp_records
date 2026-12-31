@@ -28,6 +28,9 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  */
 final class JwtAuthenticator extends LexikJwtAuthenticator
 {
+    /**
+     * @param UserProviderInterface<SecurityUser> $userProvider
+     */
     public function __construct(
         JWTTokenManagerInterface $jwtManager,
         EventDispatcherInterface $eventDispatcher,

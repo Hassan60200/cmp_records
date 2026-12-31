@@ -15,11 +15,11 @@ use App\Booking\Application\Query\ListBusySlots\ListBusySlotsQuery;
 use App\Booking\Application\Query\ListUserBookings\ListUserBookingsHandler;
 use App\Booking\Application\Query\ListUserBookings\ListUserBookingsQuery;
 use App\Booking\Application\ReadModel\BookingView;
+use App\Booking\Application\ReadModel\BusySlotView;
 use App\Booking\Application\ReadModel\ServiceView;
 use App\Booking\Domain\Enum\BookingStatus;
 use App\Booking\Domain\Exception\BookingNotFoundException;
 use App\Booking\Domain\Policy\DepositPolicy;
-use App\Booking\Domain\ValueObject\TimeSlot;
 use App\Booking\Infrastructure\Clock\StudioClock;
 use App\Booking\Infrastructure\Http\ServiceJson;
 use App\Shared\Domain\ValueObject\UserId;
@@ -167,6 +167,11 @@ final class BookingController extends AbstractController
     /**
      * Créneaux déjà pris, pour griser le calendrier. Public : aucune donnée client n'est renvoyée.
      * Paramètres optionnels : ?from=YYYY-MM-DD&to=YYYY-MM-DD (par défaut : aujourd'hui → +3 mois).
+     *
+     * Chaque créneau : {startAt, endAt, service (slug), color ("#RRGGBB" du service), mine}. "mine" = true seulement
+     * pour les réservations de l'utilisateur du JWT (en-tête ou cookie) ; false pour un visiteur anonyme ou un token
+     * absent, expiré ou invalide (ignoré sur cette route publique par JwtAuthenticator). Ni id de réservation, ni id
+     * ou nom de client, y compris pour ses propres créneaux.
      */
     #[Route('/booking/slots', name: 'api_booking_slots', methods: ['GET'])]
     public function busySlots(Request $request, ListBusySlotsHandler $listBusySlots): JsonResponse
@@ -175,14 +180,17 @@ final class BookingController extends AbstractController
         $to = $this->parseDay($request->query->get('to')) ?? $from->modify('+3 months');
 
         try {
-            $query = new ListBusySlotsQuery($from, $to);
+            $query = new ListBusySlotsQuery($from, $to, $this->optionalUserId());
         } catch (\InvalidArgumentException $e) {
             return $this->badRequest($e->getMessage());
         }
 
-        return new JsonResponse(array_map(static fn (TimeSlot $slot) => [
-            'startAt' => $slot->getStartAt()->format(self::API_DATE_FORMAT),
-            'endAt' => $slot->getEndAt()->format(self::API_DATE_FORMAT),
+        return new JsonResponse(array_map(static fn (BusySlotView $busy) => [
+            'startAt' => $busy->slot->getStartAt()->format(self::API_DATE_FORMAT),
+            'endAt' => $busy->slot->getEndAt()->format(self::API_DATE_FORMAT),
+            'service' => $busy->serviceSlug,
+            'color' => $busy->serviceColor,
+            'mine' => $busy->mine,
         ], $listBusySlots($query)));
     }
 
@@ -207,6 +215,16 @@ final class BookingController extends AbstractController
         }
 
         return UserId::fromInt($user->getId());
+    }
+
+    /**
+     * Utilisateur du JWT sur une route publique, ou null (anonyme, token absent / périmé / invalide, compte supprimé).
+     */
+    private function optionalUserId(): ?UserId
+    {
+        $user = $this->getUser();
+
+        return $user instanceof SecurityUser ? UserId::fromInt($user->getId()) : null;
     }
 
     private function parseDay(?string $value): ?\DateTimeImmutable

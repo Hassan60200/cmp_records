@@ -67,6 +67,30 @@ final class MailerUserNotifier implements UserNotifierInterface
         }
     }
 
+    public function customerInvited(User $user, string $invitationToken, \DateTimeImmutable $expiresAt): bool
+    {
+        try {
+            // Même page de définition que le mot de passe oublié (POST /reset/password avec le jeton) ;
+            // invitation=1 : le front affiche les textes d'accueil au lieu de ceux du mot de passe oublié
+            $this->send($user, 'Votre compte a été créé', 'emails/user_invitation.html.twig', [
+                'invitationUrl' => $this->frontendUrl.'/reset-password?token='.$invitationToken.'&invitation=1',
+                'privacyUrl' => $this->frontendUrl.'/confidentialite',
+                'expiresAt' => $expiresAt,
+            ]);
+
+            return true;
+        } catch (\Throwable $e) {
+            // Le compte existe déjà : l'échec est journalisé (sans le jeton) et signalé au cas d'usage
+            $this->logger->error('Failed to send invitation email: {message}', [
+                'message' => $e->getMessage(),
+                'user' => $user->getId()?->toInt(),
+                'exception' => $e,
+            ]);
+
+            return false;
+        }
+    }
+
     /**
      * @param array<string, mixed> $context
      */

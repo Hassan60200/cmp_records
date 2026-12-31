@@ -5,14 +5,17 @@ namespace App\Booking\Infrastructure\Http\EventSubscriber;
 use App\Booking\Application\Exception\BookingSlotLockUnavailableException;
 use App\Booking\Application\Exception\PaymentGatewayException;
 use App\Booking\Domain\Exception\BookingAlreadyCancelledException;
+use App\Booking\Domain\Exception\BookingCustomerNotFoundException;
 use App\Booking\Domain\Exception\BookingNotFoundException;
 use App\Booking\Domain\Exception\BookingNotOwnedException;
 use App\Booking\Domain\Exception\CancellationDeadlinePassedException;
 use App\Booking\Domain\Exception\CustomerNotFoundException;
 use App\Booking\Domain\Exception\InvalidAvailabilityPeriodException;
 use App\Booking\Domain\Exception\InvalidBookingException;
+use App\Booking\Domain\Exception\InvalidInternalNoteException;
 use App\Booking\Domain\Exception\InvalidMoneyException;
 use App\Booking\Domain\Exception\InvalidOpeningHoursException;
+use App\Booking\Domain\Exception\InvalidPlanningPeriodException;
 use App\Booking\Domain\Exception\InvalidServiceException;
 use App\Booking\Domain\Exception\InvalidStudioClosureException;
 use App\Booking\Domain\Exception\ServiceNotBookableException;
@@ -59,6 +62,9 @@ final class BookingExceptionSubscriber implements EventSubscriberInterface
             $exception instanceof InvalidOpeningHoursException,
             $exception instanceof InvalidStudioClosureException,
             $exception instanceof InvalidAvailabilityPeriodException,
+            // Planning admin : période invalide, note interne trop longue
+            $exception instanceof InvalidPlanningPeriodException,
+            $exception instanceof InvalidInternalNoteException,
             // Services : réservation refusée (inconnu, désactivé, durée minimale) et saisie admin invalide
             $exception instanceof ServiceNotBookableException,
             $exception instanceof InvalidServiceException,
@@ -67,6 +73,7 @@ final class BookingExceptionSubscriber implements EventSubscriberInterface
             $exception instanceof ServiceSlugAlreadyUsedException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_CONFLICT),
             $exception instanceof StudioClosureNotFoundException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_NOT_FOUND),
             $exception instanceof InvalidBookingException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_BAD_REQUEST),
+            $exception instanceof BookingCustomerNotFoundException => new JsonResponse(['message' => $exception->getMessage()], Response::HTTP_NOT_FOUND),
             $exception instanceof CustomerNotFoundException => new JsonResponse(['error' => $exception->getMessage()], Response::HTTP_NOT_FOUND),
             $exception instanceof BookingSlotLockUnavailableException => new JsonResponse(
                 ['message' => 'Trop de réservations en cours, veuillez réessayer dans quelques secondes.'],

@@ -47,6 +47,9 @@ final class TimeSlotTest extends TestCase
         $this->assertSame($expected, self::slot($otherStart, $otherEnd)->overlaps($slot), 'symétrique');
     }
 
+    /**
+     * @return iterable<string, array{string, string, bool}>
+     */
     public static function overlapCases(): iterable
     {
         yield 'identique' => ['14:00', '16:00', true];

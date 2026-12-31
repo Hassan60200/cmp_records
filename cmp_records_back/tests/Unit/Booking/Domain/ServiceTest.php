@@ -5,6 +5,7 @@ namespace App\Tests\Unit\Booking\Domain;
 use App\Booking\Domain\Entity\Service;
 use App\Booking\Domain\Exception\InvalidServiceException;
 use App\Booking\Domain\Exception\ServiceNotBookableException;
+use App\Booking\Domain\ValueObject\HexColor;
 use App\Booking\Domain\ValueObject\MinimumDuration;
 use App\Booking\Domain\ValueObject\Money;
 use App\Booking\Domain\ValueObject\ServiceSlug;
@@ -26,6 +27,36 @@ final class ServiceTest extends TestCase
         $this->assertTrue($service->isPriced());
         $this->assertSame(1, $service->getDisplayOrder());
         $this->assertNull($service->getUpdatedAt());
+    }
+
+    public function testServiceCreatedWithoutColorGetsTheDefaultColor(): void
+    {
+        $this->assertSame(HexColor::DEFAULT, self::service()->getColor()->toString());
+    }
+
+    public function testServiceCanBeCreatedWithAColor(): void
+    {
+        $service = Service::create(
+            ServiceSlug::fromString('mixing'),
+            'Mixage',
+            '',
+            null,
+            MinimumDuration::ofMinutes(30),
+            2,
+            color: HexColor::fromString('#38bdf8'),
+        );
+
+        $this->assertSame('#38BDF8', $service->getColor()->toString());
+    }
+
+    public function testRecolorChangesTheColor(): void
+    {
+        $service = self::service();
+
+        $service->recolor(HexColor::fromString('#a78bfa'));
+
+        $this->assertSame('#A78BFA', $service->getColor()->toString());
+        $this->assertNotNull($service->getUpdatedAt());
     }
 
     public function testServiceWithoutPriceIsNotFree(): void

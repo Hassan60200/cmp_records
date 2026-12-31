@@ -13,6 +13,9 @@ final class AdminUserView
      *                                           null pour les comptes antérieurs à son enregistrement (date inconnue)
      * @param int                     $bookingsCount          réservations non annulées (confirmées + en attente d'acompte)
      * @param int                     $cancelledBookingsCount réservations annulées
+     * @param string                  $origin                 "website" (inscription) ou "admin" (créé par le studio)
+     * @param bool                    $invitationPending      compte créé par le studio sans mot de passe défini
+     * @param \DateTimeImmutable|null $invitationExpiresAt    échéance du lien en cours si l'invitation est en attente
      */
     public function __construct(
         public readonly int $id,
@@ -24,5 +27,8 @@ final class AdminUserView
         public readonly ?\DateTimeImmutable $createdAt,
         public readonly int $bookingsCount,
         public readonly int $cancelledBookingsCount,
+        public readonly string $origin,
+        public readonly bool $invitationPending,
+        public readonly ?\DateTimeImmutable $invitationExpiresAt,
     ) {}
 }

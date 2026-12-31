@@ -5,6 +5,9 @@
     `created_at` (date d'inscription, nullable : inconnue pour les comptes antérieurs) depuis Version20261205131405 ;
     comme les autres DATETIME écrits par l'application, elle est stockée sans fuseau dans le fuseau PHP par défaut.
     `deleted_at` (suppression du compte par le client, compte anonymisé ; NULL = compte actif) depuis Version20261207140522.
+    Depuis Version20261209150000 : `password` nullable (NULL = compte créé par le studio dont le client n'a pas encore
+    défini son mot de passe, invitation en attente) et `origin` (website / admin, UserOrigin ; défaut SQL 'website' pour
+    les comptes existants et les insertions SQL directes). L'invitation réutilise reset_token_hash / reset_token_expire_at.
 -->
 <doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -27,7 +30,7 @@
         <field name="lastName" type="string" column="last_name" length="255"/>
         <field name="firstName" type="string" column="first_name" length="255"/>
         <field name="email" type="string" column="email" length="255"/>
-        <field name="password" type="string" column="password" length="255"/>
+        <field name="password" type="string" column="password" length="255" nullable="true"/>
         <field name="cellPhone" type="string" column="cell_phone" length="10"/>
         <field name="roles" type="json" column="roles"/>
         <field name="resetTokenHash" type="string" column="reset_token_hash" length="64" nullable="true">
@@ -38,5 +41,10 @@
         <field name="resetTokenExpireAt" type="datetime_immutable" column="reset_token_expire_at" nullable="true"/>
         <field name="createdAt" type="datetime_immutable" column="created_at" nullable="true"/>
         <field name="deletedAt" type="datetime_immutable" column="deleted_at" nullable="true"/>
+        <field name="origin" type="string" column="origin" length="20" enum-type="App\User\Domain\Enum\UserOrigin">
+            <options>
+                <option name="default">website</option>
+            </options>
+        </field>
     </entity>
 </doctrine-mapping>

@@ -64,6 +64,7 @@ final class ServiceJson
             'priced' => null !== $service->hourlyPriceCents,
             'minDurationMinutes' => $service->minDurationMinutes,
             'displayOrder' => $service->displayOrder,
+            'color' => $service->color,
             'depositPercent' => $depositPolicy->percent(),
             'minDepositCents' => DepositPolicy::MINIMUM_CENTS,
         ];
@@ -87,6 +88,7 @@ final class ServiceJson
             'minDurationMinutes' => $service->minDurationMinutes,
             'active' => $service->active,
             'displayOrder' => $service->displayOrder,
+            'color' => $service->color,
             'bookingsCount' => $service->bookingsCount,
             'createdAt' => $service->createdAt->format('Y-m-d H:i:s'),
             'updatedAt' => $service->updatedAt?->format('Y-m-d H:i:s'),

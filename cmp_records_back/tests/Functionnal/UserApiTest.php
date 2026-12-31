@@ -49,7 +49,7 @@ final class UserApiTest extends ApiTestCase
         $this->assertEmailAddressContains($email, 'To', 'bienvenue@test.com');
         $this->assertEmailHeaderSame($email, 'Subject', 'Bienvenue chez CMP Records');
         $this->assertEmailHtmlBodyContains($email, 'Bonjour Nouveau');
-        $this->assertEmailHtmlBodyContains($email, static::getContainer()->getParameter('app.frontend_url').'/booking');
+        $this->assertEmailHtmlBodyContains($email, self::stringParameter('app.frontend_url').'/booking');
     }
 
     public function testRefusedRegistrationSendsNoEmail(): void
@@ -233,7 +233,8 @@ final class UserApiTest extends ApiTestCase
         $this->assertResponseIsSuccessful();
         // Champs historiques dans le même ordre, puis les champs ajoutés
         $this->assertSame(
-            ['id', 'email', 'firstName', 'lastName', 'roles', 'cellPhone', 'createdAt', 'bookingsCount', 'cancelledBookingsCount'],
+            ['id', 'email', 'firstName', 'lastName', 'roles', 'cellPhone', 'createdAt', 'bookingsCount', 'cancelledBookingsCount',
+                'origin', 'invitationPending', 'invitationExpiresAt', 'invitationExpired'],
             array_keys($this->responseJson()[0]),
         );
 
@@ -332,8 +333,9 @@ final class UserApiTest extends ApiTestCase
         $message = self::getMailerMessage();
         $this->assertInstanceOf(Email::class, $message);
         $html = (string) $message->getHtmlBody();
-        $this->assertMatchesRegularExpression('/token=([a-f0-9]{64})/', $html);
-        preg_match('/token=([a-f0-9]{64})/', $html, $matches);
+        if (1 !== preg_match('/token=([a-f0-9]{64})/', $html, $matches)) {
+            $this->fail('Aucun jeton dans le dernier e-mail.');
+        }
 
         return $matches[1];
     }
