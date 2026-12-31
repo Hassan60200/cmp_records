@@ -108,7 +108,74 @@ services:
     depends_on:
       - php
 
+  # ---------------------------------------------------------------------------------------------------------------
+  # Pile des tests de bout en bout (Playwright, cmp_records_front/e2e), profil "e2e" : jamais démarrée par `make up`.
+  # Lancée par `make e2e` (docker/e2e/up.sh), arrêtée par `make e2e-down`. Elle partage MySQL et Mailpit avec la pile
+  # de dev mais a sa propre base (cmp_records_e2e, réinitialisée avant chaque suite : la base de dev n'est jamais
+  # touchée), son propre cache Symfony (compteurs du rate limiting compris) et ses propres ports :
+  #   back  : http://localhost:8001   front : http://localhost:3001
+  # ---------------------------------------------------------------------------------------------------------------
+  php-e2e:
+    profiles: ["e2e"]
+    build: ./docker/php
+    working_dir: /app
+    command: php -S 0.0.0.0:8001 -t public
+    environment:
+      <<: *back-env
+      DATABASE_URL: "mysql://root:root@database:3306/cmp_records_e2e?serverVersion=8.0"
+      APP_FRONTEND_URL: "http://localhost:3001"
+      CORS_ALLOW_ORIGIN: "http://localhost:3001"
+      # Secret de signature de stripe-cli-e2e, lu par docker/e2e/up.sh (stripe listen --print-secret) et passé ici
+      # par l'environnement du shell ; valeur factice (webhook refusé) si les tests Stripe sont sautés.
+      STRIPE_WEBHOOK_SECRET: "${E2E_STRIPE_WEBHOOK_SECRET:-whsec_change_me_in_env_local}"
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./cmp_records_back:/app
+      - back_e2e_var:/app/var
+    depends_on: *back-depends
+
+  # Second écouteur Stripe (même compte de test, même clé de .env.local) qui relaie les webhooks au back E2E.
+  # Les deux écouteurs reçoivent tous les événements du compte : chaque back ignore ceux dont il ne connaît pas le
+  # paiement (réponse 200 "unknown_payment"), les deux piles ne se gênent donc pas.
+  stripe-cli-e2e:
+    profiles: ["e2e"]
+    image: stripe/stripe-cli:latest
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        export STRIPE_API_KEY="$$STRIPE_SECRET_KEY";
+        exec stripe listen --skip-update
+        --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.expired
+        --forward-to http://php-e2e:8001/api/stripe/webhook
+    env_file:
+      - path: ./cmp_records_back/.env.local
+        required: false
+    depends_on:
+      - php-e2e
+
+  # Front des tests (next dev, port 3001) branché sur le back E2E. Dossier .next et node_modules dans des volumes à
+  # part : il tourne en même temps que le front de dev sur le même code.
+  front-e2e:
+    profiles: ["e2e"]
+    image: node:22
+    working_dir: /app
+    command: sh -c "npm install --no-audit --no-fund && npm run dev -- --hostname 0.0.0.0 --port 3001"
+    environment:
+      NEXT_PUBLIC_API_URL: "http://localhost:8001"
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./cmp_records_front:/app
+      - front_e2e_node_modules:/app/node_modules
+      - front_e2e_next:/app/.next
+    depends_on:
+      - php-e2e
+
 volumes:
   db_data:
   back_var:
   front_node_modules:
+  back_e2e_var:
+  front_e2e_node_modules:
+  front_e2e_next:
